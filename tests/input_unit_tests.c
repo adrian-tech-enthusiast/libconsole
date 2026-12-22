@@ -1,0 +1,396 @@
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "capture.h"
+#include "input_unit_tests.h"
+#include "report.h"
+
+/**
+ * The functions that these tests check.
+ */
+#define SUBJECT "console_input_text() and the others"
+
+/**
+ * A question that a command asks, and what the run reports.
+ */
+struct question_case {
+
+  /**
+   * What is asked.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * Asks it, and returns 1 when the answer was the one for a wrong question, or
+   * the question was right; otherwise 0.
+   *
+   * @var int (*ask)(const struct console_input *input).
+   */
+  int (*ask)(const struct console_input *input);
+
+  /**
+   * The error; empty for a right question.
+   *
+   * @var const char *error.
+   */
+  const char *error;
+};
+
+/**
+ * What a command of these tests does.
+ */
+struct question_record {
+
+  /**
+   * The question.
+   *
+   * @var int (*ask)(const struct console_input *input).
+   */
+  int (*ask)(const struct console_input *input);
+
+  /**
+   * 1 when the answer was right; otherwise 0.
+   *
+   * @var int is_answer_right.
+   */
+  int is_answer_right;
+
+  /**
+   * What the command returns.
+   *
+   * @var int exit_code.
+   */
+  int exit_code;
+};
+
+/**
+ * Tell whether a decimal number is 0.
+ *
+ * @param double number
+ *   The number.
+ *
+ * @return int
+ *   1 when it is; otherwise 0.
+ */
+static int is_zero(double number) {
+  return (number <= 0) && (number >= 0);
+}
+
+/**
+ * Ask for the text of an option that isn't described.
+ *
+ * @param const struct console_input *input
+ *   The values.
+ *
+ * @return int
+ *   1 when the answer is NULL; otherwise 0.
+ */
+static int ask_unknown_text(const struct console_input *input) {
+  const char *text = console_input_text(input, "titel");
+  return (text == NULL);
+}
+
+/**
+ * Count an option that isn't described.
+ *
+ * @param const struct console_input *input
+ *   The values.
+ *
+ * @return int
+ *   1 when the answer is 0; otherwise 0.
+ */
+static int ask_unknown_count(const struct console_input *input) {
+  size_t count = console_input_count(input, "Width");
+  return (count == 0);
+}
+
+/**
+ * Ask for one value of an option that isn't described.
+ *
+ * @param const struct console_input *input
+ *   The values.
+ *
+ * @return int
+ *   1 when the answer is 0; otherwise 0.
+ */
+static int ask_unknown_number_at(const struct console_input *input) {
+  uint64_t number = console_input_number_at(input, "widths", 0);
+  return (number == 0);
+}
+
+/**
+ * Ask for a value without a name.
+ *
+ * @param const struct console_input *input
+ *   The values.
+ *
+ * @return int
+ *   1 when the answer is NULL; otherwise 0.
+ */
+static int ask_without_name(const struct console_input *input) {
+  const char *text = console_input_text(input, NULL);
+  return (text == NULL);
+}
+
+/**
+ * Ask for a whole number as a text.
+ *
+ * @param const struct console_input *input
+ *   The values.
+ *
+ * @return int
+ *   1 when the answer is NULL; otherwise 0.
+ */
+static int ask_number_as_text(const struct console_input *input) {
+  const char *text = console_input_text(input, "width");
+  return (text == NULL);
+}
+
+/**
+ * Ask for a decimal number as a whole one.
+ *
+ * @param const struct console_input *input
+ *   The values.
+ *
+ * @return int
+ *   1 when the answer is 0; otherwise 0.
+ */
+static int ask_decimal_as_number(const struct console_input *input) {
+  uint64_t number = console_input_number(input, "scale");
+  return (number == 0);
+}
+
+/**
+ * Ask for a whole number as a decimal one.
+ *
+ * @param const struct console_input *input
+ *   The values.
+ *
+ * @return int
+ *   1 when the answer is 0; otherwise 0.
+ */
+static int ask_number_as_decimal(const struct console_input *input) {
+  double number = console_input_decimal_at(input, "width", 0);
+  return is_zero(number);
+}
+
+/**
+ * Ask for a flag as a text.
+ *
+ * @param const struct console_input *input
+ *   The values.
+ *
+ * @return int
+ *   1 when the answer is NULL; otherwise 0.
+ */
+static int ask_flag_as_text(const struct console_input *input) {
+  const char *text = console_input_text_at(input, "force", 0);
+  return (text == NULL);
+}
+
+/**
+ * Ask for the default of each kind, and for its first value.
+ *
+ * @param const struct console_input *input
+ *   The values.
+ *
+ * @return int
+ *   1 when each answer is right; otherwise 0.
+ */
+static int ask_defaults(const struct console_input *input) {
+  const char *title = console_input_text(input, "title");
+  const char *format = console_input_text(input, "format");
+  const char *order = console_input_text(input, "order");
+  uint64_t height = console_input_number(input, "height");
+  double shift = console_input_decimal(input, "shift");
+  int are_texts_right = (strcmp(title, "sea") == 0) && (strcmp(format, "png") == 0) && (strcmp(order, "size") == 0);
+  int are_numbers_right = (height == 4) && (shift <= -0.25) && (shift >= -0.25);
+  // A default isn't given, so it has no place in the list of values.
+  size_t count = console_input_count(input, "height");
+  uint64_t first_height = console_input_number_at(input, "height", 0);
+  double first_shift = console_input_decimal_at(input, "shift", 0);
+  const char *first_title = console_input_text_at(input, "title", 0);
+  int is_list_empty = (count == 0) && (first_height == 0) && (first_title == NULL);
+  int are_defaults_right = (are_texts_right != 0) && (are_numbers_right != 0);
+  return (are_defaults_right != 0) && (is_list_empty != 0) && (is_zero(first_shift) != 0);
+}
+
+/**
+ * Ask for what isn't given and has no default.
+ *
+ * @param const struct console_input *input
+ *   The values.
+ *
+ * @return int
+ *   1 when each answer is 0 or NULL; otherwise 0.
+ */
+static int ask_missing(const struct console_input *input) {
+  const char *text = console_input_text(input, "word");
+  uint64_t number = console_input_number(input, "depth");
+  double decimal = console_input_decimal(input, "speed");
+  size_t count = console_input_count(input, "fast");
+  int is_nothing_there = (text == NULL) && (count == 0);
+  return (is_nothing_there != 0) && (number == 0) && (is_zero(decimal) != 0);
+}
+
+/**
+ * Ask for a place far after the last value.
+ *
+ * @param const struct console_input *input
+ *   The values.
+ *
+ * @return int
+ *   1 when each answer is 0 or NULL; otherwise 0.
+ */
+static int ask_far_away(const struct console_input *input) {
+  uint64_t number = console_input_number_at(input, "width", SIZE_MAX);
+  double decimal = console_input_decimal_at(input, "scale", SIZE_MAX);
+  const char *text = console_input_text_at(input, "photo", SIZE_MAX);
+  int is_decimal_zero = is_zero(decimal);
+  return (number == 0) && (is_decimal_zero != 0) && (text == NULL);
+}
+
+/**
+ * Ask with NULL in place of the values.
+ *
+ * @param const struct console_input *input
+ *   The values, which aren't used.
+ *
+ * @return int
+ *   1 when each answer is 0 or NULL; otherwise 0.
+ */
+static int ask_null(const struct console_input *input) {
+  (void)input;
+  size_t count = console_input_count(NULL, "width");
+  const char *text = console_input_text(NULL, "photo");
+  const char *first_text = console_input_text_at(NULL, "photo", 0);
+  uint64_t number = console_input_number(NULL, "width");
+  uint64_t first_number = console_input_number_at(NULL, "width", 0);
+  double decimal = console_input_decimal(NULL, "scale");
+  double first_decimal = console_input_decimal_at(NULL, "scale", 0);
+  int are_texts_missing = (text == NULL) && (first_text == NULL);
+  int are_numbers_zero = (count == 0) && (number == 0) && (first_number == 0);
+  int are_decimals_zero = (is_zero(decimal) != 0) && (is_zero(first_decimal) != 0);
+  return (are_texts_missing != 0) && (are_numbers_zero != 0) && (are_decimals_zero != 0);
+}
+
+/**
+ * The questions.
+ */
+static const struct question_case question_cases[] = {
+  {"the text of an unknown name", ask_unknown_text, "the command 'show': it asked for 'titel', which isn't described."},
+  {"the count of an unknown name", ask_unknown_count, "the command 'show': it asked for 'Width', which isn't described."},
+  {"a number of an unknown name", ask_unknown_number_at, "the command 'show': it asked for 'widths', which isn't described."},
+  {"a value without a name", ask_without_name, "the command 'show': it asked for a value without a name."},
+  {"a whole number as a text", ask_number_as_text, "the command 'show': it asked for 'width' as another kind of value."},
+  {"a decimal number as a whole one", ask_decimal_as_number, "the command 'show': it asked for 'scale' as another kind of value."},
+  {"a whole number as a decimal one", ask_number_as_decimal, "the command 'show': it asked for 'width' as another kind of value."},
+  {"a flag as a text", ask_flag_as_text, "the command 'show': it asked for 'force' as another kind of value."},
+  {"defaults", ask_defaults, ""},
+  {"what isn't given and has no default", ask_missing, ""},
+  {"a place after the last value", ask_far_away, ""},
+  {"NULL in place of the values", ask_null, ""},
+};
+
+/**
+ * Ask the question of a record.
+ *
+ * @param struct console *console
+ *   The console.
+ * @param const struct console_input *input
+ *   The values.
+ * @param void *context
+ *   The struct question_record.
+ *
+ * @return int
+ *   What the record says.
+ */
+static int run_question(struct console *console, const struct console_input *input, void *context) {
+  struct question_record *record = context;
+  (void)console;
+  record->is_answer_right = record->ask(input);
+  return record->exit_code;
+}
+
+/**
+ * Create a program whose command asks a question.
+ *
+ * @param struct question_record *record
+ *   The question, and what comes of it.
+ *
+ * @return struct console*
+ *   The program.
+ */
+static struct console *create_question_program(struct question_record *record) {
+  const char *const words[] = {"jpeg", "png"};
+  const char *const orders[] = {"name", "size"};
+  struct console *console = console_create("photos", "1.2.0");
+  struct console_command *show = console_add_command(console, "show", "asks a question", run_question, record);
+  console_add_number_option(show, "width", "n", "a number", CONSOLE_REPEATED, 0, 9);
+  console_add_number_option(show, "height", "n", "a number", CONSOLE_OPTIONAL, 0, 9);
+  console_set_default(show, "height", "3");
+  // The last default counts.
+  console_set_default(show, "height", "4");
+  console_add_number_option(show, "depth", "n", "a number", CONSOLE_OPTIONAL, 0, 9);
+  console_add_decimal_option(show, "scale", "x", "a number", CONSOLE_REPEATED, 0, 9);
+  console_add_decimal_option(show, "shift", "x", "a number", CONSOLE_OPTIONAL, -1, 1);
+  console_set_default(show, "shift", "-0.25");
+  console_add_decimal_option(show, "speed", "x", "a number", CONSOLE_OPTIONAL, 0, 9);
+  console_add_text_option(show, "title", "text", "a text", CONSOLE_OPTIONAL);
+  console_set_default(show, "title", "sea");
+  console_add_text_option(show, "word", "text", "a text", CONSOLE_OPTIONAL);
+  console_add_choice_option(show, "format", "name", "a word", CONSOLE_OPTIONAL, words, 2);
+  console_set_default(show, "format", "png");
+  console_add_flag(show, "force", "a flag");
+  console_add_flag(show, "fast", "a flag");
+  console_add_argument(show, "photo", "a text", CONSOLE_REQUIRED);
+  console_add_choice_argument(show, "order", "a word", CONSOLE_OPTIONAL, orders, 2);
+  console_set_default(show, "order", "size");
+  return console;
+}
+
+/**
+ * Check each question. After a wrong one the run fails, whatever the command
+ * returns, and the next run of the same console is right again.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_questions(void) {
+  const char *const arguments[] = {"show", "--width", "7", "--scale", "7", "--force", "a", NULL};
+  const int exit_codes[] = {CONSOLE_SUCCESS, CONSOLE_INVALID};
+  int failures = 0;
+  struct capture capture;
+  struct question_record record = {.ask = ask_null};
+  start_capture(&capture);
+  struct console *console = create_question_program(&record);
+  size_t case_count = sizeof(question_cases) / sizeof(question_cases[0]);
+  for (size_t i = 0; i < (2 * case_count); i++) {
+    const struct question_case *question = &question_cases[i / 2];
+    record.ask = question->ask;
+    record.is_answer_right = 0;
+    record.exit_code = exit_codes[i % 2];
+    int is_wrong = (question->error[0] != '\0');
+    int expected_code = (is_wrong != 0) ? CONSOLE_FAILURE : record.exit_code;
+    int exit_code = run_captured(&capture, console, arguments);
+    int is_error_right = has_only_error(&capture, question->error);
+    int is_right = (exit_code == expected_code) && (is_error_right != 0) && (record.is_answer_right != 0);
+    failures += report_check(SUBJECT, is_right, question->name);
+  }
+  console_destroy(console);
+  end_capture(&capture);
+  return failures;
+}
+
+/** {@inheritdoc} */
+int run_input_unit_tests(void) {
+  int failures = check_questions();
+  if (failures > 0) {
+    printf("%d checks of a command's questions failed.\n", failures);
+    return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
+}

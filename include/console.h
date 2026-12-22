@@ -1,14 +1,101 @@
 /**
  * @file console.h
- * @brief The console of a command-line program.
+ * @brief Describe the commands and options of a program, and run the one the
+ *   user asks for.
+ *
+ * A program creates a console, describes its commands and their options, calls
+ * console_run() and returns what that gives. The library reads and checks the
+ * command line, and gives every error one shape.
+ *
+ * The functions that describe return no error. The first mistake is kept, and
+ * console_run() reports it whichever command is asked for.
+ *
+ * Every text given to a function that describes is copied. One thread at a time
+ * uses a console.
  */
 #ifndef CONSOLE_H
 #define CONSOLE_H
 
+#include <stddef.h>
+#include <stdint.h>
+
 /**
- * A program: its name and its version.
+ * A program: its name and its commands.
  */
 struct console;
+
+/**
+ * One command of a program: its options and its arguments.
+ */
+struct console_command;
+
+/**
+ * What the user gave to the command that runs, already checked.
+ */
+struct console_input;
+
+/**
+ * How a program ends.
+ */
+enum console_exit_code {
+
+  /**
+   * The command did its work.
+   */
+  CONSOLE_SUCCESS = 0,
+
+  /**
+   * The command failed, or the program describes its commands wrongly.
+   */
+  CONSOLE_FAILURE = 1,
+
+  /**
+   * The command line was refused.
+   */
+  CONSOLE_INVALID = 2
+};
+
+/**
+ * How many times an option or an argument is given.
+ */
+enum console_use {
+
+  /**
+   * Once or not at all.
+   */
+  CONSOLE_OPTIONAL,
+
+  /**
+   * Once.
+   */
+  CONSOLE_REQUIRED,
+
+  /**
+   * Any number of times, or not at all.
+   */
+  CONSOLE_REPEATED,
+
+  /**
+   * Once or more.
+   */
+  CONSOLE_AT_LEAST_ONCE
+};
+
+/**
+ * The work of one command. It starts only when the whole command line is right.
+ *
+ * @param struct console *console
+ *   The console.
+ * @param const struct console_input *input
+ *   What the user gave. It is gone when the function returns.
+ * @param void *context
+ *   What the program gave to console_add_command().
+ *
+ * @return int
+ *   One of enum console_exit_code: CONSOLE_INVALID when two values don't fit
+ *   together, for example. Any other number counts as CONSOLE_FAILURE.
+ */
+typedef int (*console_command_function)(struct console *console, const struct console_input *input, void *context);
 
 /**
  * Create a console.
@@ -25,11 +112,324 @@ struct console;
 struct console *console_create(const char *name, const char *version);
 
 /**
- * Free a console.
+ * Free a console and everything described in it.
  *
  * @param struct console *console
  *   The console, or NULL.
  */
 void console_destroy(struct console *console);
+
+/**
+ * Describe a command.
+ *
+ * A name, here and in every function below, has up to 63 lower-case letters,
+ * digits and hyphens, and starts with a letter. "help" is the library's.
+ *
+ * @param struct console *console
+ *   The console.
+ * @param const char *name
+ *   The command's name, which no other command has.
+ * @param const char *description
+ *   What it does, in one line.
+ * @param console_command_function run
+ *   The function that does it.
+ * @param void *context
+ *   Handed to that function as it is. It may be NULL.
+ *
+ * @return struct console_command*
+ *   The command, for the functions below. The console owns it. NULL after a
+ *   mistake, which console_run() reports; every function below takes that NULL
+ *   and does nothing.
+ */
+struct console_command *console_add_command(struct console *console, const char *name, const char *description, console_command_function run, void *context);
+
+/**
+ * Describe an option without a value, such as --force.
+ *
+ * "help", "quiet" and "verbose" are the library's. An option and an argument of
+ * one command can't have the same name.
+ *
+ * @param struct console_command *command
+ *   The command.
+ * @param const char *name
+ *   The option's name, without its two hyphens.
+ * @param const char *description
+ *   What it does, in one line.
+ */
+void console_add_flag(struct console_command *command, const char *name, const char *description);
+
+/**
+ * Describe an option whose value is a text that isn't empty, such as
+ * --out <dir>.
+ *
+ * @param struct console_command *command
+ *   The command.
+ * @param const char *name
+ *   The option's name, without its two hyphens.
+ * @param const char *value_name
+ *   A word for the value, such as "dir". The library writes <dir>.
+ * @param const char *description
+ *   What it does, in one line.
+ * @param enum console_use use
+ *   How many times it is given. When an option that isn't repeated is given
+ *   again, the last one counts.
+ */
+void console_add_text_option(struct console_command *command, const char *name, const char *value_name, const char *description, enum console_use use);
+
+/**
+ * Describe an option whose value is a whole number, such as --width <n>: digits
+ * only, without a sign.
+ *
+ * @param struct console_command *command
+ *   The command.
+ * @param const char *name
+ *   The option's name, without its two hyphens.
+ * @param const char *value_name
+ *   A word for the value.
+ * @param const char *description
+ *   What it does, in one line.
+ * @param enum console_use use
+ *   How many times it is given.
+ * @param uint64_t minimum
+ *   The smallest number it takes. 0 is no limit.
+ * @param uint64_t maximum
+ *   The largest number it takes. UINT64_MAX is no limit.
+ */
+void console_add_number_option(struct console_command *command, const char *name, const char *value_name, const char *description, enum console_use use, uint64_t minimum, uint64_t maximum);
+
+/**
+ * Describe an option whose value is a decimal number, such as --quality <x>.
+ *
+ * It starts with a digit and may have a dot and an exponent: 0.5 and 1e-3, but
+ * not .5, +1, 0x2, inf or nan. A minus sign may stand before the digit when the
+ * minimum is below 0. The dot is the C locale's: a program that calls
+ * setlocale() keeps LC_NUMERIC as it is.
+ *
+ * @param struct console_command *command
+ *   The command.
+ * @param const char *name
+ *   The option's name, without its two hyphens.
+ * @param const char *value_name
+ *   A word for the value.
+ * @param const char *description
+ *   What it does, in one line.
+ * @param enum console_use use
+ *   How many times it is given.
+ * @param double minimum
+ *   The smallest number it takes. -INFINITY is no limit.
+ * @param double maximum
+ *   The largest number it takes. INFINITY is no limit.
+ */
+void console_add_decimal_option(struct console_command *command, const char *name, const char *value_name, const char *description, enum console_use use, double minimum, double maximum);
+
+/**
+ * Describe an option whose value is one of a list of words, such as
+ * --format <name>.
+ *
+ * @param struct console_command *command
+ *   The command.
+ * @param const char *name
+ *   The option's name, without its two hyphens.
+ * @param const char *value_name
+ *   A word for the value.
+ * @param const char *description
+ *   What it does, in one line.
+ * @param enum console_use use
+ *   How many times it is given.
+ * @param const char *const *choices
+ *   The words, choice_count of them, each one different and not empty.
+ * @param size_t choice_count
+ *   The number of words, at least 1.
+ */
+void console_add_choice_option(struct console_command *command, const char *name, const char *value_name, const char *description, enum console_use use, const char *const *choices, size_t choice_count);
+
+/**
+ * Describe an argument, a value without a name in front of it: a text that isn't
+ * empty.
+ *
+ * Arguments are given in the order they are described. One that must be given
+ * can't follow one that may be left out, and only the last can be repeated.
+ *
+ * @param struct console_command *command
+ *   The command.
+ * @param const char *name
+ *   The argument's name. The library writes <photo> for "photo".
+ * @param const char *description
+ *   What it is, in one line.
+ * @param enum console_use use
+ *   How many times it is given.
+ */
+void console_add_argument(struct console_command *command, const char *name, const char *description, enum console_use use);
+
+/**
+ * Describe an argument that is one of a list of words.
+ *
+ * @param struct console_command *command
+ *   The command.
+ * @param const char *name
+ *   The argument's name.
+ * @param const char *description
+ *   What it is, in one line.
+ * @param enum console_use use
+ *   How many times it is given.
+ * @param const char *const *choices
+ *   The words, choice_count of them, each one different and not empty.
+ * @param size_t choice_count
+ *   The number of words, at least 1.
+ */
+void console_add_choice_argument(struct console_command *command, const char *name, const char *description, enum console_use use, const char *const *choices, size_t choice_count);
+
+/**
+ * Give an option or an argument a value for when the user gives none.
+ *
+ * @param struct console_command *command
+ *   The command.
+ * @param const char *name
+ *   An option or argument that is described already and is CONSOLE_OPTIONAL. A
+ *   flag has no default.
+ * @param const char *value
+ *   The value, as the user would write it. It is checked in the same way. When
+ *   a default is given again, the last one counts.
+ */
+void console_set_default(struct console_command *command, const char *name, const char *value);
+
+/**
+ * Refuse an option when another one isn't given with it.
+ *
+ * Given means given by the user. An option that only has its default needs
+ * nothing, and a default isn't enough for an option that is needed.
+ *
+ * @param struct console_command *command
+ *   The command.
+ * @param const char *name
+ *   The option, described already. It can need one other.
+ * @param const char *needed_name
+ *   The option it needs, described already.
+ */
+void console_set_need(struct console_command *command, const char *name, const char *needed_name);
+
+/**
+ * Read the command line, and run the command it asks for.
+ *
+ * The first argument is the command. Everything is checked before it runs, and
+ * a command line that is wrong is refused with one line on stderr. A command
+ * that runs can't describe anything: that comes before.
+ *
+ * @param struct console *console
+ *   The console.
+ * @param int argc
+ *   The number of arguments, as main() receives it.
+ * @param char **argv
+ *   The arguments, as main() receives them.
+ *
+ * @return int
+ *   One of enum console_exit_code, for main() to return. CONSOLE_INVALID when the
+ *   command line is refused. CONSOLE_FAILURE when the console is NULL, when the
+ *   description has a mistake, when there is no memory left, or when stdout
+ *   could not be written.
+ */
+int console_run(struct console *console, int argc, char **argv);
+
+/**
+ * Count how many times the user gave a flag, an option or an argument.
+ *
+ * In this function and the six below, a name that the command doesn't have, or a
+ * value of another kind, is a mistake of the program: the function prints an
+ * error and gives 0 or NULL, and console_run() ends in CONSOLE_FAILURE.
+ *
+ * @param const struct console_input *input
+ *   The input.
+ * @param const char *name
+ *   The name, without hyphens.
+ *
+ * @return size_t
+ *   The count. A default doesn't count.
+ */
+size_t console_input_count(const struct console_input *input, const char *name);
+
+/**
+ * Get a text, a choice or an argument.
+ *
+ * @param const struct console_input *input
+ *   The input.
+ * @param const char *name
+ *   The name, without hyphens.
+ *
+ * @return const char*
+ *   The last value given, or the default; NULL without either. It is valid until
+ *   the command returns.
+ */
+const char *console_input_text(const struct console_input *input, const char *name);
+
+/**
+ * Get a whole number.
+ *
+ * @param const struct console_input *input
+ *   The input.
+ * @param const char *name
+ *   The option's name, without hyphens.
+ *
+ * @return uint64_t
+ *   The last value given, or the default; 0 without either.
+ */
+uint64_t console_input_number(const struct console_input *input, const char *name);
+
+/**
+ * Get a decimal number.
+ *
+ * @param const struct console_input *input
+ *   The input.
+ * @param const char *name
+ *   The option's name, without hyphens.
+ *
+ * @return double
+ *   The last value given, or the default; 0 without either.
+ */
+double console_input_decimal(const struct console_input *input, const char *name);
+
+/**
+ * Get one of the values of a repeated text, choice or argument.
+ *
+ * @param const struct console_input *input
+ *   The input.
+ * @param const char *name
+ *   The name, without hyphens.
+ * @param size_t index
+ *   Which one, from 0, in the order they were given.
+ *
+ * @return const char*
+ *   The value; NULL when there are not that many.
+ */
+const char *console_input_text_at(const struct console_input *input, const char *name, size_t index);
+
+/**
+ * Get one of the values of a repeated whole number.
+ *
+ * @param const struct console_input *input
+ *   The input.
+ * @param const char *name
+ *   The option's name, without hyphens.
+ * @param size_t index
+ *   Which one, from 0, in the order they were given.
+ *
+ * @return uint64_t
+ *   The value; 0 when there are not that many.
+ */
+uint64_t console_input_number_at(const struct console_input *input, const char *name, size_t index);
+
+/**
+ * Get one of the values of a repeated decimal number.
+ *
+ * @param const struct console_input *input
+ *   The input.
+ * @param const char *name
+ *   The option's name, without hyphens.
+ * @param size_t index
+ *   Which one, from 0, in the order they were given.
+ *
+ * @return double
+ *   The value; 0 when there are not that many.
+ */
+double console_input_decimal_at(const struct console_input *input, const char *name, size_t index);
 
 #endif // CONSOLE_H

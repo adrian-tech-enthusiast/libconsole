@@ -5,7 +5,9 @@
 #include "../include/console.h"
 #include "../src/structs.h"
 #include "allocation_unit_tests.h"
+#include "capture.h"
 #include "report.h"
+#include "sample_program.h"
 
 /**
  * The room for what is said about one job.
@@ -74,6 +76,62 @@ static enum job_result create_console(void) {
 }
 
 /**
+ * Describe the sample program, and run one of its commands. A description that
+ * lacks memory keeps that as its mistake, and the run reports it.
+ *
+ * @return enum job_result
+ *   How the job ended.
+ */
+static enum job_result describe_and_run(void) {
+  const char *const arguments[] = {"list", "here", "--depth", "2", NULL};
+  struct sample_record record;
+  struct console *console = create_sample_program(&record);
+  if (console == NULL) {
+    return JOB_REFUSED;
+  }
+  struct capture capture;
+  start_capture(&capture);
+  int exit_code = run_captured(&capture, console, arguments);
+  enum job_result result = JOB_WRONG;
+  if ((exit_code == CONSOLE_SUCCESS) && (record.run_count == 1)) {
+    result = JOB_DONE;
+  } else if ((exit_code == CONSOLE_FAILURE) && (record.run_count == 0)) {
+    int is_error_right = has_only_error(&capture, "there is no memory left.");
+    result = (is_error_right != 0) ? JOB_REFUSED : JOB_WRONG;
+  } else {
+    // Any other end is wrong.
+  }
+  console_destroy(console);
+  end_capture(&capture);
+  return result;
+}
+
+/**
+ * Check that a console works again after a run that had no memory.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter that is set as the allocator.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_run_after_failure(struct allocator_counter *counter) {
+  const char *const arguments[] = {"list", "here", NULL};
+  struct capture capture;
+  struct sample_record record;
+  start_capture(&capture);
+  struct console *console = create_sample_program(&record);
+  allocator_counter_fail_from(counter, 1);
+  int failed_code = run_captured(&capture, console, arguments);
+  allocator_counter_fail_none(counter);
+  int exit_code = run_captured(&capture, console, arguments);
+  console_destroy(console);
+  end_capture(&capture);
+  int is_right = (failed_code == CONSOLE_FAILURE) && (exit_code == CONSOLE_SUCCESS) && (record.run_count == 1);
+  return report_check("console_run()", is_right, "a run after one without memory");
+}
+
+/**
  * Do one job with enough memory, and then with each of its allocations failing.
  *
  * @param const struct allocating_job *job
@@ -108,14 +166,17 @@ static int check_job(const struct allocating_job *job, struct allocator_counter 
 
 /** {@inheritdoc} */
 int run_allocation_unit_tests(struct allocator_counter *counter) {
-  // A console takes three blocks: itself, and a copy of each of its texts.
+  // A console takes three blocks: itself, and a copy of each of its texts. The
+  // program has 81 with its commands and options, and its run takes three more.
   const struct allocating_job jobs[] = {
-    {"console_create()", "a console", create_console, 3}
+    {"console_create()", "a console", create_console, 3},
+    {"console_run()", "a program is described and run", describe_and_run, 84}
   };
   int failures = 0;
   for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); i++) {
     failures += check_job(&jobs[i], counter);
   }
+  failures += check_run_after_failure(counter);
   if (failures > 0) {
     printf("%d checks without memory failed.\n", failures);
     return EXIT_FAILURE;

@@ -5,6 +5,8 @@
 #ifndef TEXT_H
 #define TEXT_H
 
+#include <stddef.h>
+
 /**
  * Copy a text that isn't empty.
  *
@@ -16,5 +18,17 @@
  *   there is no memory left.
  */
 char *console_copy_text(const char *text);
+
+/**
+ * Add a text at the end of another one. What has no room is cut.
+ *
+ * @param char *text
+ *   The text that gets longer. It has its zero byte at the end, before and after.
+ * @param size_t size
+ *   The number of bytes at text.
+ * @param const char *addition
+ *   The text to add.
+ */
+void console_append_text(char *text, size_t size, const char *addition);
 
 #endif // TEXT_H
