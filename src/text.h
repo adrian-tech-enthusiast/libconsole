@@ -12,7 +12,7 @@
  *   The text.
  *
  * @return char*
- *   The copy, which the caller frees; NULL when the text is NULL or empty, or
+ *   The copy, which allocator_free() frees; NULL when the text is NULL or empty, or
  *   there is no memory left.
  */
 char *console_copy_text(const char *text);
