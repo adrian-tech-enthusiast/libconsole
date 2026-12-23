@@ -257,7 +257,9 @@ static void add_flag(struct parser *parser, const struct console_item *flag, con
 }
 
 /**
- * Read an option, and its value when it takes one.
+ * Read an option, and its value when it takes one: --name value, or --name=value
+ * (the GNU C Library, section 26.1.1). A value can't be left out (POSIX, section 12.2,
+ * guideline 7).
  *
  * @param struct parser *parser
  *   The parser, whose next argument is the one after the option.
@@ -314,11 +316,13 @@ static int read_all(struct parser *parser) {
   while ((parser->position < parser->argument_count) && (status == 0)) {
     const char *text = parser->arguments[parser->position];
     parser->position++;
-    // One hyphen alone is an argument: many programs take it for stdin.
+    // One hyphen alone is an argument: many programs take it for stdin (POSIX, section
+    // 12.2, guideline 13).
     int is_option = (is_option_possible != 0) && (text[0] == '-') && (text[1] != '\0');
     if (is_option == 0) {
       status = read_argument(parser, text);
     } else if (strcmp(text, "--") == 0) {
+      // Guideline 10: what follows are arguments.
       is_option_possible = 0;
     } else {
       status = read_option(parser, text);
@@ -329,7 +333,7 @@ static int read_all(struct parser *parser) {
 
 /**
  * Put the values in groups, one for each option or argument, and keep the order
- * inside a group.
+ * inside a group (POSIX, section 12.2, guideline 11).
  *
  * @param const struct parser *parser
  *   The parser, which has read every argument.

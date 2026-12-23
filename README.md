@@ -6,7 +6,9 @@
 
 A C library for command-line programs. A program describes its commands and their options, and the
 library reads the command line, checks it, and runs the command that the user asks for. It writes the
-help from the same descriptions, and every error has the same shape.
+help from the same descriptions, and every error has the same shape. The command line follows the
+conventions of [POSIX](https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap12.html)
+and of [GNU](https://www.gnu.org/prep/standards/html_node/Command_002dLine-Interfaces.html), with long options only.
 
 ## Features
 
@@ -31,6 +33,25 @@ help from the same descriptions, and every error has the same shape.
   description is kept, and every run of the program reports it, so its first test finds it.
 - **Its own copies:** the console keeps a copy of every text, so yours can change or go.
 - **Your memory:** it comes from liballocator, so your program can replace `malloc()` in one place.
+
+## Standards and papers
+
+| Source | What the library takes from it | Where |
+|---|---|---|
+| [POSIX.1-2024, Base Definitions, section 12.2, Utility Syntax Guidelines](https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap12.html) (IEEE and The Open Group, 2024) | four of the 14 guidelines. 7: the value of an option can't be left out. 10: `--` ends the options. 11: the order of the options doesn't matter, and the values of a repeated one keep theirs. 13: `-` alone is an argument, and your command decides what it means | `console_run()` |
+| [GNU Coding Standards, section 4.8, Standards for Command Line Interfaces](https://www.gnu.org/prep/standards/html_node/Command_002dLine-Interfaces.html) (Free Software Foundation) | long options, and `--help` and `--version`, which print to stdout and end the program with success | `console_run()` |
+| [The GNU C Library 2.44, section 26.1.1, Program Argument Syntax Conventions](https://sourceware.org/glibc/manual/2.44/html_node/Argument-Syntax.html) (Free Software Foundation, 2026) | the form `--name=value`, and names that are words with hyphens between them | `console_run()`, `console_add_flag()` and the other options |
+| [RFC 5424, The Syslog Protocol](https://www.rfc-editor.org/rfc/rfc5424) (IETF, 2009, standards track), section 6.2.1 | the levels of the messages behind `--quiet` and `--verbose`; liblogger does this part | `console_run()` |
+| [RFC 3629, UTF-8, a transformation format of ISO 10646](https://www.rfc-editor.org/rfc/rfc3629) (IETF, 2003, STD 63), section 3 | which bytes start a character, to count the characters of a text | `console_table_print()`, and the columns of the help |
+
+- **There are no short options** such as `-w`. POSIX has only those (guidelines 3 to 5), the long ones
+  come from GNU, and GNU asks for both. A long name can't be abbreviated, as it can in GNU programs.
+- **Options and arguments come in any order,** as in GNU programs. Guideline 9 of POSIX has the options
+  first.
+- **A value that starts with two hyphens** needs the form `--title=--force`. For POSIX, whatever follows
+  the option is its value.
+- **`--version` prints one line,** the name and the version. GNU also asks for the copyright and the
+  licence, and for an address for mistakes in the text of `--help`.
 
 ## Requirements
 

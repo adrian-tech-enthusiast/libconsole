@@ -3,7 +3,7 @@
 #include "text.h"
 
 /**
- * The two bits that tell what a byte is in UTF-8.
+ * The two bits that tell what a byte is in UTF-8 (RFC 3629, section 3).
  */
 #define BYTE_KIND_MASK 0xC0
 
