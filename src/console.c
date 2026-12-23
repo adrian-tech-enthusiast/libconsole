@@ -1,5 +1,6 @@
 #include <allocator.h>
 #include "describe.h"
+#include "output.h"
 #include "structs.h"
 #include "text.h"
 
@@ -15,8 +16,8 @@ struct console *console_create(const char *name, const char *version) {
   console->mistake[0] = '\0';
   console->running_command = NULL;
   console->has_command_mistake = 0;
-  console->output = stdout;
-  console->error_output = stderr;
+  console_screen_init(&console->screen);
+  console_set_streams(console, stdout, stderr);
   if ((console->name == NULL) || (console->version == NULL)) {
     console_destroy(console);
     return NULL;

@@ -79,6 +79,21 @@ void start_capture(struct capture *capture);
 int run_captured(struct capture *capture, struct console *console, const char *const *arguments);
 
 /**
+ * Tell whether the last run wrote one text as its result and one as its error.
+ *
+ * @param const struct capture *capture
+ *   The capture.
+ * @param const char *results
+ *   The result.
+ * @param const char *errors
+ *   The error.
+ *
+ * @return int
+ *   1 when it did; otherwise 0, after what it wrote was printed.
+ */
+int has_written(const struct capture *capture, const char *results, const char *errors);
+
+/**
  * Tell whether the last run wrote one error and no result, or neither.
  *
  * @param const struct capture *capture

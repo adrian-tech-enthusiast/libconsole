@@ -68,6 +68,13 @@ struct parser {
    * @var struct console_refusal *refusal.
    */
   struct console_refusal *refusal;
+
+  /**
+   * The least important message to show, by the last --quiet or --verbose so far.
+   *
+   * @var enum logger_level lowest_level.
+   */
+  enum logger_level lowest_level;
 };
 
 /**
@@ -142,9 +149,38 @@ static int refuse_unknown_option(struct parser *parser, const char *text, size_t
     }
   }
   console_closest_compare(&closest, CONSOLE_HELP_NAME);
+  console_closest_compare(&closest, CONSOLE_QUIET_NAME);
+  console_closest_compare(&closest, CONSOLE_VERBOSE_NAME);
   refuse_option(parser, CONSOLE_REFUSAL_UNKNOWN_OPTION, text, length);
   parser->refusal->closest_name = closest.name;
   return 1;
+}
+
+/**
+ * Read an option that the command doesn't describe: one that every command has, or
+ * one that is refused.
+ *
+ * @param struct parser *parser
+ *   The parser.
+ * @param const char *text
+ *   The argument that holds the option.
+ * @param size_t length
+ *   The length of its name, with the hyphens.
+ *
+ * @return int
+ *   0 on success; 1 when it is refused.
+ */
+static int read_library_option(struct parser *parser, const char *text, size_t length) {
+  int is_quiet = console_is_text(text, length, CONSOLE_QUIET_OPTION);
+  int is_verbose = console_is_text(text, length, CONSOLE_VERBOSE_OPTION);
+  if ((is_quiet == 0) && (is_verbose == 0)) {
+    return refuse_unknown_option(parser, text, length);
+  }
+  if (text[length] == '=') {
+    return refuse_option(parser, CONSOLE_REFUSAL_FLAG_VALUE, text, length);
+  }
+  parser->lowest_level = (is_quiet != 0) ? LOGGER_ERROR : LOGGER_DEBUG;
+  return 0;
 }
 
 /**
@@ -240,7 +276,7 @@ static int read_option(struct parser *parser, const char *text) {
     item = console_find_item(parser->command, text + 2, length - 2);
   }
   if ((item == NULL) || (item->is_argument != 0)) {
-    return refuse_unknown_option(parser, text, length);
+    return read_library_option(parser, text, length);
   }
   if (item->kind == CONSOLE_ITEM_FLAG) {
     if (value_text != NULL) {
@@ -364,6 +400,8 @@ static int check_missing(struct parser *parser, const struct console_input *inpu
 /** {@inheritdoc} */
 enum console_parse_result console_parse(const struct console_command *command, char *const *arguments, size_t argument_count, struct console_input *input, struct console_refusal *refusal) {
   struct parser parser = {.command = command, .arguments = arguments, .argument_count = argument_count, .refusal = refusal};
+  // What is shown now: a run inside a run keeps what the outer one shows.
+  parser.lowest_level = command->console->screen.destination.lowest_level;
   // One more than there can be, because no block has room for nothing.
   size_t value_room = argument_count + 1;
   parser.values = allocator_allocate(value_room, sizeof(struct console_value));
@@ -381,6 +419,7 @@ enum console_parse_result console_parse(const struct console_command *command, c
       result = CONSOLE_PARSE_REFUSED;
     }
   }
+  input->lowest_level = parser.lowest_level;
   allocator_free(parser.values);
   if (result != CONSOLE_PARSE_DONE) {
     console_input_clear(input);

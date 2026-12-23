@@ -72,6 +72,8 @@ static int check_copies(void) {
   failures += unit_test_report(SUBJECT, is_version_kept, "the version is a copy");
   int are_streams_right = (console->output == stdout) && (console->error_output == stderr);
   failures += unit_test_report(SUBJECT, are_streams_right, "it writes to stdout and stderr");
+  int is_screen_right = (console->screen.stream.stream == stderr) && (console->screen.is_on == 0);
+  failures += unit_test_report(SUBJECT, is_screen_right, "it shows messages on stderr, and only during a run");
   console_destroy(console);
   return failures;
 }

@@ -58,7 +58,9 @@
 #define RESIZE_HELP_END \
   "\n" \
   "Options of every command:\n" \
-  "  --help           shows this help\n"
+  "  --help           shows this help\n" \
+  "  --quiet          shows errors only\n" \
+  "  --verbose        shows details too\n"
 
 /**
  * The help of its command "resize".
@@ -86,12 +88,18 @@
   "  --all            also shows hidden photos\n" \
   "\n" \
   "Options of every command:\n" \
-  "  --help           shows this help\n"
+  "  --help           shows this help\n" \
+  "  --quiet          shows errors only\n" \
+  "  --verbose        shows details too\n"
 
 /**
- * The end of a command's help when its first column is as wide as "--help".
+ * The end of a command's help when its first column is as wide as "--verbose".
  */
-#define SHORT_HELP_END "\nOptions of every command:\n  --help  shows this help\n"
+#define SHORT_HELP_END \
+  "\nOptions of every command:\n" \
+  "  --help     shows this help\n" \
+  "  --quiet    shows errors only\n" \
+  "  --verbose  shows details too\n"
 
 /**
  * The lists in the help of a command with a repeated argument.
@@ -100,7 +108,9 @@
   "\nArguments:\n" \
   "  <photo>...  the photos (repeatable)\n" \
   "\nOptions of every command:\n" \
-  "  --help      shows this help\n"
+  "  --help      shows this help\n" \
+  "  --quiet     shows errors only\n" \
+  "  --verbose   shows details too\n"
 
 /**
  * The lists in the help of a command with two required options.
@@ -115,7 +125,9 @@
   "  --fast      is fast\n" \
   "  --size <x>  a size (required; a number of at most 0.1)\n" \
   "\nOptions of every command:\n" \
-  "  --help      shows this help\n"
+  "  --help      shows this help\n" \
+  "  --quiet     shows errors only\n" \
+  "  --verbose   shows details too\n"
 
 /**
  * The lists in the help of a command with every kind of note.
@@ -129,7 +141,9 @@
   "  --size <n>  a size (required; a whole number; needs --word)\n" \
   "  --part <x>  a part (required; repeatable; a number from 0.1234567 to 1e+22)\n" \
   "\nOptions of every command:\n" \
-  "  --help      shows this help\n"
+  "  --help      shows this help\n" \
+  "  --quiet     shows errors only\n" \
+  "  --verbose   shows details too\n"
 
 /**
  * The lists in the help of a command with letters of several bytes.
@@ -140,7 +154,9 @@
   "  --b <\xE2\x82\xAC>       a price\n" \
   "  --c <\xF0\x9F\x98\x80>       a face\n" \
   "\nOptions of every command:\n" \
-  "  --help        shows this help\n"
+  "  --help        shows this help\n" \
+  "  --quiet       shows errors only\n" \
+  "  --verbose     shows details too\n"
 
 /**
  * The lists in the help of a command with control characters.
@@ -149,7 +165,9 @@
   "\nOptions:\n" \
   "  --kind <k k>  a kind (default: jp eg; one of jp eg, png)\n" \
   "\nOptions of every command:\n" \
-  "  --help        shows this help\n"
+  "  --help        shows this help\n" \
+  "  --quiet       shows errors only\n" \
+  "  --verbose     shows details too\n"
 
 /**
  * What the library answers itself: a command line, and what it prints.
@@ -193,6 +211,11 @@ static const struct answer_case answer_cases[] = {
   {{"resize", "--help=no", "--help"}, RESIZE_HELP},
   {{"list", "--help"}, LIST_HELP},
   {{"help", "list"}, LIST_HELP},
+  {{"help", "resize", "--help"}, RESIZE_HELP},
+  {{"help", "list", "resize", "--help"}, LIST_HELP},
+  {{"help", "--help", "--help"}, PROGRAM_HELP},
+  {{"resize", "--quiet", "--help"}, RESIZE_HELP},
+  {{"resize", "--help", "--verbose=1"}, RESIZE_HELP},
 };
 
 /**
@@ -228,27 +251,6 @@ struct form_case {
    */
   const char *expected_usage;
 };
-
-/**
- * Tell whether the last run wrote one text as its result and one as its error.
- *
- * @param const struct capture *capture
- *   The capture.
- * @param const char *results
- *   The result.
- * @param const char *errors
- *   The error.
- *
- * @return int
- *   1 when it did; otherwise 0, after what it wrote was printed.
- */
-static int has_written(const struct capture *capture, const char *results, const char *errors) {
-  if ((strcmp(capture->results, results) == 0) && (strcmp(capture->errors, errors) == 0)) {
-    return 1;
-  }
-  printf("It wrote \"%s\" as a result, and \"%s\" as an error.\n", capture->results, capture->errors);
-  return 0;
-}
 
 /**
  * Check every way to ask for the help or the version, and that nothing runs.
