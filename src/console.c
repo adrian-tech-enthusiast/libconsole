@@ -1,11 +1,11 @@
-#include <stdlib.h>
+#include <allocator.h>
 #include "../include/console.h"
 #include "structs.h"
 #include "text.h"
 
 /** {@inheritdoc} */
 struct console *console_create(const char *name, const char *version) {
-  struct console *console = malloc(sizeof(struct console));
+  struct console *console = allocator_allocate(1, sizeof(struct console));
   if (console == NULL) {
     return NULL;
   }
@@ -23,7 +23,7 @@ void console_destroy(struct console *console) {
   if (console == NULL) {
     return;
   }
-  free(console->name);
-  free(console->version);
-  free(console);
+  allocator_free(console->name);
+  allocator_free(console->version);
+  allocator_free(console);
 }

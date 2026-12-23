@@ -12,23 +12,33 @@ library will read the command line, check it, write the help and give every erro
 - **The console:** `console_create()` gives a program its console, with its name and its version, and
   `console_destroy()` frees it. The commands and their options come next.
 - **Its own copies:** the console keeps a copy of every text, so yours can change or go.
-- **No dependencies:** plain C11 and its standard library.
+- **Your memory:** it comes from liballocator, so your program can replace `malloc()` in one place.
 
 ## Requirements
 
-You need a C compiler, such as `gcc` or `clang`.
+You need a C compiler, such as `gcc` or `clang`. These libraries come first:
+
+| Library | Version | What it does here |
+|---|---|---|
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v1.0.0) or later | gives the memory, and lets your program replace where it comes from |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [4.0.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v4.0.0) or later | copies the texts |
 
 ## Installation
 
-There is no release yet. To build the library yourself, clone the repository and run
-`.github/build.sh install`, which writes to `/usr/local`, or to the folder in `PREFIX`:
+There is no release yet. To build the library yourself, clone the repository, run
+`.github/build.sh`, and then `.github/build.sh install`, which writes to `/usr/local`, or to the
+folder in `PREFIX`:
 
 ```bash
 git clone https://github.com/adrian-tech-enthusiast/libconsole.git
 cd libconsole
+.github/build.sh
 sudo .github/build.sh install
 sudo ldconfig
 ```
+
+To put the library into your program instead, link `libconsole.a`, and `libstr.a` and
+`liballocator.a` after it.
 
 ## Usage
 
