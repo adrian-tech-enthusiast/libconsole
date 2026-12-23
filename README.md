@@ -232,7 +232,7 @@ sea.jpeg   2.1 MB
 | Exit code | When |
 |---|---|
 | 0, `CONSOLE_SUCCESS` | the command did its work, or the help or the version was printed |
-| 1, `CONSOLE_FAILURE` | the command failed or printed a text that was cut off, the description has a mistake, there is no memory left, liblogger has no place left, or stdout can't be written |
+| 1, `CONSOLE_FAILURE` | the command failed or printed a text that was cut off, the description has a mistake, there is no memory left, liblogger can't take the messages, or stdout can't be written |
 | 2, `CONSOLE_INVALID` | the command line was refused, by the library or by the command |
 
 A command returns `CONSOLE_INVALID` when only it can tell that the values are wrong, such as two

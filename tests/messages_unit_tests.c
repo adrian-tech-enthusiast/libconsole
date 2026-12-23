@@ -43,9 +43,9 @@
 #define VERBOSE_LINES NORMAL_LINES "Info: message 6\nDebug: message 7\n"
 
 /**
- * The error when the logger has no place left.
+ * The error when the logger can't take the messages.
  */
-#define NO_PLACE "the messages have no place: the program has 8 destinations."
+#define NO_PLACE "the logger can't take the messages: it has 8 destinations, or one of them started this run."
 
 /**
  * How often each level came to a destination of the program.

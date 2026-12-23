@@ -16,6 +16,9 @@
  * Results go to stdout, with console_print(). Messages go through liblogger, with
  * logger_log(), and console_run() shows them on stderr while a command runs. So
  * those of every library that the command uses are shown too.
+ *
+ * A program has one console. A command that runs a command of another console shows
+ * each message twice.
  */
 #ifndef CONSOLE_H
 #define CONSOLE_H
@@ -364,9 +367,10 @@ void console_set_need(struct console_command *command, const char *name, const c
  *   One of enum console_exit_code, for main() to return. CONSOLE_INVALID when the
  *   command line is refused, or the command returns it. CONSOLE_FAILURE when the
  *   command fails, when the console is NULL, when the description has a mistake,
- *   when there is no memory left, or when the logger has LOGGER_DESTINATION_LIMIT
- *   destinations already. When stdout could not be written, an error says
- *   so, and CONSOLE_FAILURE takes the place of CONSOLE_SUCCESS.
+ *   when there is no memory left, or when the logger can't take the messages: it has
+ *   LOGGER_DESTINATION_LIMIT destinations, or one of them started this run. When
+ *   stdout could not be written, an error says so, and CONSOLE_FAILURE takes the
+ *   place of CONSOLE_SUCCESS.
  */
 int console_run(struct console *console, int argc, char **argv);
 
@@ -481,8 +485,9 @@ double console_input_decimal_at(const struct console_input *input, const char *n
  *   console_print(console, text, length);
  *
  * The bytes are printed as they are, and a % means nothing here. A text that isn't
- * whole is never printed as a result: an error takes its place, and console_run()
- * ends in CONSOLE_FAILURE.
+ * whole is never printed as a result: an error takes its place, and while a command
+ * runs, console_run() ends in CONSOLE_FAILURE. Before a run and after it, there is
+ * only the error, and the program decides how it ends.
  *
  * @param struct console *console
  *   The console; NULL does nothing.
