@@ -22,16 +22,17 @@
  *
  * README.md says what the library takes from each of these, and what it doesn't:
  *
- * @see POSIX.1-2024, Base Definitions, section 12.2, Utility Syntax Guidelines:
- *   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap12.html
- * @see GNU Coding Standards, section 4.8, Standards for Command Line Interfaces:
- *   https://www.gnu.org/prep/standards/html_node/Command_002dLine-Interfaces.html
- * @see The GNU C Library 2.44, section 26.1.1, Program Argument Syntax Conventions:
- *   https://sourceware.org/glibc/manual/2.44/html_node/Argument-Syntax.html
- * @see RFC 5424, The Syslog Protocol (2009), section 6.2.1, for the levels:
- *   https://www.rfc-editor.org/rfc/rfc5424
- * @see RFC 3629, UTF-8, a transformation format of ISO 10646 (2003), section 3:
- *   https://www.rfc-editor.org/rfc/rfc3629
+ * @see https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap12.html
+ *   POSIX.1-2024, Base Definitions, section 12.2, Utility Syntax Guidelines (2024).
+ * @see https://www.gnu.org/prep/standards/html_node/Command_002dLine-Interfaces.html
+ *   GNU Coding Standards, section 4.8, Standards for Command Line Interfaces.
+ * @see https://sourceware.org/glibc/manual/2.44/html_node/Argument-Syntax.html
+ *   The GNU C Library 2.44, section 26.1.1, Program Argument Syntax Conventions
+ *   (2026).
+ * @see https://www.rfc-editor.org/rfc/rfc5424
+ *   RFC 5424, The Syslog Protocol (2009), section 6.2.1, for the levels.
+ * @see https://www.rfc-editor.org/rfc/rfc3629
+ *   RFC 3629, UTF-8, a transformation format of ISO 10646 (2003), section 3.
  */
 #ifndef CONSOLE_H
 #define CONSOLE_H
