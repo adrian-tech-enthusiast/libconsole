@@ -1,5 +1,9 @@
 # libconsole
 
+| **Language** | **Coverage** |
+|---|---|
+| ![C11](.github/language.svg) | [![coverage](.github/coverage.svg)](https://github.com/adrian-tech-enthusiast/libconsole/actions/workflows/unit-tests.yml) |
+
 A C library for command-line programs. A program will describe its commands and options, and the
 library will read the command line, check it, write the help and give every error the same shape.
 
