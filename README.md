@@ -44,20 +44,29 @@ You need a C compiler with C11 atomics, such as `gcc` or `clang`. These librarie
 
 ## Installation
 
-There is no release yet. To build the library yourself, clone the repository, run
-`.github/build.sh`, and then `.github/build.sh install`, which writes to `/usr/local`, or to the
-folder in `PREFIX`:
+The newest version is on the
+[releases page](https://github.com/adrian-tech-enthusiast/libconsole/releases). After the three
+libraries above, these commands install version 1.0.0:
 
-```bash
-git clone https://github.com/adrian-tech-enthusiast/libconsole.git
-cd libconsole
-.github/build.sh
-sudo .github/build.sh install
-sudo ldconfig
-```
+1. Download the library and its header:
 
-To put the library into your program instead, link `libconsole.a`, and `libstr.a`,
-`liblogger.a` and `liballocator.a` after it.
+   ```bash
+   VERSION=v1.0.0
+   sudo curl -fL https://github.com/adrian-tech-enthusiast/libconsole/releases/download/$VERSION/libconsole.so -o /usr/local/lib/libconsole.so
+   sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libconsole/$VERSION/include/console.h -o /usr/local/include/console.h
+   ```
+
+2. Tell the system where it is. The second command prints the path when it is found:
+
+   ```bash
+   sudo ldconfig
+   ldconfig -p | grep libconsole.so
+   ```
+
+To put the library into your program instead, link `libconsole.a` from the same release, and after it
+`libstr.a`, `liblogger.a` and `liballocator.a`. To build the library yourself, clone the repository,
+run `.github/build.sh`, and then `sudo .github/build.sh install`, which writes to `/usr/local`, or to
+the folder in `PREFIX`.
 
 ## Usage
 
@@ -225,6 +234,8 @@ sea.jpeg   2.1 MB
 - The whole table is printed, or nothing of it. After a cell that was cut off, a row that isn't full or
   memory that was missing, an error takes its place, and the program ends in 1.
 - None of these functions needs a check: they take the `NULL` of a table that couldn't be made.
+- A column counts one place for each character. A Chinese letter or an emoji takes two places on most
+  screens, and an accent that is a character of its own takes none, so a row with them doesn't line up.
 - The table is in memory until it is freed. For a million rows, print each with `console_print()`.
 
 ### How a program ends

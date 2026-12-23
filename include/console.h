@@ -524,8 +524,9 @@ struct console_table *console_table_create(struct console *console, const char *
  * @param struct console_table *table
  *   The table.
  * @param const char *text
- *   The cell, which is copied; "" for an empty one. Each control character is
- *   printed as a space, so that a row stays one line.
+ *   The cell, which is copied; "" for an empty one. Each control character of
+ *   ASCII is printed as a space, so that a row stays one line. A column counts one
+ *   place for each character, also for a letter that is wider on the screen.
  * @param int length
  *   What snprintf() gave, as for console_print().
  */
