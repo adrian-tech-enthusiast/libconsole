@@ -5,8 +5,250 @@
 #ifndef STRUCTS_H
 #define STRUCTS_H
 
+#include <stdio.h>
+#include "../include/console.h"
+#include "list.h"
+
 /**
- * A program. Its texts are copies that the console owns.
+ * The room for the first mistake of a description. A longer text is cut.
+ */
+#define CONSOLE_MISTAKE_SIZE 256
+
+/**
+ * What an option or an argument takes.
+ */
+enum console_item_kind {
+
+  /**
+   * Nothing: it is given or not.
+   */
+  CONSOLE_ITEM_FLAG,
+
+  /**
+   * A text that isn't empty.
+   */
+  CONSOLE_ITEM_TEXT,
+
+  /**
+   * A whole number.
+   */
+  CONSOLE_ITEM_NUMBER,
+
+  /**
+   * A decimal number.
+   */
+  CONSOLE_ITEM_DECIMAL,
+
+  /**
+   * One of a list of words.
+   */
+  CONSOLE_ITEM_CHOICE
+};
+
+/**
+ * One value that a command gets.
+ */
+struct console_value {
+
+  /**
+   * The option or argument it is for.
+   *
+   * @var const struct console_item *item.
+   */
+  const struct console_item *item;
+
+  /**
+   * The value as it was written, or the flag itself. It belongs to the command
+   * line, or to the item when it is a default.
+   *
+   * @var const char *text.
+   */
+  const char *text;
+
+  /**
+   * The whole number, when the item takes one; otherwise 0.
+   *
+   * @var uint64_t number.
+   */
+  uint64_t number;
+
+  /**
+   * The decimal number, when the item takes one; otherwise 0.
+   *
+   * @var double decimal.
+   */
+  double decimal;
+};
+
+/**
+ * One option or one argument of a command. It owns its texts.
+ */
+struct console_item {
+
+  /**
+   * What it takes.
+   *
+   * @var enum console_item_kind kind.
+   */
+  enum console_item_kind kind;
+
+  /**
+   * 1 for an argument, which has no name in front of it; 0 for an option.
+   *
+   * @var int is_argument.
+   */
+  int is_argument;
+
+  /**
+   * Its place in the command's list, from 0.
+   *
+   * @var size_t index.
+   */
+  size_t index;
+
+  /**
+   * Its name, without hyphens.
+   *
+   * @var char *name.
+   */
+  char *name;
+
+  /**
+   * The word for its value; NULL for a flag and for an argument.
+   *
+   * @var char *value_name.
+   */
+  char *value_name;
+
+  /**
+   * What it does, in one line.
+   *
+   * @var char *description.
+   */
+  char *description;
+
+  /**
+   * How many times it is given.
+   *
+   * @var enum console_use use.
+   */
+  enum console_use use;
+
+  /**
+   * The smallest whole number it takes.
+   *
+   * @var uint64_t minimum_number.
+   */
+  uint64_t minimum_number;
+
+  /**
+   * The largest whole number it takes.
+   *
+   * @var uint64_t maximum_number.
+   */
+  uint64_t maximum_number;
+
+  /**
+   * The smallest decimal number it takes.
+   *
+   * @var double minimum_decimal.
+   */
+  double minimum_decimal;
+
+  /**
+   * The largest decimal number it takes.
+   *
+   * @var double maximum_decimal.
+   */
+  double maximum_decimal;
+
+  /**
+   * The words it takes, choice_count of them; NULL for another kind.
+   *
+   * @var char **choices.
+   */
+  char **choices;
+
+  /**
+   * The number of words.
+   *
+   * @var size_t choice_count.
+   */
+  size_t choice_count;
+
+  /**
+   * The text of its default; NULL without one.
+   *
+   * @var char *default_text.
+   */
+  char *default_text;
+
+  /**
+   * Its default, already checked. Its text is NULL without one.
+   *
+   * @var struct console_value default_value.
+   */
+  struct console_value default_value;
+
+  /**
+   * The option it needs; NULL for none.
+   *
+   * @var const struct console_item *needed_item.
+   */
+  const struct console_item *needed_item;
+};
+
+/**
+ * One command. It owns its texts and its items.
+ */
+struct console_command {
+
+  /**
+   * The console it belongs to, which keeps its mistakes.
+   *
+   * @var struct console *console.
+   */
+  struct console *console;
+
+  /**
+   * Its name.
+   *
+   * @var char *name.
+   */
+  char *name;
+
+  /**
+   * What it does, in one line.
+   *
+   * @var char *description.
+   */
+  char *description;
+
+  /**
+   * The function that does it.
+   *
+   * @var console_command_function run.
+   */
+  console_command_function run;
+
+  /**
+   * What the program wants its function to get.
+   *
+   * @var void *context.
+   */
+  void *context;
+
+  /**
+   * Its options and arguments, each a struct console_item, in the order they
+   * were described.
+   *
+   * @var struct console_list items.
+   */
+  struct console_list items;
+};
+
+/**
+ * A program. It owns its texts and its commands.
  */
 struct console {
 
@@ -23,6 +265,80 @@ struct console {
    * @var char *version.
    */
   char *version;
+
+  /**
+   * Its commands, each a struct console_command, in the order they were
+   * described.
+   *
+   * @var struct console_list commands.
+   */
+  struct console_list commands;
+
+  /**
+   * The first mistake of the description; empty without one.
+   *
+   * @var char mistake[CONSOLE_MISTAKE_SIZE].
+   */
+  char mistake[CONSOLE_MISTAKE_SIZE];
+
+  /**
+   * The command that runs now; NULL when none does. When a command runs another
+   * one, it is the inner one.
+   *
+   * @var const struct console_command *running_command.
+   */
+  const struct console_command *running_command;
+
+  /**
+   * 1 when the command that runs asked for something it doesn't have, or
+   * described something; otherwise 0.
+   *
+   * @var int has_command_mistake.
+   */
+  int has_command_mistake;
+
+  /**
+   * Where results go. It is the program's, and is never closed here.
+   *
+   * @var FILE *output.
+   */
+  FILE *output;
+
+  /**
+   * Where errors go. It is the program's, and is never closed here.
+   *
+   * @var FILE *error_output.
+   */
+  FILE *error_output;
+};
+
+/**
+ * The values of one command line. The texts belong to the command line.
+ */
+struct console_input {
+
+  /**
+   * The command they are for.
+   *
+   * @var const struct console_command *command.
+   */
+  const struct console_command *command;
+
+  /**
+   * The values, the ones of one item after another. Those of one item are in
+   * the order they were given.
+   *
+   * @var struct console_value *values.
+   */
+  struct console_value *values;
+
+  /**
+   * Where the values of each item start. One more number follows the last item,
+   * so the values of item i end where those of item i + 1 start.
+   *
+   * @var size_t *starts.
+   */
+  size_t *starts;
 };
 
 #endif // STRUCTS_H

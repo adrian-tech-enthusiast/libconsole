@@ -4,6 +4,13 @@
 #include <allocator_counter.h>
 #include "allocation_unit_tests.h"
 #include "console_unit_tests.h"
+#include "describe_unit_tests.h"
+#include "input_unit_tests.h"
+#include "list_unit_tests.h"
+#include "random_unit_tests.h"
+#include "run_unit_tests.h"
+#include "running_unit_tests.h"
+#include "value_unit_tests.h"
 
 /**
  * Run every unit test, and check after each group that no block is left.
@@ -26,7 +33,13 @@ int main(void) {
   }
 
   int (*groups[])(void) = {
-    run_console_unit_tests
+    run_console_unit_tests,
+    run_describe_unit_tests,
+    run_run_unit_tests,
+    run_running_unit_tests,
+    run_value_unit_tests,
+    run_input_unit_tests,
+    run_random_unit_tests
   };
   for (size_t i = 0; i < sizeof(groups) / sizeof(groups[0]); i++) {
     int status = groups[i]();
@@ -37,6 +50,11 @@ int main(void) {
     if ((status != EXIT_SUCCESS) || (block_count != 0)) {
       return EXIT_FAILURE;
     }
+  }
+
+  // These two make allocations fail.
+  if (run_list_unit_tests(&counter) != EXIT_SUCCESS) {
+    return EXIT_FAILURE;
   }
   return run_allocation_unit_tests(&counter);
 }

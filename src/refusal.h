@@ -1,0 +1,107 @@
+/**
+ * @file refusal.h
+ * @brief Say why a command line is refused.
+ */
+#ifndef REFUSAL_H
+#define REFUSAL_H
+
+#include <stdio.h>
+#include "structs.h"
+
+/**
+ * What is wrong with a command line.
+ */
+enum console_refusal_kind {
+
+  /**
+   * It names no command.
+   */
+  CONSOLE_REFUSAL_NO_COMMAND,
+
+  /**
+   * It names a command that the program doesn't have.
+   */
+  CONSOLE_REFUSAL_UNKNOWN_COMMAND,
+
+  /**
+   * It names an option that the command doesn't have.
+   */
+  CONSOLE_REFUSAL_UNKNOWN_OPTION,
+
+  /**
+   * It has one argument too many.
+   */
+  CONSOLE_REFUSAL_UNEXPECTED_ARGUMENT,
+
+  /**
+   * An option has no value after it.
+   */
+  CONSOLE_REFUSAL_NO_VALUE,
+
+  /**
+   * A flag has a value.
+   */
+  CONSOLE_REFUSAL_FLAG_VALUE,
+
+  /**
+   * An option or argument doesn't take its value.
+   */
+  CONSOLE_REFUSAL_WRONG_VALUE,
+
+  /**
+   * An option or argument that must be given isn't.
+   */
+  CONSOLE_REFUSAL_MISSING,
+
+  /**
+   * An option is given without the one it needs.
+   */
+  CONSOLE_REFUSAL_NEED
+};
+
+/**
+ * A refusal. It owns nothing, so it takes no memory to refuse a command line.
+ */
+struct console_refusal {
+
+  /**
+   * What is wrong.
+   *
+   * @var enum console_refusal_kind kind.
+   */
+  enum console_refusal_kind kind;
+
+  /**
+   * What the user wrote, which belongs to the command line; NULL when the
+   * message doesn't quote it.
+   *
+   * @var const char *text.
+   */
+  const char *text;
+
+  /**
+   * How many bytes of it are quoted.
+   *
+   * @var size_t text_length.
+   */
+  size_t text_length;
+
+  /**
+   * The option or argument it is about; NULL when it is about none.
+   *
+   * @var const struct console_item *item.
+   */
+  const struct console_item *item;
+};
+
+/**
+ * Write a refusal in one line, without "Error: " and without a line break.
+ *
+ * @param FILE *stream
+ *   Where it goes.
+ * @param const struct console_refusal *refusal
+ *   The refusal.
+ */
+void console_refusal_write(FILE *stream, const struct console_refusal *refusal);
+
+#endif // REFUSAL_H

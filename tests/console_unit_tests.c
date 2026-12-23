@@ -70,6 +70,8 @@ static int check_copies(void) {
   failures += report_check(SUBJECT, is_name_kept, "the name is a copy");
   int is_version_kept = (strcmp(console->version, "1.2.0") == 0);
   failures += report_check(SUBJECT, is_version_kept, "the version is a copy");
+  int are_streams_right = (console->output == stdout) && (console->error_output == stderr);
+  failures += report_check(SUBJECT, are_streams_right, "it writes to stdout and stderr");
   console_destroy(console);
   return failures;
 }
