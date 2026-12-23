@@ -31,8 +31,8 @@ int console_value_read(const struct console_item *item, const char *text, struct
  * @param const struct console_item *item
  *   The option or argument; not a flag.
  * @param const char *refused_text
- *   The value that was refused. When it is a whole number that is larger than
- *   any, the text names the largest one.
+ *   The value that was refused; empty when none was. When it is a whole number
+ *   that is larger than any, the text names the largest one.
  */
 void console_value_describe(FILE *stream, const struct console_item *item, const char *refused_text);
 

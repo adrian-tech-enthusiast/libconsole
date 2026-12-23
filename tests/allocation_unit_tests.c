@@ -2,11 +2,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <test.h>
 #include "../include/console.h"
 #include "../src/structs.h"
 #include "allocation_unit_tests.h"
 #include "capture.h"
-#include "report.h"
 #include "sample_program.h"
 
 /**
@@ -128,7 +128,36 @@ static int check_run_after_failure(struct allocator_counter *counter) {
   console_destroy(console);
   end_capture(&capture);
   int is_right = (failed_code == CONSOLE_FAILURE) && (exit_code == CONSOLE_SUCCESS) && (record.run_count == 1);
-  return report_check("console_run()", is_right, "a run after one without memory");
+  return unit_test_report("console_run()", is_right, "a run after one without memory");
+}
+
+/**
+ * Check that the help and the refusal of a command need no memory.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter that is set as the allocator.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_help_without_memory(struct allocator_counter *counter) {
+  const char *const help_arguments[] = {"--help", NULL};
+  const char *const command_arguments[] = {"resize", "--width", "x", "--help", NULL};
+  const char *const wrong_arguments[] = {"rezise", NULL};
+  struct capture capture;
+  struct sample_record record;
+  start_capture(&capture);
+  struct console *console = create_sample_program(&record);
+  allocator_counter_fail_from(counter, 1);
+  int help_code = run_captured(&capture, console, help_arguments);
+  int command_code = run_captured(&capture, console, command_arguments);
+  int wrong_code = run_captured(&capture, console, wrong_arguments);
+  allocator_counter_fail_none(counter);
+  int is_refused = has_error_and_usage(&capture, "unknown command 'rezise'. Did you mean 'resize'?", SAMPLE_USAGE);
+  console_destroy(console);
+  end_capture(&capture);
+  int is_right = (help_code == CONSOLE_SUCCESS) && (command_code == CONSOLE_SUCCESS) && (wrong_code == CONSOLE_INVALID);
+  return unit_test_report("console_run()", (is_right != 0) && (is_refused != 0), "the help and an unknown command need no memory");
 }
 
 /**
@@ -161,7 +190,7 @@ static int check_job(const struct allocating_job *job, struct allocator_counter 
   }
   char name[MAX_NAME_LENGTH];
   snprintf(name, sizeof(name), "%s, %zu allocations of %zu, and each one failed in turn", job->name, call_count, job->call_count);
-  return report_check(job->subject, is_as_expected, name);
+  return unit_test_report(job->subject, is_as_expected, name);
 }
 
 /** {@inheritdoc} */
@@ -177,6 +206,7 @@ int run_allocation_unit_tests(struct allocator_counter *counter) {
     failures += check_job(&jobs[i], counter);
   }
   failures += check_run_after_failure(counter);
+  failures += check_help_without_memory(counter);
   if (failures > 0) {
     printf("%d checks without memory failed.\n", failures);
     return EXIT_FAILURE;

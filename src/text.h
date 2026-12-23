@@ -31,4 +31,31 @@ char *console_copy_text(const char *text);
  */
 void console_append_text(char *text, size_t size, const char *addition);
 
+/**
+ * Tell whether the first bytes of a text are another text, with nothing after it.
+ *
+ * @param const char *text
+ *   The text. It has no zero byte among these bytes.
+ * @param size_t length
+ *   The number of bytes.
+ * @param const char *expected
+ *   The other text.
+ *
+ * @return int
+ *   1 when they are; otherwise 0.
+ */
+int console_is_text(const char *text, size_t length, const char *expected);
+
+/**
+ * Count the characters of a text in UTF-8.
+ *
+ * @param const char *text
+ *   The text.
+ *
+ * @return size_t
+ *   The number of characters. A byte that isn't UTF-8 counts as one, or as a part of
+ *   the character before it.
+ */
+size_t console_count_characters(const char *text);
+
 #endif // TEXT_H

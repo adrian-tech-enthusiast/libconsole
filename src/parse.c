@@ -1,7 +1,9 @@
 #include <string.h>
 #include <allocator.h>
+#include "closest.h"
 #include "describe.h"
 #include "parse.h"
+#include "text.h"
 #include "value.h"
 
 /**
@@ -88,6 +90,60 @@ static int refuse(struct parser *parser, enum console_refusal_kind kind, const c
   parser->refusal->text = text;
   parser->refusal->text_length = (text == NULL) ? 0 : strlen(text);
   parser->refusal->item = item;
+  parser->refusal->closest_name = NULL;
+  return 1;
+}
+
+/**
+ * Refuse an option because of its name.
+ *
+ * @param struct parser *parser
+ *   The parser.
+ * @param enum console_refusal_kind kind
+ *   What is wrong.
+ * @param const char *text
+ *   The argument that holds the option.
+ * @param size_t length
+ *   The length of its name, with the hyphens: that much is quoted.
+ *
+ * @return int
+ *   1.
+ */
+static int refuse_option(struct parser *parser, enum console_refusal_kind kind, const char *text, size_t length) {
+  refuse(parser, kind, text, NULL);
+  parser->refusal->text_length = length;
+  return 1;
+}
+
+/**
+ * Refuse an option that isn't described.
+ *
+ * @param struct parser *parser
+ *   The parser.
+ * @param const char *text
+ *   The argument that holds the option.
+ * @param size_t length
+ *   The length of its name, with the hyphens.
+ *
+ * @return int
+ *   1.
+ */
+static int refuse_unknown_option(struct parser *parser, const char *text, size_t length) {
+  // Without a value it was answered before the first argument was read.
+  if (console_is_text(text, length, CONSOLE_HELP_OPTION) != 0) {
+    return refuse_option(parser, CONSOLE_REFUSAL_FLAG_VALUE, text, length);
+  }
+  struct console_closest closest;
+  console_closest_start(&closest, text, length);
+  for (size_t i = 0; i < parser->command->items.count; i++) {
+    const struct console_item *item = parser->command->items.elements[i];
+    if (item->is_argument == 0) {
+      console_closest_compare(&closest, item->name);
+    }
+  }
+  console_closest_compare(&closest, CONSOLE_HELP_NAME);
+  refuse_option(parser, CONSOLE_REFUSAL_UNKNOWN_OPTION, text, length);
+  parser->refusal->closest_name = closest.name;
   return 1;
 }
 
@@ -139,14 +195,14 @@ static int read_argument(struct parser *parser, const char *text) {
     return refuse(parser, CONSOLE_REFUSAL_UNEXPECTED_ARGUMENT, text, NULL);
   }
   // One that is repeated takes all the rest.
-  if ((item->use == CONSOLE_OPTIONAL) || (item->use == CONSOLE_REQUIRED)) {
+  if (console_is_repeated(item->use) == 0) {
     parser->next_item++;
   }
   return add_value(parser, item, text);
 }
 
 /**
- * Read a flag.
+ * Keep a flag.
  *
  * @param struct parser *parser
  *   The parser.
@@ -154,23 +210,14 @@ static int read_argument(struct parser *parser, const char *text) {
  *   The flag.
  * @param const char *text
  *   The argument that holds it.
- * @param const char *value_text
- *   The value written after an equals sign, or NULL.
- *
- * @return int
- *   0 on success; 1 when it is refused.
  */
-static int read_flag(struct parser *parser, const struct console_item *flag, const char *text, const char *value_text) {
-  if (value_text != NULL) {
-    return refuse(parser, CONSOLE_REFUSAL_FLAG_VALUE, NULL, flag);
-  }
+static void add_flag(struct parser *parser, const struct console_item *flag, const char *text) {
   struct console_value *value = &parser->values[parser->value_count];
   value->item = flag;
   value->text = text;
   value->number = 0;
   value->decimal = 0;
   parser->value_count++;
-  return 0;
 }
 
 /**
@@ -193,12 +240,14 @@ static int read_option(struct parser *parser, const char *text) {
     item = console_find_item(parser->command, text + 2, length - 2);
   }
   if ((item == NULL) || (item->is_argument != 0)) {
-    refuse(parser, CONSOLE_REFUSAL_UNKNOWN_OPTION, text, NULL);
-    parser->refusal->text_length = length;
-    return 1;
+    return refuse_unknown_option(parser, text, length);
   }
   if (item->kind == CONSOLE_ITEM_FLAG) {
-    return read_flag(parser, item, text, value_text);
+    if (value_text != NULL) {
+      return refuse_option(parser, CONSOLE_REFUSAL_FLAG_VALUE, text, length);
+    }
+    add_flag(parser, item, text);
+    return 0;
   }
   if ((value_text == NULL) && (parser->position < parser->argument_count)) {
     const char *next_text = parser->arguments[parser->position];
@@ -293,7 +342,7 @@ static int check_missing(struct parser *parser, const struct console_input *inpu
   const struct console_list *items = &parser->command->items;
   for (size_t i = 0; i < items->count; i++) {
     const struct console_item *item = items->elements[i];
-    int is_required = (item->use == CONSOLE_REQUIRED) || (item->use == CONSOLE_AT_LEAST_ONCE);
+    int is_required = console_is_required(item->use);
     int is_given = (input->starts[i + 1] > input->starts[i]);
     if ((is_required != 0) && (is_given == 0)) {
       return refuse(parser, CONSOLE_REFUSAL_MISSING, NULL, item);

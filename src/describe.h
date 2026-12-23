@@ -1,6 +1,6 @@
 /**
  * @file describe.h
- * @brief Find and free what a program has described.
+ * @brief Find and free what a program has described, and tell how often it is given.
  */
 #ifndef DESCRIBE_H
 #define DESCRIBE_H
@@ -34,6 +34,29 @@ struct console_command *console_find_command(const struct console *console, cons
  *   The option or argument; NULL when there is none with this name.
  */
 struct console_item *console_find_item(const struct console_command *command, const char *name, size_t length);
+
+/**
+ * Tell whether an option or argument must be given.
+ *
+ * @param enum console_use use
+ *   How many times it is given.
+ *
+ * @return int
+ *   1 when it must; otherwise 0.
+ */
+int console_is_required(enum console_use use);
+
+/**
+ * Tell whether an option or argument can be given more than once, each time with a
+ * value of its own.
+ *
+ * @param enum console_use use
+ *   How many times it is given.
+ *
+ * @return int
+ *   1 when it can; otherwise 0.
+ */
+int console_is_repeated(enum console_use use);
 
 /**
  * Free a command, with its options and arguments.

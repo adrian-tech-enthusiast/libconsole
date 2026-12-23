@@ -1,4 +1,4 @@
-#include <string.h>
+#include "form.h"
 #include "output.h"
 #include "refusal.h"
 #include "value.h"
@@ -44,12 +44,28 @@ static void write_name(FILE *stream, const struct console_item *item) {
  *   The option or argument.
  */
 static void write_form(FILE *stream, const struct console_item *item) {
-  write_name(stream, item);
-  if (item->value_name != NULL) {
-    size_t length = strlen(item->value_name);
-    fputs(" <", stream);
-    console_write_text(stream, item->value_name, length);
-    fputc('>', stream);
+  struct console_form form = console_form_of_item(item);
+  console_form_write(stream, &form);
+}
+
+/**
+ * Write a name that doesn't exist, and the one that the user probably meant.
+ *
+ * @param FILE *stream
+ *   Where it goes.
+ * @param const struct console_refusal *refusal
+ *   The refusal.
+ * @param const char *subject
+ *   What the name should have been: a command or an option.
+ * @param const char *hyphens
+ *   What stands in front of such a name.
+ */
+static void write_unknown(FILE *stream, const struct console_refusal *refusal, const char *subject, const char *hyphens) {
+  fprintf(stream, "unknown %s ", subject);
+  write_quoted(stream, refusal);
+  fputc('.', stream);
+  if (refusal->closest_name != NULL) {
+    fprintf(stream, " Did you mean '%s%s'?", hyphens, refusal->closest_name);
   }
 }
 
@@ -76,18 +92,11 @@ static void write_wrong_value(FILE *stream, const struct console_refusal *refusa
 /** {@inheritdoc} */
 void console_refusal_write(FILE *stream, const struct console_refusal *refusal) {
   switch (refusal->kind) {
-    case CONSOLE_REFUSAL_NO_COMMAND:
-      fputs("no command is given.", stream);
-      break;
     case CONSOLE_REFUSAL_UNKNOWN_COMMAND:
-      fputs("unknown command ", stream);
-      write_quoted(stream, refusal);
-      fputc('.', stream);
+      write_unknown(stream, refusal, "command", "");
       break;
     case CONSOLE_REFUSAL_UNKNOWN_OPTION:
-      fputs("unknown option ", stream);
-      write_quoted(stream, refusal);
-      fputc('.', stream);
+      write_unknown(stream, refusal, "option", "--");
       break;
     case CONSOLE_REFUSAL_UNEXPECTED_ARGUMENT:
       fputs("unexpected argument ", stream);
@@ -101,7 +110,7 @@ void console_refusal_write(FILE *stream, const struct console_refusal *refusal) 
       fputc('.', stream);
       break;
     case CONSOLE_REFUSAL_FLAG_VALUE:
-      write_name(stream, refusal->item);
+      console_write_text(stream, refusal->text, refusal->text_length);
       fputs(" takes no value.", stream);
       break;
     case CONSOLE_REFUSAL_WRONG_VALUE:

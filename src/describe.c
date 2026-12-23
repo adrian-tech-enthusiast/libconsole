@@ -7,11 +7,6 @@
 #include "value.h"
 
 /**
- * The most characters in a name.
- */
-#define MAX_NAME_LENGTH 63
-
-/**
  * The letters of a name. The first character is one of them.
  */
 #define NAME_LETTERS "abcdefghijklmnopqrstuvwxyz"
@@ -114,7 +109,7 @@ struct item_description {
 /**
  * The names of the options that the library has itself.
  */
-static const char *const library_options[] = {"help", "quiet", "verbose"};
+static const char *const library_options[] = {CONSOLE_HELP_NAME, "quiet", "verbose"};
 
 /**
  * Tell whether a text is missing.
@@ -140,7 +135,7 @@ static int is_missing(const char *text) {
  */
 static int is_name(const char *text) {
   size_t length = strspn(text, NAME_CHARACTERS);
-  if ((text[length] != '\0') || (length > MAX_NAME_LENGTH)) {
+  if ((text[length] != '\0') || (length > CONSOLE_MAX_NAME_LENGTH)) {
     return 0;
   }
   size_t letter_count = strspn(text, NAME_LETTERS);
@@ -390,8 +385,8 @@ static int check_argument_order(const struct console_command *command, const cha
   }
   // A repeated one takes all the rest. After one that may be left out, nobody
   // could tell which of the two was given.
-  int is_last_repeated = (last_argument->use == CONSOLE_REPEATED) || (last_argument->use == CONSOLE_AT_LEAST_ONCE);
-  int is_required = (use == CONSOLE_REQUIRED) || (use == CONSOLE_AT_LEAST_ONCE);
+  int is_last_repeated = console_is_repeated(last_argument->use);
+  int is_required = console_is_required(use);
   if ((is_last_repeated != 0) || ((is_required != 0) && (last_argument->use == CONSOLE_OPTIONAL))) {
     keep_name_mistake(command->console, command->name, name, "can't follow the argument before it.");
     return 1;
@@ -606,7 +601,7 @@ static int check_command(struct console *console, const char *name, const char *
     keep_name_mistake(console, name, name, "can't be a name.");
     return 1;
   }
-  if (strcmp(name, "help") == 0) {
+  if (strcmp(name, CONSOLE_HELP_NAME) == 0) {
     keep_mistake(console, name, "the name 'help' is taken by the library.");
     return 1;
   }
@@ -640,11 +635,21 @@ struct console_command *console_find_command(const struct console *console, cons
 struct console_item *console_find_item(const struct console_command *command, const char *name, size_t length) {
   for (size_t i = 0; i < command->items.count; i++) {
     struct console_item *item = command->items.elements[i];
-    if ((strncmp(item->name, name, length) == 0) && (item->name[length] == '\0')) {
+    if (console_is_text(name, length, item->name) != 0) {
       return item;
     }
   }
   return NULL;
+}
+
+/** {@inheritdoc} */
+int console_is_required(enum console_use use) {
+  return (use == CONSOLE_REQUIRED) || (use == CONSOLE_AT_LEAST_ONCE);
+}
+
+/** {@inheritdoc} */
+int console_is_repeated(enum console_use use) {
+  return (use == CONSOLE_REPEATED) || (use == CONSOLE_AT_LEAST_ONCE);
 }
 
 /** {@inheritdoc} */

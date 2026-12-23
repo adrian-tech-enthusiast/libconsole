@@ -14,11 +14,6 @@
 enum console_refusal_kind {
 
   /**
-   * It names no command.
-   */
-  CONSOLE_REFUSAL_NO_COMMAND,
-
-  /**
    * It names a command that the program doesn't have.
    */
   CONSOLE_REFUSAL_UNKNOWN_COMMAND,
@@ -92,6 +87,14 @@ struct console_refusal {
    * @var const struct console_item *item.
    */
   const struct console_item *item;
+
+  /**
+   * The name that the user probably meant, without hyphens; NULL when no name is
+   * close to what was written.
+   *
+   * @var const char *closest_name.
+   */
+  const char *closest_name;
 };
 
 /**

@@ -15,6 +15,21 @@
 #define CONSOLE_MISTAKE_SIZE 256
 
 /**
+ * The most characters in a name.
+ */
+#define CONSOLE_MAX_NAME_LENGTH 63
+
+/**
+ * The library's own command, and its option of every command.
+ */
+#define CONSOLE_HELP_NAME "help"
+
+/**
+ * That option as the user writes it.
+ */
+#define CONSOLE_HELP_OPTION "--" CONSOLE_HELP_NAME
+
+/**
  * What an option or an argument takes.
  */
 enum console_item_kind {
