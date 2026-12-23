@@ -9,6 +9,16 @@
 #include "../include/console.h"
 
 /**
+ * The spaces between two columns, in the help and in a table.
+ */
+#define CONSOLE_COLUMN_GAP 2
+
+/**
+ * The error when memory is missing.
+ */
+#define CONSOLE_NO_MEMORY "there is no memory left."
+
+/**
  * Choose where a console writes. A new one writes to stdout and stderr; a test
  * chooses files that it can read.
  *
@@ -43,6 +53,29 @@ void console_write_text(FILE *stream, const char *text, size_t length);
  *   The error, without a line break.
  */
 void console_write_error(const struct console *console, const char *text);
+
+/**
+ * Write a character several times.
+ *
+ * @param FILE *stream
+ *   Where it goes.
+ * @param char character
+ *   The character.
+ * @param size_t count
+ *   How often.
+ */
+void console_write_repeated(FILE *stream, char character, size_t count);
+
+/**
+ * Write an error in one line. The run of the command that runs now ends in
+ * CONSOLE_FAILURE then.
+ *
+ * @param struct console *console
+ *   The console.
+ * @param const char *error
+ *   What is wrong, without "Error: " in front.
+ */
+void console_fail_command(struct console *console, const char *error);
 
 /**
  * Report a mistake of the program at once. While a command runs, the error names

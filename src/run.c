@@ -262,7 +262,7 @@ static int answer_command(struct console *console, const struct console_command 
     return refuse(console, command, &refusal);
   }
   if (result == CONSOLE_PARSE_NO_MEMORY) {
-    console_write_error(console, "there is no memory left.");
+    console_write_error(console, CONSOLE_NO_MEMORY);
     return CONSOLE_FAILURE;
   }
   int exit_code = run_with_messages(console, command, &input);

@@ -4,7 +4,9 @@
 #include <string.h>
 #include <test.h>
 #include "../include/console.h"
+#include "../src/output.h"
 #include "../src/structs.h"
+#include "../src/text.h"
 #include "allocation_unit_tests.h"
 #include "capture.h"
 #include "sample_program.h"
@@ -13,6 +15,11 @@
  * The room for what is said about one job.
  */
 #define MAX_NAME_LENGTH 128
+
+/**
+ * The rows of the table that is printed.
+ */
+#define TABLE_ROW_COUNT 9
 
 /**
  * How a job can end.
@@ -107,6 +114,45 @@ static enum job_result describe_and_run(void) {
 }
 
 /**
+ * Create, fill, print and free a table of two columns, with more cells than a new
+ * list has room for.
+ *
+ * @return enum job_result
+ *   How the job ended.
+ */
+static enum job_result print_table(void) {
+  const char *const header[] = {"A", "B"};
+  char expected[MAX_CAPTURE_LENGTH] = "A  B\n-  -\n";
+  struct console *console = console_create("photos", "1.2.0");
+  if (console == NULL) {
+    return JOB_REFUSED;
+  }
+  struct capture capture;
+  start_capture(&capture);
+  console_set_streams(console, capture.output, capture.error_output);
+  struct console_table *table = console_table_create(console, header, 2);
+  for (size_t i = 0; i < TABLE_ROW_COUNT; i++) {
+    console_table_add(table, "1", 1);
+    console_table_add(table, "", 0);
+    console_append_text(expected, sizeof(expected), "1\n");
+  }
+  console_table_print(table);
+  console_table_destroy(table);
+  // It printed the whole table, or nothing of it and one error.
+  size_t length = strlen(expected);
+  int is_printed = unit_test_stream_holds(capture.output, expected, length);
+  int is_silent = unit_test_stream_holds(capture.error_output, "", 0);
+  int is_empty = unit_test_stream_holds(capture.output, "", 0);
+  int is_reported = unit_test_stream_holds(capture.error_output, "Error: there is no memory left.\n", 32);
+  console_destroy(console);
+  end_capture(&capture);
+  if ((is_printed != 0) && (is_silent != 0)) {
+    return JOB_DONE;
+  }
+  return ((is_empty != 0) && (is_reported != 0)) ? JOB_REFUSED : JOB_WRONG;
+}
+
+/**
  * Check that a console works again after a run that had no memory.
  *
  * @param struct allocator_counter *counter
@@ -196,10 +242,13 @@ static int check_job(const struct allocating_job *job, struct allocator_counter 
 /** {@inheritdoc} */
 int run_allocation_unit_tests(struct allocator_counter *counter) {
   // A console takes three blocks: itself, and a copy of each of its texts. The
-  // program has 81 with its commands and options, and its run takes three more.
+  // program has 81 with its commands and options, and its run takes three more. The
+  // table takes itself, the widths, a copy of each of its 20 cells, and its list
+  // twice, because a new list has room for 16.
   const struct allocating_job jobs[] = {
     {"console_create()", "a console", create_console, 3},
-    {"console_run()", "a program is described and run", describe_and_run, 84}
+    {"console_run()", "a program is described and run", describe_and_run, 84},
+    {"console_table_print()", "a table is made and printed", print_table, 27}
   };
   int failures = 0;
   for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); i++) {

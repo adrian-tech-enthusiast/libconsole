@@ -235,7 +235,7 @@ static void keep_pair_mistake(const struct console_command *command, const char 
  *   The console, which has no mistake yet.
  */
 static void keep_no_memory(struct console *console) {
-  add_to_mistake(console, "there is no memory left.");
+  add_to_mistake(console, CONSOLE_NO_MEMORY);
 }
 
 /**
