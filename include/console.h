@@ -19,6 +19,20 @@
  *
  * A program has one console. A command that runs a command of another console shows
  * each message twice.
+ *
+ * README.md says what the library takes from each of these, and what it doesn't:
+ *
+ * @see https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap12.html
+ *   POSIX.1-2024, Base Definitions, section 12.2, Utility Syntax Guidelines (2024).
+ * @see https://www.gnu.org/prep/standards/html_node/Command_002dLine-Interfaces.html
+ *   GNU Coding Standards, section 4.8, Standards for Command Line Interfaces.
+ * @see https://sourceware.org/glibc/manual/2.44/html_node/Argument-Syntax.html
+ *   The GNU C Library 2.44, section 26.1.1, Program Argument Syntax Conventions
+ *   (2026).
+ * @see https://www.rfc-editor.org/rfc/rfc5424
+ *   RFC 5424, The Syslog Protocol (2009), section 6.2.1, for the levels.
+ * @see https://www.rfc-editor.org/rfc/rfc3629
+ *   RFC 3629, UTF-8, a transformation format of ISO 10646 (2003), section 3.
  */
 #ifndef CONSOLE_H
 #define CONSOLE_H
@@ -160,7 +174,8 @@ void console_destroy(struct console *console);
 struct console_command *console_add_command(struct console *console, const char *name, const char *description, console_command_function run, void *context);
 
 /**
- * Describe an option without a value, such as --force.
+ * Describe an option without a value, such as --force. All options are long ones,
+ * as in section 4.8 of the GNU Coding Standards.
  *
  * "help", "quiet" and "verbose" are the library's. An option and an argument of
  * one command can't have the same name.
@@ -331,9 +346,15 @@ void console_set_need(struct console_command *command, const char *name, const c
  * a command line that is wrong is refused on stderr: one line says why, and a
  * second one how to use the command.
  *
+ * It follows guidelines 7, 10, 11 and 13 of POSIX, section 12.2: the value of an
+ * option can't be left out, "--" ends the options, their order doesn't matter, and
+ * "-" alone is an argument. The form --name=value is that of the GNU C Library,
+ * section 26.1.1.
+ *
  * "help" and "--help" print the commands of the program, "help" and a command or
  * "--help" after it print what the command takes, and "--version" prints the
- * program's name and version. Without any argument, the commands are printed on
+ * program's name and version, as in sections 4.8.1 and 4.8.2 of the GNU Coding
+ * Standards. Without any argument, the commands are printed on
  * stderr and the command line counts as refused.
  *
  * While a command runs, the messages of liblogger are shown on stderr: errors,
@@ -526,7 +547,8 @@ struct console_table *console_table_create(struct console *console, const char *
  * @param const char *text
  *   The cell, which is copied; "" for an empty one. Each control character of
  *   ASCII is printed as a space, so that a row stays one line. A column counts one
- *   place for each character, also for a letter that is wider on the screen.
+ *   place for each character of UTF-8 (RFC 3629, section 3), also for a letter that
+ *   is wider on the screen.
  * @param int length
  *   What snprintf() gave, as for console_print().
  */

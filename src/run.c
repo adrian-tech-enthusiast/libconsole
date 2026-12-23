@@ -107,7 +107,8 @@ static int is_help_asked(char *const *arguments, size_t argument_count) {
     if (strcmp(arguments[i], CONSOLE_HELP_OPTION) == 0) {
       return 1;
     }
-    // What follows are arguments, whatever they look like.
+    // What follows are arguments, whatever they look like (POSIX, section 12.2,
+    // guideline 10).
     if (strcmp(arguments[i], "--") == 0) {
       return 0;
     }
