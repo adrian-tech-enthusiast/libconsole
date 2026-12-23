@@ -1,10 +1,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <test.h>
 #include "../src/output.h"
 #include "../src/refusal.h"
 #include "capture.h"
-#include "report.h"
 #include "run_unit_tests.h"
 #include "sample_program.h"
 
@@ -12,11 +12,6 @@
  * The function that these tests check.
  */
 #define SUBJECT "console_run()"
-
-/**
- * A device of Linux that takes no byte: every write fails as on a full disk.
- */
-#define FULL_DISK_PATH "/dev/full"
 
 /**
  * The photos of the longest command line: as many as a folder can give.
@@ -264,35 +259,12 @@ static int check_lines(void) {
     }
     const char *usage = (is_refused != 0) ? find_sample_usage(line->arguments[0]) : "";
     int is_error_right = has_error_and_usage(&capture, line->error, usage);
-    failures += report_check(SUBJECT, (is_ended_right != 0) && (is_run_right != 0) && (is_error_right != 0), name);
+    failures += unit_test_report(SUBJECT, (is_ended_right != 0) && (is_run_right != 0) && (is_error_right != 0), name);
   }
-  failures += report_check(SUBJECT, (record.has_wrong_value == 0), "the values of each option agree");
+  failures += unit_test_report(SUBJECT, (record.has_wrong_value == 0), "the values of each option agree");
   console_destroy(console);
   end_capture(&capture);
   return failures;
-}
-
-/**
- * Tell whether a file holds a text and nothing else.
- *
- * @param FILE *stream
- *   The file, which was written. Its position is at its end afterwards.
- * @param const char *expected
- *   The text, shorter than MAX_WRITTEN_LENGTH.
- *
- * @return int
- *   1 when it does; otherwise 0, after what it holds was printed.
- */
-static int is_written(FILE *stream, const char *expected) {
-  char text[MAX_WRITTEN_LENGTH];
-  rewind(stream);
-  size_t length = fread(text, 1, sizeof(text) - 1, stream);
-  text[length] = '\0';
-  if (strcmp(text, expected) == 0) {
-    return 1;
-  }
-  printf("It wrote \"%s\", not \"%s\".\n", text, expected);
-  return 0;
 }
 
 /**
@@ -310,7 +282,7 @@ static int is_written(FILE *stream, const char *expected) {
  *   no such disk.
  */
 static int run_on_full_disk(int returned, int buffer_mode) {
-  FILE *full_disk = fopen(FULL_DISK_PATH, "r+b");
+  FILE *full_disk = unit_test_open_full_disk();
   if (full_disk == NULL) {
     return -1;
   }
@@ -330,7 +302,8 @@ static int run_on_full_disk(int returned, int buffer_mode) {
   const char *usage = (returned == CONSOLE_INVALID) ? "Usage: " SAMPLE_LIST_USAGE "\n" : "";
   char expected[MAX_WRITTEN_LENGTH];
   snprintf(expected, sizeof(expected), "%sError: the results can't be written.\n", usage);
-  int is_reported = is_written(capture.error_output, expected);
+  size_t length = strlen(expected);
+  int is_reported = unit_test_stream_holds(capture.error_output, expected, length);
   console_destroy(console);
   end_capture(&capture);
   fclose(full_disk);
@@ -357,11 +330,11 @@ static int check_exit_codes(void) {
     int exit_code = run_captured(&capture, console, arguments);
     const char *usage = (line->returned == CONSOLE_INVALID) ? SAMPLE_LIST_USAGE : "";
     int is_usage_right = has_error_and_usage(&capture, "", usage);
-    failures += report_check(SUBJECT, (exit_code == line->expected) && (is_usage_right != 0), line->name);
+    failures += unit_test_report(SUBJECT, (exit_code == line->expected) && (is_usage_right != 0), line->name);
     int full_code = run_on_full_disk(line->returned, _IOFBF);
-    failures += report_check(SUBJECT, (full_code == line->expected_on_full_disk), "the same when the disk is full at the end");
+    failures += unit_test_report(SUBJECT, (full_code == line->expected_on_full_disk), "the same when the disk is full at the end");
     full_code = run_on_full_disk(line->returned, _IONBF);
-    failures += report_check(SUBJECT, (full_code == line->expected_on_full_disk), "the same when the disk was full before");
+    failures += unit_test_report(SUBJECT, (full_code == line->expected_on_full_disk), "the same when the disk was full before");
   }
   console_destroy(console);
   end_capture(&capture);
@@ -380,11 +353,11 @@ static int check_empty_programs(void) {
   struct sample_record record;
   start_capture(&capture);
   int exit_code = console_run(NULL, 0, NULL);
-  int failures = report_check(SUBJECT, (exit_code == CONSOLE_FAILURE), "the console is NULL");
+  int failures = unit_test_report(SUBJECT, (exit_code == CONSOLE_FAILURE), "the console is NULL");
   struct console *console = console_create("photos", "1.2.0");
   exit_code = run_captured(&capture, console, arguments);
   int is_error_right = has_only_error(&capture, "the program has no commands.");
-  failures += report_check(SUBJECT, (exit_code == CONSOLE_FAILURE) && (is_error_right != 0), "the program has no commands");
+  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_FAILURE) && (is_error_right != 0), "the program has no commands");
   console_destroy(console);
 
   console = create_sample_program(&record);
@@ -392,11 +365,11 @@ static int check_empty_programs(void) {
   char program_name[] = "photos";
   char *argv[] = {program_name, NULL};
   exit_code = console_run(console, 1, NULL);
-  failures += report_check(SUBJECT, (exit_code == CONSOLE_INVALID), "the arguments are NULL");
+  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_INVALID), "the arguments are NULL");
   exit_code = console_run(console, 2, NULL);
-  failures += report_check(SUBJECT, (exit_code == CONSOLE_INVALID), "the arguments are NULL, and counted");
+  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_INVALID), "the arguments are NULL, and counted");
   exit_code = console_run(console, 0, argv + 1);
-  failures += report_check(SUBJECT, (exit_code == CONSOLE_INVALID), "not even the program's name is there");
+  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_INVALID), "not even the program's name is there");
   console_destroy(console);
   end_capture(&capture);
   return failures;
@@ -413,9 +386,9 @@ static int check_unknown_refusal(void) {
   struct capture capture;
   start_capture(&capture);
   console_refusal_write(capture.error_output, &refusal);
-  int is_right = is_written(capture.error_output, "the command line is refused.");
+  int is_right = unit_test_stream_holds(capture.error_output, "the command line is refused.", 28);
   end_capture(&capture);
-  return report_check("console_refusal_write()", is_right, "a kind that doesn't exist");
+  return unit_test_report("console_refusal_write()", is_right, "a kind that doesn't exist");
 }
 
 /**
@@ -438,10 +411,10 @@ static int check_two_consoles(void) {
   console_destroy(first);
   int is_first_right = (first_code == CONSOLE_SUCCESS) && (strcmp(first_record.seen, "list folder[1]=here order[0]=name") == 0);
   int is_second_right = (second_code == CONSOLE_SUCCESS) && (strcmp(second_record.seen, "list folder[1]=there order[1]=size") == 0);
-  int failures = report_check(SUBJECT, (is_first_right != 0) && (is_second_right != 0), "two consoles at once");
+  int failures = unit_test_report(SUBJECT, (is_first_right != 0) && (is_second_right != 0), "two consoles at once");
   second_code = run_captured(&capture, second, first_arguments);
   is_second_right = (second_code == CONSOLE_SUCCESS) && (second_record.run_count == 2);
-  failures += report_check(SUBJECT, is_second_right, "one console after the other is gone");
+  failures += unit_test_report(SUBJECT, is_second_right, "one console after the other is gone");
   console_destroy(second);
   end_capture(&capture);
   return failures;
@@ -496,7 +469,7 @@ static int check_many_arguments(void) {
   console_add_argument(count, "photo", "the photos", CONSOLE_REPEATED);
   int exit_code = console_run(console, PHOTO_COUNT + 2, argv);
   console_destroy(console);
-  return report_check(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (right_count == PHOTO_COUNT), "100,000 arguments, in their order");
+  return unit_test_report(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (right_count == PHOTO_COUNT), "100,000 arguments, in their order");
 }
 
 /** {@inheritdoc} */

@@ -1,8 +1,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <test.h>
 #include "capture.h"
-#include "report.h"
 #include "running_unit_tests.h"
 
 /**
@@ -248,20 +248,20 @@ static int check_late_descriptions(void) {
 
   int exit_code = run_captured(&capture, console, arguments);
   int is_refused = (strcmp(capture.errors, errors) == 0) && (record.has_new_command == 0);
-  int failures = report_check(SUBJECT, (exit_code == CONSOLE_FAILURE) && (is_refused != 0), "each description during a run is refused");
-  failures += report_check(SUBJECT, (record.is_text_kept != 0), "the text of a default stays valid during the run");
+  int failures = unit_test_report(SUBJECT, (exit_code == CONSOLE_FAILURE) && (is_refused != 0), "each description during a run is refused");
+  failures += unit_test_report(SUBJECT, (record.is_text_kept != 0), "the text of a default stays valid during the run");
 
   record.is_describing = 0;
   int is_right = is_run_right(&capture, console, "work", NULL, CONSOLE_SUCCESS, "", "");
-  failures += report_check(SUBJECT, (is_right != 0) && (record.is_text_kept != 0), "the next run is right, with the same default");
+  failures += unit_test_report(SUBJECT, (is_right != 0) && (record.is_text_kept != 0), "the next run is right, with the same default");
   is_right = is_run_right(&capture, console, "work", "--extra", CONSOLE_INVALID, "unknown option '--extra'.", "photos work [options]");
-  failures += report_check(SUBJECT, is_right, "the option was not added");
+  failures += unit_test_report(SUBJECT, is_right, "the option was not added");
   is_right = is_run_right(&capture, console, "new", NULL, CONSOLE_INVALID, "unknown command 'new'.", "photos <command> [options]");
-  failures += report_check(SUBJECT, is_right, "the command was not added");
+  failures += unit_test_report(SUBJECT, is_right, "the command was not added");
 
   console_add_flag(record.command, "extra", "a flag");
   is_right = is_run_right(&capture, console, "work", "--extra", CONSOLE_SUCCESS, "", "");
-  failures += report_check(SUBJECT, is_right, "an option is added between two runs");
+  failures += unit_test_report(SUBJECT, is_right, "an option is added between two runs");
   console_destroy(console);
   end_capture(&capture);
   return failures;
@@ -334,7 +334,7 @@ static int check_nested_runs(void) {
     record.outer_command = console_add_command(console, "outer", "runs the other one", run_outer, &record);
     console_add_command(console, "inner", "does nothing", run_inner, &record);
     int is_right = is_run_right(&capture, console, "outer", NULL, line->outer_exit_code, line->error, "");
-    failures += report_check(SUBJECT, (is_right != 0) && (record.inner_exit_code == line->inner_exit_code), line->name);
+    failures += unit_test_report(SUBJECT, (is_right != 0) && (record.inner_exit_code == line->inner_exit_code), line->name);
     console_destroy(console);
   }
   end_capture(&capture);

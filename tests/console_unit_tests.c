@@ -1,10 +1,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <test.h>
 #include "../include/console.h"
 #include "../src/structs.h"
 #include "console_unit_tests.h"
-#include "report.h"
 
 /**
  * The function that these tests check.
@@ -60,18 +60,18 @@ static int check_copies(void) {
   char version[] = "1.2.0";
   struct console *console = console_create(name, version);
   if (console == NULL) {
-    return report_check(SUBJECT, 0, "a console is created");
+    return unit_test_report(SUBJECT, 0, "a console is created");
   }
-  int failures = report_check(SUBJECT, 1, "a console is created");
+  int failures = unit_test_report(SUBJECT, 1, "a console is created");
   // What the program does with its texts afterwards doesn't reach the console.
   name[0] = 'X';
   version[0] = 'X';
   int is_name_kept = (strcmp(console->name, "photos") == 0);
-  failures += report_check(SUBJECT, is_name_kept, "the name is a copy");
+  failures += unit_test_report(SUBJECT, is_name_kept, "the name is a copy");
   int is_version_kept = (strcmp(console->version, "1.2.0") == 0);
-  failures += report_check(SUBJECT, is_version_kept, "the version is a copy");
+  failures += unit_test_report(SUBJECT, is_version_kept, "the version is a copy");
   int are_streams_right = (console->output == stdout) && (console->error_output == stderr);
-  failures += report_check(SUBJECT, are_streams_right, "it writes to stdout and stderr");
+  failures += unit_test_report(SUBJECT, are_streams_right, "it writes to stdout and stderr");
   console_destroy(console);
   return failures;
 }
@@ -87,7 +87,7 @@ static int check_refusals(void) {
   size_t case_count = sizeof(refusal_cases) / sizeof(refusal_cases[0]);
   for (size_t i = 0; i < case_count; i++) {
     struct console *console = console_create(refusal_cases[i].name, refusal_cases[i].version);
-    failures += report_check(SUBJECT, (console == NULL), refusal_cases[i].description);
+    failures += unit_test_report(SUBJECT, (console == NULL), refusal_cases[i].description);
     console_destroy(console);
   }
   return failures;
@@ -99,7 +99,7 @@ int run_console_unit_tests(void) {
   failures += check_refusals();
   // This returns only when NULL is taken for nothing to free.
   console_destroy(NULL);
-  failures += report_check(SUBJECT, 1, "destroying NULL does nothing");
+  failures += unit_test_report(SUBJECT, 1, "destroying NULL does nothing");
   if (failures > 0) {
     printf("%d checks of console_create() failed.\n", failures);
     return EXIT_FAILURE;

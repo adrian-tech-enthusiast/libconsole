@@ -1,9 +1,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <test.h>
 #include "../src/closest.h"
 #include "closest_unit_tests.h"
-#include "report.h"
 
 /**
  * The function that these tests check.
@@ -139,7 +139,7 @@ static int check_cases(void) {
     char name[CHECK_NAME_SIZE];
     snprintf(name, sizeof(name), "'%s' gives '%s'", line->text, expected);
     int is_right = (strcmp(found, expected) == 0);
-    failures += report_check(SUBJECT, is_right, name);
+    failures += unit_test_report(SUBJECT, is_right, name);
   }
   return failures;
 }
@@ -155,7 +155,7 @@ static int check_length(void) {
   console_closest_start(&closest, "--widht=large", 7);
   console_closest_compare(&closest, "width");
   int is_found = (closest.name != NULL) && (strcmp(closest.name, "width") == 0);
-  return report_check(SUBJECT, is_found, "what follows the equals sign doesn't count");
+  return unit_test_report(SUBJECT, is_found, "what follows the equals sign doesn't count");
 }
 
 /**
@@ -172,7 +172,7 @@ static int check_long_text(void) {
   console_closest_start(&closest, text, LONG_TEXT_LENGTH);
   console_closest_compare(&closest, "a");
   console_closest_compare(&closest, LONGEST_NAME);
-  return report_check(SUBJECT, (closest.name == NULL), "100,000 letters");
+  return unit_test_report(SUBJECT, (closest.name == NULL), "100,000 letters");
 }
 
 /** {@inheritdoc} */

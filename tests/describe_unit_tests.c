@@ -3,9 +3,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <test.h>
 #include "capture.h"
 #include "describe_unit_tests.h"
-#include "report.h"
 #include "sample_program.h"
 
 /**
@@ -663,7 +663,7 @@ static int check_mistakes(void) {
       int has_error = has_only_error(&capture, mistake_cases[i].error);
       is_right = (is_right != 0) && (exit_code == CONSOLE_FAILURE) && (has_error != 0);
     }
-    failures += report_check(SUBJECT, (is_right != 0) && (run_count == 0), mistake_cases[i].name);
+    failures += unit_test_report(SUBJECT, (is_right != 0) && (run_count == 0), mistake_cases[i].name);
     console_destroy(console);
   }
   end_capture(&capture);
@@ -689,7 +689,7 @@ static int check_right_program(void) {
   int is_right = (exit_code == CONSOLE_SUCCESS) && (run_count == 1) && (is_silent != 0);
   console_destroy(console);
   end_capture(&capture);
-  return report_check(SUBJECT, is_right, "a name of 63 characters");
+  return unit_test_report(SUBJECT, is_right, "a name of 63 characters");
 }
 
 /**
@@ -711,7 +711,7 @@ static int check_required_arguments(void) {
   int is_silent = has_only_error(&capture, "");
   console_destroy(console);
   end_capture(&capture);
-  return report_check(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (run_count == 1) && (is_silent != 0), "two required arguments");
+  return unit_test_report(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (run_count == 1) && (is_silent != 0), "two required arguments");
 }
 
 /**
@@ -733,9 +733,9 @@ static int check_later_need(void) {
   console_set_need(show, "first", "second");
   int exit_code = run_captured(&capture, console, alone);
   int is_error_right = has_error_and_usage(&capture, "--first needs --second.", "photos show [options]");
-  int failures = report_check(SUBJECT, (exit_code == CONSOLE_INVALID) && (is_error_right != 0), "the first option needs a later one");
+  int failures = unit_test_report(SUBJECT, (exit_code == CONSOLE_INVALID) && (is_error_right != 0), "the first option needs a later one");
   exit_code = run_captured(&capture, console, together);
-  failures += report_check(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (run_count == 1), "the first option and the one it needs");
+  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (run_count == 1), "the first option and the one it needs");
   console_destroy(console);
   end_capture(&capture);
   return failures;
@@ -767,7 +767,7 @@ static int check_long_mistake(void) {
   int is_length_right = (length == (7 + KEPT_LENGTH + 1)) && (first_line_length == (length - 1));
   console_destroy(console);
   end_capture(&capture);
-  return report_check(SUBJECT, (exit_code == CONSOLE_FAILURE) && (is_start_right != 0) && (is_length_right != 0), "a mistake that is cut");
+  return unit_test_report(SUBJECT, (exit_code == CONSOLE_FAILURE) && (is_start_right != 0) && (is_length_right != 0), "a mistake that is cut");
 }
 
 /**
@@ -821,9 +821,9 @@ static int check_copies(void) {
   list[1] = NULL;
   int exit_code = run_captured(&capture, console, arguments);
   int is_error_right = has_error_and_usage(&capture, "--format needs one of jpeg, png, not 'gif'.", "photos show [options]");
-  int failures = report_check(SUBJECT, (exit_code == CONSOLE_INVALID) && (is_error_right != 0), "the texts are copies");
+  int failures = unit_test_report(SUBJECT, (exit_code == CONSOLE_INVALID) && (is_error_right != 0), "the texts are copies");
   exit_code = run_captured(&capture, console, default_arguments);
-  failures += report_check(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (is_default_right != 0), "the default is a copy");
+  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (is_default_right != 0), "the default is a copy");
   console_destroy(console);
   end_capture(&capture);
   return failures;
@@ -847,7 +847,7 @@ static int check_null(void) {
   console_set_default(NULL, "width", "5");
   console_set_need(NULL, "width", "scale");
   // This is reached only when none of them used the NULL.
-  return report_check(SUBJECT, (command == NULL), "each takes NULL for a command");
+  return unit_test_report(SUBJECT, (command == NULL), "each takes NULL for a command");
 }
 
 /** {@inheritdoc} */

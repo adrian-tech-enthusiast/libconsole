@@ -2,10 +2,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <test.h>
 #include "../src/text.h"
 #include "capture.h"
 #include "random_unit_tests.h"
-#include "report.h"
 #include "sample_program.h"
 
 /**
@@ -194,10 +194,10 @@ static int check_random_lines(void) {
   }
   console_destroy(console);
   end_capture(&capture);
-  int failures = report_check("console_run()", (wrong_count == 0) && (record.has_wrong_value == 0), "100,000 random command lines");
+  int failures = unit_test_report("console_run()", (wrong_count == 0) && (record.has_wrong_value == 0), "100,000 random command lines");
   // Lines that are all refused would show nothing about the values.
-  failures += report_check("console_run()", (run_count > (LINE_COUNT / 100)), "enough of them run a command");
-  failures += report_check("console_run()", (help_count > (LINE_COUNT / 100)), "enough of them ask for help");
+  failures += unit_test_report("console_run()", (run_count > (LINE_COUNT / 100)), "enough of them run a command");
+  failures += unit_test_report("console_run()", (help_count > (LINE_COUNT / 100)), "enough of them ask for help");
   printf("%d of the random command lines ran a command, and %d asked for help.\n", run_count, help_count);
   return failures;
 }

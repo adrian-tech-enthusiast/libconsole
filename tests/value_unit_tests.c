@@ -5,8 +5,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <test.h>
 #include "capture.h"
-#include "report.h"
 #include "value_unit_tests.h"
 
 /**
@@ -315,7 +315,7 @@ static int check_numbers(void) {
     console_destroy(console);
     char name[128];
     snprintf(name, sizeof(name), "'%s' from %" PRIu64 " to %" PRIu64, line->text, line->minimum, line->maximum);
-    failures += report_check(SUBJECT, (is_right != 0) && (seen.number == line->number), name);
+    failures += unit_test_report(SUBJECT, (is_right != 0) && (seen.number == line->number), name);
   }
   end_capture(&capture);
   return failures;
@@ -344,7 +344,7 @@ static int check_decimals(void) {
     snprintf(name, sizeof(name), "'%s' from %g to %g", line->text, line->minimum, line->maximum);
     // The same number to the last digit: nothing is rounded on the way.
     int is_number_right = (seen.decimal <= line->number) && (seen.decimal >= line->number);
-    failures += report_check(SUBJECT, (is_right != 0) && (is_number_right != 0), name);
+    failures += unit_test_report(SUBJECT, (is_right != 0) && (is_number_right != 0), name);
   }
   end_capture(&capture);
   return failures;
@@ -363,7 +363,7 @@ static int check_decimals(void) {
 static int check_language(const char *language) {
   printf("In %s:\n", language);
   if (setlocale(LC_ALL, language) == NULL) {
-    return report_check(SUBJECT, 0, "the language isn't on this machine");
+    return unit_test_report(SUBJECT, 0, "the language isn't on this machine");
   }
   int failures = check_decimals();
   (void)setlocale(LC_ALL, "C");

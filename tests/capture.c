@@ -1,4 +1,5 @@
 #include <string.h>
+#include <test.h>
 #include "../src/output.h"
 #include "../src/text.h"
 #include "capture.h"
@@ -71,8 +72,8 @@ static int copy_arguments(const char *const *arguments, char *line, char **argv)
 
 /** {@inheritdoc} */
 void start_capture(struct capture *capture) {
-  capture->output = tmpfile();
-  capture->error_output = tmpfile();
+  capture->output = unit_test_open_text("", 0);
+  capture->error_output = unit_test_open_text("", 0);
   capture->results[0] = '\0';
   capture->errors[0] = '\0';
 }

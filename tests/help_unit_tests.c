@@ -2,22 +2,17 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <test.h>
 #include "../src/describe.h"
 #include "../src/output.h"
 #include "capture.h"
 #include "help_unit_tests.h"
-#include "report.h"
 #include "sample_program.h"
 
 /**
  * The function that these tests check.
  */
 #define SUBJECT "console_run()"
-
-/**
- * A device of Linux that takes no byte: every write fails as on a full disk.
- */
-#define FULL_DISK_PATH "/dev/full"
 
 /**
  * The end of every program's help.
@@ -274,13 +269,13 @@ static int check_answers(void) {
     char name[64];
     const char *second = (line->arguments[1] == NULL) ? "" : line->arguments[1];
     snprintf(name, sizeof(name), "the answer to '%s' '%s', case %zu", line->arguments[0], second, i + 1);
-    failures += report_check(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (is_answer_right != 0), name);
+    failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (is_answer_right != 0), name);
   }
   const char *const no_arguments[] = {NULL};
   int exit_code = run_captured(&capture, console, no_arguments);
   int is_answer_right = has_written(&capture, "", PROGRAM_HELP);
-  failures += report_check(SUBJECT, (exit_code == CONSOLE_INVALID) && (is_answer_right != 0), "no arguments: the help as an error");
-  failures += report_check(SUBJECT, (record.run_count == 0), "no command runs for the help");
+  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_INVALID) && (is_answer_right != 0), "no arguments: the help as an error");
+  failures += unit_test_report(SUBJECT, (record.run_count == 0), "no command runs for the help");
   console_destroy(console);
   end_capture(&capture);
   return failures;
@@ -418,7 +413,7 @@ static int check_forms(void) {
     snprintf(expected, sizeof(expected), "Usage: photos show %s\n\ndoes nothing\n%s", line->expected_usage, line->expected_lists);
     int exit_code = run_captured(&capture, console, arguments);
     int is_right = has_written(&capture, expected, "");
-    failures += report_check(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (is_right != 0), line->name);
+    failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (is_right != 0), line->name);
     console_destroy(console);
   }
   end_capture(&capture);
@@ -443,7 +438,7 @@ static int check_added_option(void) {
   int is_right = has_written(&capture, RESIZE_HELP_START "  --title <text>   a title for each copy\n" RESIZE_HELP_END, "");
   console_destroy(console);
   end_capture(&capture);
-  return report_check(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (is_right != 0), "one option more is one line more");
+  return unit_test_report(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (is_right != 0), "one option more is one line more");
 }
 
 /**
@@ -472,13 +467,13 @@ static int check_program_texts(void) {
 
   run_captured(&capture, console, help_arguments);
   int is_right = has_written(&capture, "Usage: my photos <command> [options]\n\nCommands:\n  show  does nothing\n\nmy photos <command> --help shows what a command takes.\nmy photos --version shows the version.\n" EXIT_CODES, "");
-  int failures = report_check(SUBJECT, is_right, "the texts of the program in its help");
+  int failures = unit_test_report(SUBJECT, is_right, "the texts of the program in its help");
   run_captured(&capture, console, version_arguments);
   is_right = has_written(&capture, "my photos 1.2 \n", "");
-  failures += report_check(SUBJECT, is_right, "the texts of the program in its version");
+  failures += unit_test_report(SUBJECT, is_right, "the texts of the program in its version");
   run_captured(&capture, console, command_arguments);
   is_right = has_written(&capture, "Usage: my photos show [options]\n\ndoes nothing\n" SHORT_HELP_END, "");
-  failures += report_check(SUBJECT, is_right, "the texts of the program in a command's help");
+  failures += unit_test_report(SUBJECT, is_right, "the texts of the program in a command's help");
   console_destroy(console);
   end_capture(&capture);
   return failures;
@@ -499,7 +494,7 @@ static int check_program_texts(void) {
  */
 static int run_on_full_disk(struct capture *capture, const char *word, const char *second_word) {
   const char *const arguments[] = {word, second_word, NULL};
-  FILE *full_disk = fopen(FULL_DISK_PATH, "r+b");
+  FILE *full_disk = unit_test_open_full_disk();
   if (full_disk == NULL) {
     return CAPTURE_PROBLEM;
   }
@@ -527,19 +522,19 @@ static int check_full_disk(void) {
   start_capture(&capture);
   int exit_code = run_on_full_disk(&capture, "--help", NULL);
   int is_error_right = has_only_error(&capture, error);
-  int failures = report_check(SUBJECT, (exit_code == CONSOLE_FAILURE) && (is_error_right != 0), "the program's help on a full disk");
+  int failures = unit_test_report(SUBJECT, (exit_code == CONSOLE_FAILURE) && (is_error_right != 0), "the program's help on a full disk");
   exit_code = run_on_full_disk(&capture, "help", "list");
   is_error_right = has_only_error(&capture, error);
-  failures += report_check(SUBJECT, (exit_code == CONSOLE_FAILURE) && (is_error_right != 0), "'help' and a command on a full disk");
+  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_FAILURE) && (is_error_right != 0), "'help' and a command on a full disk");
   exit_code = run_on_full_disk(&capture, "list", "--help");
   is_error_right = has_only_error(&capture, error);
-  failures += report_check(SUBJECT, (exit_code == CONSOLE_FAILURE) && (is_error_right != 0), "a command's help on a full disk");
+  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_FAILURE) && (is_error_right != 0), "a command's help on a full disk");
   exit_code = run_on_full_disk(&capture, "--version", NULL);
   is_error_right = has_only_error(&capture, error);
-  failures += report_check(SUBJECT, (exit_code == CONSOLE_FAILURE) && (is_error_right != 0), "the version on a full disk");
+  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_FAILURE) && (is_error_right != 0), "the version on a full disk");
   exit_code = run_on_full_disk(&capture, NULL, NULL);
   is_error_right = has_written(&capture, "", PROGRAM_HELP);
-  failures += report_check(SUBJECT, (exit_code == CONSOLE_INVALID) && (is_error_right != 0), "no arguments on a full disk");
+  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_INVALID) && (is_error_right != 0), "no arguments on a full disk");
   end_capture(&capture);
   return failures;
 }

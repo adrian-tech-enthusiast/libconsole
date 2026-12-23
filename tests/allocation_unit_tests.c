@@ -2,11 +2,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <test.h>
 #include "../include/console.h"
 #include "../src/structs.h"
 #include "allocation_unit_tests.h"
 #include "capture.h"
-#include "report.h"
 #include "sample_program.h"
 
 /**
@@ -128,7 +128,7 @@ static int check_run_after_failure(struct allocator_counter *counter) {
   console_destroy(console);
   end_capture(&capture);
   int is_right = (failed_code == CONSOLE_FAILURE) && (exit_code == CONSOLE_SUCCESS) && (record.run_count == 1);
-  return report_check("console_run()", is_right, "a run after one without memory");
+  return unit_test_report("console_run()", is_right, "a run after one without memory");
 }
 
 /**
@@ -157,7 +157,7 @@ static int check_help_without_memory(struct allocator_counter *counter) {
   console_destroy(console);
   end_capture(&capture);
   int is_right = (help_code == CONSOLE_SUCCESS) && (command_code == CONSOLE_SUCCESS) && (wrong_code == CONSOLE_INVALID);
-  return report_check("console_run()", (is_right != 0) && (is_refused != 0), "the help and an unknown command need no memory");
+  return unit_test_report("console_run()", (is_right != 0) && (is_refused != 0), "the help and an unknown command need no memory");
 }
 
 /**
@@ -190,7 +190,7 @@ static int check_job(const struct allocating_job *job, struct allocator_counter 
   }
   char name[MAX_NAME_LENGTH];
   snprintf(name, sizeof(name), "%s, %zu allocations of %zu, and each one failed in turn", job->name, call_count, job->call_count);
-  return report_check(job->subject, is_as_expected, name);
+  return unit_test_report(job->subject, is_as_expected, name);
 }
 
 /** {@inheritdoc} */

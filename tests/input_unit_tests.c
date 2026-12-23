@@ -2,9 +2,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <test.h>
 #include "capture.h"
 #include "input_unit_tests.h"
-#include "report.h"
 
 /**
  * The functions that these tests check.
@@ -380,7 +380,7 @@ static int check_questions(void) {
     const char *usage = (expected_code == CONSOLE_INVALID) ? "photos show [options] <photo> [<order>]" : "";
     int is_error_right = has_error_and_usage(&capture, question->error, usage);
     int is_right = (exit_code == expected_code) && (is_error_right != 0) && (record.is_answer_right != 0);
-    failures += report_check(SUBJECT, is_right, question->name);
+    failures += unit_test_report(SUBJECT, is_right, question->name);
   }
   console_destroy(console);
   end_capture(&capture);
