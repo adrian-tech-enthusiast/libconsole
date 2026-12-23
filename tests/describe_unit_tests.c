@@ -598,18 +598,19 @@ static void make_item_call(struct console_command *command, const struct call *c
  *   The calls, MAX_CALL_COUNT of them.
  */
 static void make_calls(struct console *console, struct console_command *command, const struct call *calls) {
+  struct console_command *last_command = command;
   for (size_t i = 0; i < MAX_CALL_COUNT; i++) {
     const struct call *call = &calls[i];
     if (call->kind == ADD_COMMAND) {
-      command = console_add_command(console, call->name, call->text, run_nothing, NULL);
+      last_command = console_add_command(console, call->name, call->text, run_nothing, NULL);
     } else if (call->kind == ADD_IDLE_COMMAND) {
-      command = console_add_command(console, call->name, call->text, NULL, NULL);
+      last_command = console_add_command(console, call->name, call->text, NULL, NULL);
     } else if (call->kind == SET_DEFAULT) {
-      console_set_default(command, call->name, call->value);
+      console_set_default(last_command, call->name, call->value);
     } else if (call->kind == SET_NEED) {
-      console_set_need(command, call->name, call->value);
+      console_set_need(last_command, call->name, call->value);
     } else {
-      make_item_call(command, call);
+      make_item_call(last_command, call);
     }
   }
 }
@@ -638,13 +639,14 @@ static struct console *create_program(int *run_count, struct console_command **r
 
 /**
  * Check that each mistake is reported, for a right command line, for another
- * command and for a wrong command line, and that no command runs.
+ * command, for a wrong command line, for the help, for the version and for no
+ * arguments, and that no command runs.
  *
  * @return int
  *   The number of checks that failed.
  */
 static int check_mistakes(void) {
-  const char *const lines[][3] = {{"resize", "a", NULL}, {"other", NULL}, {"rezise", NULL}};
+  const char *const lines[][3] = {{"resize", "a", NULL}, {"other", NULL}, {"rezise", NULL}, {"--help", NULL}, {"--version", NULL}, {NULL}};
   size_t line_count = sizeof(lines) / sizeof(lines[0]);
   size_t case_count = sizeof(mistake_cases) / sizeof(mistake_cases[0]);
   int failures = 0;
@@ -710,6 +712,33 @@ static int check_required_arguments(void) {
   console_destroy(console);
   end_capture(&capture);
   return report_check(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (run_count == 1) && (is_silent != 0), "two required arguments");
+}
+
+/**
+ * Check that an option can need one that was described after it.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_later_need(void) {
+  const char *const alone[] = {"show", "--first", NULL};
+  const char *const together[] = {"show", "--first", "--second", NULL};
+  struct capture capture;
+  start_capture(&capture);
+  int run_count = 0;
+  struct console *console = console_create("photos", "1.2.0");
+  struct console_command *show = console_add_command(console, "show", "does nothing", run_nothing, &run_count);
+  console_add_flag(show, "first", "a flag");
+  console_add_flag(show, "second", "a flag");
+  console_set_need(show, "first", "second");
+  int exit_code = run_captured(&capture, console, alone);
+  int is_error_right = has_error_and_usage(&capture, "--first needs --second.", "photos show [options]");
+  int failures = report_check(SUBJECT, (exit_code == CONSOLE_INVALID) && (is_error_right != 0), "the first option needs a later one");
+  exit_code = run_captured(&capture, console, together);
+  failures += report_check(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (run_count == 1), "the first option and the one it needs");
+  console_destroy(console);
+  end_capture(&capture);
+  return failures;
 }
 
 /**
@@ -791,7 +820,7 @@ static int check_copies(void) {
   default_word[0] = 'X';
   list[1] = NULL;
   int exit_code = run_captured(&capture, console, arguments);
-  int is_error_right = has_only_error(&capture, "--format needs one of jpeg, png, not 'gif'.");
+  int is_error_right = has_error_and_usage(&capture, "--format needs one of jpeg, png, not 'gif'.", "photos show [options]");
   int failures = report_check(SUBJECT, (exit_code == CONSOLE_INVALID) && (is_error_right != 0), "the texts are copies");
   exit_code = run_captured(&capture, console, default_arguments);
   failures += report_check(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (is_default_right != 0), "the default is a copy");
@@ -829,6 +858,7 @@ int run_describe_unit_tests(void) {
   failures += check_copies();
   failures += check_null();
   failures += check_required_arguments();
+  failures += check_later_need();
   if (failures > 0) {
     printf("%d checks of the descriptions failed.\n", failures);
     return EXIT_FAILURE;

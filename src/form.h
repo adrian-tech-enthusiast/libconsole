@@ -1,0 +1,64 @@
+/**
+ * @file form.h
+ * @brief How an option or argument is written in a message and in the help:
+ *   --width <n>, <photo>.
+ */
+#ifndef FORM_H
+#define FORM_H
+
+#include <stdio.h>
+#include "structs.h"
+
+/**
+ * The parts of the longest form.
+ */
+#define CONSOLE_FORM_SIZE 5
+
+/**
+ * A short text in parts, so that it can be measured and written without a copy.
+ */
+struct console_form {
+
+  /**
+   * The parts, one after another. A part that isn't used is an empty text. They
+   * belong to the description.
+   *
+   * @var const char *parts[CONSOLE_FORM_SIZE].
+   */
+  const char *parts[CONSOLE_FORM_SIZE];
+};
+
+/**
+ * Give the form of an option or argument, as the user writes it.
+ *
+ * @param const struct console_item *item
+ *   The option or argument.
+ *
+ * @return struct console_form
+ *   --width <n> for an option with a value, --force for a flag, and <photo> for
+ *   an argument.
+ */
+struct console_form console_form_of_item(const struct console_item *item);
+
+/**
+ * Count the characters of a form.
+ *
+ * @param const struct console_form *form
+ *   The form.
+ *
+ * @return size_t
+ *   The number of characters. One of several bytes in UTF-8 counts once.
+ */
+size_t console_form_width(const struct console_form *form);
+
+/**
+ * Write a form on one line.
+ *
+ * @param FILE *stream
+ *   Where it goes.
+ * @param const struct console_form *form
+ *   The form.
+ */
+void console_form_write(FILE *stream, const struct console_form *form);
+
+#endif // FORM_H

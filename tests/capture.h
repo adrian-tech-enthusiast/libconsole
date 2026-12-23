@@ -7,7 +7,7 @@
 /**
  * The room for what a run writes on one stream: more than any test here needs.
  */
-#define MAX_CAPTURE_LENGTH 1024
+#define MAX_CAPTURE_LENGTH 2048
 
 /**
  * The most arguments of a command line in a table, with the NULL at its end.
@@ -91,6 +91,24 @@ int run_captured(struct capture *capture, struct console *console, const char *c
  *   1 when it did; otherwise 0, after what it wrote was printed.
  */
 int has_only_error(const struct capture *capture, const char *error);
+
+/**
+ * Tell whether the last run wrote one error, the usage line after it, and no
+ * result.
+ *
+ * @param const struct capture *capture
+ *   The capture.
+ * @param const char *error
+ *   The error, without "Error: " in front and the line break after it; an empty
+ *   text for none.
+ * @param const char *usage
+ *   The usage line, without "Usage: " in front and the line break after it; an
+ *   empty text for none.
+ *
+ * @return int
+ *   1 when it did; otherwise 0, after what it wrote was printed.
+ */
+int has_error_and_usage(const struct capture *capture, const char *error, const char *usage);
 
 /**
  * Close the two files.

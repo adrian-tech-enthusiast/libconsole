@@ -37,6 +37,7 @@ static const char *const pieces[] = {
   "--depth", "--skip", "--shift", "--scale", "--kind", "=", "1", "0", "5", "9",
   "20000", "0.5", "-0.5", "1e3", "jpeg", "png", "webp", "gif", "name", "size",
   "a.jpg", "sea photos", "", "\n", "\x1B", "\xC3\xA9", "%s", "%n", "--widt", "--photo",
+  "help", "--help", "--help=", "--version", "--hlep", "lsit",
 };
 
 /**
@@ -80,11 +81,62 @@ static void make_argument(uint32_t *state, char *text) {
 }
 
 /**
- * Tell whether a run went the way it must: the command ran once, without an
- * error, or it didn't run, and one line says why.
+ * Tell whether a run printed only the help or the version, or a command ran and
+ * nothing was printed.
  *
  * @param const struct capture *capture
  *   What it wrote.
+ * @param int run_count
+ *   How many times a command ran.
+ *
+ * @return int
+ *   1 when it did; otherwise 0.
+ */
+static int is_success_right(const struct capture *capture, int run_count) {
+  if (capture->errors[0] != '\0') {
+    return 0;
+  }
+  if (run_count == 0) {
+    int is_help = (strncmp(capture->results, "Usage: photos ", 14) == 0);
+    int is_version = (strcmp(capture->results, "photos 1.2.0\n") == 0);
+    return (is_help != 0) || (is_version != 0);
+  }
+  return (run_count == 1) && (capture->results[0] == '\0');
+}
+
+/**
+ * Tell whether a run printed nothing but two lines: why the command line is
+ * refused, and how to use the command.
+ *
+ * @param const struct capture *capture
+ *   What it wrote.
+ * @param const char *first_argument
+ *   The first argument of the command line.
+ *
+ * @return int
+ *   1 when it did; otherwise 0.
+ */
+static int is_refusal_right(const struct capture *capture, const char *first_argument) {
+  char expected_end[128];
+  const char *usage = find_sample_usage(first_argument);
+  snprintf(expected_end, sizeof(expected_end), "\nUsage: %s\n", usage);
+  size_t line_length = strcspn(capture->errors, "\n");
+  if ((strcmp(capture->errors + line_length, expected_end) != 0) || (capture->results[0] != '\0')) {
+    return 0;
+  }
+  int has_start = (strncmp(capture->errors, "Error: ", 7) == 0);
+  int has_control = (strchr(capture->errors, '\x1B') != NULL);
+  return (has_start != 0) && (has_control == 0);
+}
+
+/**
+ * Tell whether a run went the way it must: a command ran once, the help or the
+ * version was printed, or the command line was refused and nothing ran.
+ *
+ * @param const struct capture *capture
+ *   What it wrote.
+ * @param const char *first_argument
+ *   The first argument of the command line.
  * @param int exit_code
  *   What console_run() returned.
  * @param int run_count
@@ -93,20 +145,14 @@ static void make_argument(uint32_t *state, char *text) {
  * @return int
  *   1 when it did; otherwise 0.
  */
-static int is_run_right(const struct capture *capture, int exit_code, int run_count) {
-  if (capture->results[0] != '\0') {
-    return 0;
-  }
+static int is_run_right(const struct capture *capture, const char *first_argument, int exit_code, int run_count) {
   if (exit_code == CONSOLE_SUCCESS) {
-    return (run_count == 1) && (capture->errors[0] == '\0');
+    return is_success_right(capture, run_count);
   }
-  size_t length = strlen(capture->errors);
-  size_t line_length = strcspn(capture->errors, "\n");
-  int is_one_line = (length > 0) && (line_length == (length - 1));
-  int has_start = (strncmp(capture->errors, "Error: ", 7) == 0);
-  int has_control = (strchr(capture->errors, '\x1B') != NULL);
-  int is_text_right = (is_one_line != 0) && (has_start != 0) && (has_control == 0);
-  return (exit_code == CONSOLE_INVALID) && (run_count == 0) && (is_text_right != 0);
+  if ((exit_code == CONSOLE_INVALID) && (run_count == 0)) {
+    return is_refusal_right(capture, first_argument);
+  }
+  return 0;
 }
 
 /**
@@ -118,7 +164,8 @@ static int is_run_right(const struct capture *capture, int exit_code, int run_co
 static int check_random_lines(void) {
   uint32_t state = SEED;
   int wrong_count = 0;
-  int success_count = 0;
+  int run_count = 0;
+  int help_count = 0;
   struct capture capture;
   struct sample_record record;
   start_capture(&capture);
@@ -126,6 +173,11 @@ static int check_random_lines(void) {
   for (int i = 0; i < LINE_COUNT; i++) {
     char texts[MAX_RANDOM_COUNT][MAX_RANDOM_LENGTH];
     const char *arguments[MAX_RANDOM_COUNT + 2] = {(next_random(&state, 2) == 0) ? "resize" : "list"};
+    char first_text[MAX_RANDOM_LENGTH];
+    if (next_random(&state, 8) == 0) {
+      make_argument(&state, first_text);
+      arguments[0] = first_text;
+    }
     uint32_t count = next_random(&state, MAX_RANDOM_COUNT + 1);
     for (uint32_t j = 0; j < count; j++) {
       make_argument(&state, texts[j]);
@@ -133,8 +185,9 @@ static int check_random_lines(void) {
     }
     record.run_count = 0;
     int exit_code = run_captured(&capture, console, arguments);
-    success_count += (exit_code == CONSOLE_SUCCESS);
-    if (is_run_right(&capture, exit_code, record.run_count) == 0) {
+    run_count += record.run_count;
+    help_count += (exit_code == CONSOLE_SUCCESS) && (record.run_count == 0);
+    if (is_run_right(&capture, arguments[0], exit_code, record.run_count) == 0) {
       wrong_count++;
       printf("Command line %d ended in %d and wrote \"%s\".\n", i, exit_code, capture.errors);
     }
@@ -143,8 +196,9 @@ static int check_random_lines(void) {
   end_capture(&capture);
   int failures = report_check("console_run()", (wrong_count == 0) && (record.has_wrong_value == 0), "100,000 random command lines");
   // Lines that are all refused would show nothing about the values.
-  failures += report_check("console_run()", (success_count > (LINE_COUNT / 100)), "enough of them run a command");
-  printf("%d of the random command lines ran a command.\n", success_count);
+  failures += report_check("console_run()", (run_count > (LINE_COUNT / 100)), "enough of them run a command");
+  failures += report_check("console_run()", (help_count > (LINE_COUNT / 100)), "enough of them ask for help");
+  printf("%d of the random command lines ran a command, and %d asked for help.\n", run_count, help_count);
   return failures;
 }
 

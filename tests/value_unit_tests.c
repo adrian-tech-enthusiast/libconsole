@@ -271,20 +271,24 @@ static int see_decimal(struct console *console, const struct console_input *inpu
  *   What the option needs, when it refuses the value; otherwise empty.
  * @param const struct seen_number *seen
  *   What the command got.
+ * @param const char *value_usage
+ *   The usage line that follows when the value is refused.
  *
  * @return int
  *   1 when the value was taken or refused as expected; otherwise 0.
  */
-static int run_value(struct capture *capture, struct console *console, const char *text, const char *need, const struct seen_number *seen) {
+static int run_value(struct capture *capture, struct console *console, const char *text, const char *need, const struct seen_number *seen, const char *value_usage) {
   char option[64];
   char error[192] = "";
+  const char *usage = "";
   snprintf(option, sizeof(option), "--value=%s", text);
   if (need[0] != '\0') {
     snprintf(error, sizeof(error), "--value needs %s, not '%s'.", need, text);
+    usage = value_usage;
   }
   const char *const arguments[] = {"read", option, NULL};
   int exit_code = run_captured(capture, console, arguments);
-  int is_error_right = has_only_error(capture, error);
+  int is_error_right = has_error_and_usage(capture, error, usage);
   int is_taken = (exit_code == CONSOLE_SUCCESS) && (seen->run_count == 1);
   int is_refused = (exit_code == CONSOLE_INVALID) && (seen->run_count == 0);
   return (is_error_right != 0) && ((need[0] == '\0') ? is_taken : is_refused);
@@ -307,7 +311,7 @@ static int check_numbers(void) {
     struct console *console = console_create("photos", "1.2.0");
     struct console_command *command = console_add_command(console, "read", "reads a number", see_number, &seen);
     console_add_number_option(command, "value", "n", "a number", CONSOLE_REQUIRED, line->minimum, line->maximum);
-    int is_right = run_value(&capture, console, line->text, line->need, &seen);
+    int is_right = run_value(&capture, console, line->text, line->need, &seen, "photos read --value <n> [options]");
     console_destroy(console);
     char name[128];
     snprintf(name, sizeof(name), "'%s' from %" PRIu64 " to %" PRIu64, line->text, line->minimum, line->maximum);
@@ -334,7 +338,7 @@ static int check_decimals(void) {
     struct console *console = console_create("photos", "1.2.0");
     struct console_command *command = console_add_command(console, "read", "reads a number", see_decimal, &seen);
     console_add_decimal_option(command, "value", "x", "a number", CONSOLE_REQUIRED, line->minimum, line->maximum);
-    int is_right = run_value(&capture, console, line->text, line->need, &seen);
+    int is_right = run_value(&capture, console, line->text, line->need, &seen, "photos read --value <x> [options]");
     console_destroy(console);
     char name[128];
     snprintf(name, sizeof(name), "'%s' from %g to %g", line->text, line->minimum, line->maximum);

@@ -5,7 +5,7 @@
  *
  * A program creates a console, describes its commands and their options, calls
  * console_run() and returns what that gives. The library reads and checks the
- * command line, and gives every error one shape.
+ * command line, writes the help, and gives every error one shape.
  *
  * The functions that describe return no error. The first mistake is kept, and
  * console_run() reports it whichever command is asked for.
@@ -92,8 +92,10 @@ enum console_use {
  *   What the program gave to console_add_command().
  *
  * @return int
- *   One of enum console_exit_code: CONSOLE_INVALID when two values don't fit
- *   together, for example. Any other number counts as CONSOLE_FAILURE.
+ *   One of enum console_exit_code. Any other number counts as CONSOLE_FAILURE.
+ *   CONSOLE_INVALID says that the values are wrong, such as two that don't fit
+ *   together. The library then prints how to use the command, and the function
+ *   prints the reason before that.
  */
 typedef int (*console_command_function)(struct console *console, const struct console_input *input, void *context);
 
@@ -168,7 +170,7 @@ void console_add_flag(struct console_command *command, const char *name, const c
  * @param const char *name
  *   The option's name, without its two hyphens.
  * @param const char *value_name
- *   A word for the value, such as "dir". The library writes <dir>.
+ *   A word for the value, such as "dir". The help and the errors write <dir>.
  * @param const char *description
  *   What it does, in one line.
  * @param enum console_use use
@@ -313,7 +315,13 @@ void console_set_need(struct console_command *command, const char *name, const c
  * Read the command line, and run the command it asks for.
  *
  * The first argument is the command. Everything is checked before it runs, and
- * a command line that is wrong is refused with one line on stderr.
+ * a command line that is wrong is refused on stderr: one line says why, and a
+ * second one how to use the command.
+ *
+ * "help" and "--help" print the commands of the program, "help" and a command or
+ * "--help" after it print what the command takes, and "--version" prints the
+ * program's name and version. Without any argument, the commands are printed on
+ * stderr and the command line counts as refused.
  *
  * A command that runs can't describe anything: that comes before. Every function
  * that describes then changes nothing and prints an error, and the run ends in

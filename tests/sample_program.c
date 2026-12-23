@@ -1,6 +1,7 @@
 #include <inttypes.h>
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 #include "../src/text.h"
 #include "sample_program.h"
 
@@ -266,4 +267,15 @@ struct console *create_sample_program(struct sample_record *record) {
   console_add_flag(list, "all", "also shows hidden photos");
   console_set_need(list, "kind", "all");
   return console;
+}
+
+/** {@inheritdoc} */
+const char *find_sample_usage(const char *name) {
+  if (strcmp(name, "resize") == 0) {
+    return SAMPLE_RESIZE_USAGE;
+  }
+  if (strcmp(name, "list") == 0) {
+    return SAMPLE_LIST_USAGE;
+  }
+  return SAMPLE_USAGE;
 }

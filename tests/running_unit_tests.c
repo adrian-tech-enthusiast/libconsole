@@ -213,14 +213,16 @@ static int work(struct console *console, const struct console_input *input, void
  *   What console_run() has to return.
  * @param const char *error
  *   The error, without "Error: " in front; empty for none.
+ * @param const char *usage
+ *   The usage line after it, without "Usage: " in front; empty for none.
  *
  * @return int
  *   1 when it ends so; otherwise 0.
  */
-static int is_run_right(struct capture *capture, struct console *console, const char *command_name, const char *option, int expected_exit_code, const char *error) {
+static int is_run_right(struct capture *capture, struct console *console, const char *command_name, const char *option, int expected_exit_code, const char *error, const char *usage) {
   const char *const arguments[] = {command_name, option, NULL};
   int exit_code = run_captured(capture, console, arguments);
-  int is_error_right = has_only_error(capture, error);
+  int is_error_right = has_error_and_usage(capture, error, usage);
   return (exit_code == expected_exit_code) && (is_error_right != 0);
 }
 
@@ -250,15 +252,15 @@ static int check_late_descriptions(void) {
   failures += report_check(SUBJECT, (record.is_text_kept != 0), "the text of a default stays valid during the run");
 
   record.is_describing = 0;
-  int is_right = is_run_right(&capture, console, "work", NULL, CONSOLE_SUCCESS, "");
+  int is_right = is_run_right(&capture, console, "work", NULL, CONSOLE_SUCCESS, "", "");
   failures += report_check(SUBJECT, (is_right != 0) && (record.is_text_kept != 0), "the next run is right, with the same default");
-  is_right = is_run_right(&capture, console, "work", "--extra", CONSOLE_INVALID, "unknown option '--extra'.");
+  is_right = is_run_right(&capture, console, "work", "--extra", CONSOLE_INVALID, "unknown option '--extra'.", "photos work [options]");
   failures += report_check(SUBJECT, is_right, "the option was not added");
-  is_right = is_run_right(&capture, console, "new", NULL, CONSOLE_INVALID, "unknown command 'new'.");
+  is_right = is_run_right(&capture, console, "new", NULL, CONSOLE_INVALID, "unknown command 'new'.", "photos <command> [options]");
   failures += report_check(SUBJECT, is_right, "the command was not added");
 
   console_add_flag(record.command, "extra", "a flag");
-  is_right = is_run_right(&capture, console, "work", "--extra", CONSOLE_SUCCESS, "");
+  is_right = is_run_right(&capture, console, "work", "--extra", CONSOLE_SUCCESS, "", "");
   failures += report_check(SUBJECT, is_right, "an option is added between two runs");
   console_destroy(console);
   end_capture(&capture);
@@ -331,7 +333,7 @@ static int check_nested_runs(void) {
     struct console *console = console_create("photos", "1.2.0");
     record.outer_command = console_add_command(console, "outer", "runs the other one", run_outer, &record);
     console_add_command(console, "inner", "does nothing", run_inner, &record);
-    int is_right = is_run_right(&capture, console, "outer", NULL, line->outer_exit_code, line->error);
+    int is_right = is_run_right(&capture, console, "outer", NULL, line->outer_exit_code, line->error, "");
     failures += report_check(SUBJECT, (is_right != 0) && (record.inner_exit_code == line->inner_exit_code), line->name);
     console_destroy(console);
   }

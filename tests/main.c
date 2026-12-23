@@ -3,8 +3,10 @@
 #include <allocator.h>
 #include <allocator_counter.h>
 #include "allocation_unit_tests.h"
+#include "closest_unit_tests.h"
 #include "console_unit_tests.h"
 #include "describe_unit_tests.h"
+#include "help_unit_tests.h"
 #include "input_unit_tests.h"
 #include "list_unit_tests.h"
 #include "random_unit_tests.h"
@@ -37,6 +39,8 @@ int main(void) {
     run_describe_unit_tests,
     run_run_unit_tests,
     run_running_unit_tests,
+    run_help_unit_tests,
+    run_closest_unit_tests,
     run_value_unit_tests,
     run_input_unit_tests,
     run_random_unit_tests

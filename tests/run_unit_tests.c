@@ -29,6 +29,11 @@
 #define PHOTO_NAME_SIZE 8
 
 /**
+ * The room for what a run writes when its results can't be written.
+ */
+#define MAX_WRITTEN_LENGTH 128
+
+/**
  * A command line, and what the command sees or why it is refused.
  */
 struct line_case {
@@ -114,26 +119,48 @@ static const struct line_case line_cases[] = {
   {{"list", "--depth", "0", "here", "--skip", "1", "size", "--skip=0"}, "list folder[1]=here order[1]=size depth[1]=0 skip[2]=1,0", ""},
   {{"list", "--shift", "-0.5", "here", "--scale", "-2e3", "--scale=1e-3"}, "list folder[1]=here order[0]=name shift[1]=-0.5 scale[2]=-2000,0.001", ""},
   {{"list", "--kind", "png", "here", "--kind", "jpeg", "--all"}, "list folder[1]=here order[0]=name kind[2]=png,jpeg all[1]", ""},
+  {{"resize", "--tag=--help", "--width", "1", "--", "--help"}, "resize photo[1]=--help width[1]=1 quality[0]=0.9 format[0]=jpeg tag[1]=--help", ""},
+  {{"list", "help"}, "list folder[1]=help order[0]=name", ""},
 
-  {{NULL}, "", "no command is given."},
-  {{"rezise"}, "", "unknown command 'rezise'."},
-  {{"Resize"}, "", "unknown command 'Resize'."},
+  {{"rezise"}, "", "unknown command 'rezise'. Did you mean 'resize'?"},
+  {{"Resize"}, "", "unknown command 'Resize'. Did you mean 'resize'?"},
+  {{"hlep"}, "", "unknown command 'hlep'. Did you mean 'help'?"},
+  {{"delete"}, "", "unknown command 'delete'."},
   {{""}, "", "unknown command ''."},
   {{"-"}, "", "unknown command '-'."},
   {{"--quiet", "resize"}, "", "unknown option '--quiet'."},
   {{"--width=5", "resize"}, "", "unknown option '--width'."},
+  {{"--resize"}, "", "unknown option '--resize'."},
+  {{"--hepl"}, "", "unknown option '--hepl'. Did you mean '--help'?"},
+  {{"-help"}, "", "unknown option '-help'. Did you mean '--help'?"},
+  {{"--versoin=1"}, "", "unknown option '--versoin'. Did you mean '--version'?"},
+  {{"--help=resize"}, "", "--help takes no value."},
+  {{"--version="}, "", "--version takes no value."},
   {{"--", "resize"}, "", "unknown option '--'."},
-  {{"resize", "--widht", "5"}, "", "unknown option '--widht'."},
-  {{"resize", "--widht=5"}, "", "unknown option '--widht'."},
-  {{"resize", "--widt", "5"}, "", "unknown option '--widt'."},
-  {{"resize", "--widths", "5"}, "", "unknown option '--widths'."},
+  {{"help", "rezise"}, "", "unknown command 'rezise'. Did you mean 'resize'?"},
+  {{"help", "--resize"}, "", "unknown command '--resize'. Did you mean 'resize'?"},
+  {{"help", "--version"}, "", "unknown command '--version'."},
+  {{"help", "delete", "list"}, "", "unknown command 'delete'."},
+  {{"help", "resize", "list"}, "", "unexpected argument 'list'."},
+  {{"help", "resize", "--help"}, "", "unexpected argument '--help'."},
+  {{"help", "help", "resize\n"}, "", "unexpected argument 'resize '."},
+  {{"resize", "--widht", "5"}, "", "unknown option '--widht'. Did you mean '--width'?"},
+  {{"resize", "--widht=5"}, "", "unknown option '--widht'. Did you mean '--width'?"},
+  {{"resize", "--widt", "5"}, "", "unknown option '--widt'. Did you mean '--width'?"},
+  {{"resize", "--widths", "5"}, "", "unknown option '--widths'. Did you mean '--width'?"},
+  {{"resize", "--hlep"}, "", "unknown option '--hlep'. Did you mean '--help'?"},
+  {{"resize", "--help=yes"}, "", "--help takes no value."},
+  {{"resize", "--version"}, "", "unknown option '--version'."},
+  {{"resize", "--zebra"}, "", "unknown option '--zebra'."},
   {{"resize", "-w", "5"}, "", "unknown option '-w'."},
   {{"resize", "-w=5"}, "", "unknown option '-w'."},
-  {{"resize", "-width", "5"}, "", "unknown option '-width'."},
+  {{"resize", "-width", "5"}, "", "unknown option '-width'. Did you mean '--width'?"},
   {{"resize", "--=5"}, "", "unknown option '--'."},
   {{"resize", "-=5"}, "", "unknown option '-'."},
-  {{"resize", "-xforce"}, "", "unknown option '-xforce'."},
+  {{"resize", "-xforce"}, "", "unknown option '-xforce'. Did you mean '--force'?"},
   {{"resize", "--photo", "a"}, "", "unknown option '--photo'."},
+  {{"list", "--orders", "size"}, "", "unknown option '--orders'."},
+  {{"list", "--dept", "1"}, "", "unknown option '--dept'. Did you mean '--depth'?"},
   {{"resize", "--depth", "1"}, "", "unknown option '--depth'."},
   {{"resize", "a", "--width"}, "", "--width needs a value: --width <n>."},
   {{"resize", "--width", "--force", "a"}, "", "--width needs a value: --width <n>."},
@@ -235,7 +262,8 @@ static int check_lines(void) {
     if (is_run_right == 0) {
       printf("The command ran %d times, and saw \"%s\".\n", record.run_count, record.seen);
     }
-    int is_error_right = has_only_error(&capture, line->error);
+    const char *usage = (is_refused != 0) ? find_sample_usage(line->arguments[0]) : "";
+    int is_error_right = has_error_and_usage(&capture, line->error, usage);
     failures += report_check(SUBJECT, (is_ended_right != 0) && (is_run_right != 0) && (is_error_right != 0), name);
   }
   failures += report_check(SUBJECT, (record.has_wrong_value == 0), "the values of each option agree");
@@ -250,13 +278,13 @@ static int check_lines(void) {
  * @param FILE *stream
  *   The file, which was written. Its position is at its end afterwards.
  * @param const char *expected
- *   The text, shorter than 64 bytes.
+ *   The text, shorter than MAX_WRITTEN_LENGTH.
  *
  * @return int
  *   1 when it does; otherwise 0, after what it holds was printed.
  */
 static int is_written(FILE *stream, const char *expected) {
-  char text[64];
+  char text[MAX_WRITTEN_LENGTH];
   rewind(stream);
   size_t length = fread(text, 1, sizeof(text) - 1, stream);
   text[length] = '\0';
@@ -282,7 +310,7 @@ static int is_written(FILE *stream, const char *expected) {
  *   no such disk.
  */
 static int run_on_full_disk(int returned, int buffer_mode) {
-  FILE *full_disk = fopen(FULL_DISK_PATH, "w");
+  FILE *full_disk = fopen(FULL_DISK_PATH, "r+b");
   if (full_disk == NULL) {
     return -1;
   }
@@ -299,7 +327,10 @@ static int run_on_full_disk(int returned, int buffer_mode) {
   char folder[] = "here";
   char *argv[] = {program_name, command_name, folder, NULL};
   int exit_code = console_run(console, 3, argv);
-  int is_reported = is_written(capture.error_output, "Error: the results can't be written.\n");
+  const char *usage = (returned == CONSOLE_INVALID) ? "Usage: " SAMPLE_LIST_USAGE "\n" : "";
+  char expected[MAX_WRITTEN_LENGTH];
+  snprintf(expected, sizeof(expected), "%sError: the results can't be written.\n", usage);
+  int is_reported = is_written(capture.error_output, expected);
   console_destroy(console);
   end_capture(&capture);
   fclose(full_disk);
@@ -324,8 +355,9 @@ static int check_exit_codes(void) {
     const struct exit_case *line = &exit_cases[i];
     record.exit_code = line->returned;
     int exit_code = run_captured(&capture, console, arguments);
-    int is_silent = has_only_error(&capture, "");
-    failures += report_check(SUBJECT, (exit_code == line->expected) && (is_silent != 0), line->name);
+    const char *usage = (line->returned == CONSOLE_INVALID) ? SAMPLE_LIST_USAGE : "";
+    int is_usage_right = has_error_and_usage(&capture, "", usage);
+    failures += report_check(SUBJECT, (exit_code == line->expected) && (is_usage_right != 0), line->name);
     int full_code = run_on_full_disk(line->returned, _IOFBF);
     failures += report_check(SUBJECT, (full_code == line->expected_on_full_disk), "the same when the disk is full at the end");
     full_code = run_on_full_disk(line->returned, _IONBF);

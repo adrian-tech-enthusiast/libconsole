@@ -1,5 +1,6 @@
 #include <string.h>
 #include "../src/output.h"
+#include "../src/text.h"
 #include "capture.h"
 
 /**
@@ -97,9 +98,19 @@ int run_captured(struct capture *capture, struct console *console, const char *c
 
 /** {@inheritdoc} */
 int has_only_error(const struct capture *capture, const char *error) {
-  char expected[MAX_CAPTURE_LENGTH + 16] = "";
-  if (error[0] != '\0') {
-    snprintf(expected, sizeof(expected), "Error: %s\n", error);
+  return has_error_and_usage(capture, error, "");
+}
+
+/** {@inheritdoc} */
+int has_error_and_usage(const struct capture *capture, const char *error, const char *usage) {
+  char expected[MAX_CAPTURE_LENGTH] = "";
+  const char *const error_parts[] = {"Error: ", error, "\n"};
+  const char *const usage_parts[] = {"Usage: ", usage, "\n"};
+  for (size_t i = 0; (error[0] != '\0') && (i < 3); i++) {
+    console_append_text(expected, sizeof(expected), error_parts[i]);
+  }
+  for (size_t i = 0; (usage[0] != '\0') && (i < 3); i++) {
+    console_append_text(expected, sizeof(expected), usage_parts[i]);
   }
   if ((strcmp(capture->errors, expected) == 0) && (capture->results[0] == '\0')) {
     return 1;

@@ -9,6 +9,21 @@
 #define MAX_SEEN_LENGTH 512
 
 /**
+ * How to use the program, as its usage line says after "Usage: ".
+ */
+#define SAMPLE_USAGE "photos <command> [options]"
+
+/**
+ * How to use its command "resize".
+ */
+#define SAMPLE_RESIZE_USAGE "photos resize --width <n> [options] <photo>..."
+
+/**
+ * How to use its command "list".
+ */
+#define SAMPLE_LIST_USAGE "photos list [options] <folder> [<order>]"
+
+/**
  * What the commands of a sample program saw and do.
  */
 struct sample_record {
@@ -55,5 +70,16 @@ struct sample_record {
  *   left for the console itself.
  */
 struct console *create_sample_program(struct sample_record *record);
+
+/**
+ * Give the usage line that follows a refusal of the sample program.
+ *
+ * @param const char *name
+ *   The first argument of the command line that is refused.
+ *
+ * @return const char*
+ *   One of the texts above: the command's when the first argument names one.
+ */
+const char *find_sample_usage(const char *name);
 
 #endif // SAMPLE_PROGRAM_H
