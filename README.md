@@ -22,6 +22,10 @@ help from the same descriptions, and every error has the same shape.
 - **Errors that say what to do:** one line on stderr, such as
   `Error: --width needs a whole number from 1 to 20000, not 'abc'.`, then how to use the command, and
   exit code 2. After a typing mistake, the closest name is given.
+- **Results on stdout, messages on stderr:** `console_print()` writes a result, and refuses one that
+  was cut off. Messages go through [liblogger](https://github.com/adrian-tech-enthusiast/liblogger),
+  also those of the libraries that your command calls. Every command understands `--quiet`, which
+  shows errors only, and `--verbose`, which shows details too.
 - **One place for mistakes:** the functions that describe return no error. The first mistake in a
   description is kept, and every run of the program reports it, so its first test finds it.
 - **Its own copies:** the console keeps a copy of every text, so yours can change or go.
@@ -29,12 +33,13 @@ help from the same descriptions, and every error has the same shape.
 
 ## Requirements
 
-You need a C compiler, such as `gcc` or `clang`. These libraries come first:
+You need a C compiler with C11 atomics, such as `gcc` or `clang`. These libraries come first:
 
 | Library | Version | What it does here |
 |---|---|---|
 | [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v1.0.0) or later | gives the memory, and lets your program replace where it comes from |
 | [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [4.1.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v4.1.0) or later | copies the texts, and reads and writes the numbers |
+| [liblogger](https://github.com/adrian-tech-enthusiast/liblogger#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/liblogger/releases/tag/v1.0.0) or later | takes the messages of your program and of its libraries |
 
 ## Installation
 
@@ -50,8 +55,8 @@ sudo .github/build.sh install
 sudo ldconfig
 ```
 
-To put the library into your program instead, link `libconsole.a`, and `libstr.a` and
-`liballocator.a` after it.
+To put the library into your program instead, link `libconsole.a`, and `libstr.a`,
+`liblogger.a` and `liballocator.a` after it.
 
 ## Usage
 
@@ -61,16 +66,22 @@ To put the library into your program instead, link `libconsole.a`, and `libstr.a
 #include <inttypes.h>
 #include <stdio.h>
 #include <console.h>
+#include <logger.h>
 
 static int run_resize(struct console *console, const struct console_input *input, void *context) {
-  (void)console;
   (void)context;
   uint64_t width = console_input_number(input, "width");
   const char *format = console_input_text(input, "format");
   size_t photo_count = console_input_count(input, "photo");
+  char text[160];
   for (size_t i = 0; i < photo_count; i++) {
     const char *photo = console_input_text_at(input, "photo", i);
-    printf("%s: %" PRIu64 " pixels wide, as %s\n", photo, width, format);
+    logger_log(LOGGER_INFO, "resize", photo, 0);
+    int length = snprintf(text, sizeof(text), "%s: %" PRIu64 " pixels wide, as %s", photo, width, format);
+    console_print(console, text, length);
+  }
+  if (width < 100) {
+    logger_log(LOGGER_WARNING, "resize", "the copies are very small.", 0);
   }
   return CONSOLE_SUCCESS;
 }
@@ -100,6 +111,11 @@ $ ./photos resize --width 800 sea.jpg sun.jpg
 sea.jpg: 800 pixels wide, as jpeg
 sun.jpg: 800 pixels wide, as jpeg
 
+$ ./photos resize --width 50 sea.jpg --verbose
+Info: sea.jpg
+sea.jpg: 50 pixels wide, as jpeg
+Warning: the copies are very small.
+
 $ ./photos resize --width 0 sea.jpg
 Error: --width needs a whole number from 1 to 20000, not '0'.
 Usage: photos resize --width <n> [options] <photo>...
@@ -122,6 +138,8 @@ Options:
 
 Options of every command:
   --help           shows this help
+  --quiet          shows errors only
+  --verbose        shows details too
 ```
 
 ### What the library answers itself
@@ -129,7 +147,7 @@ Options of every command:
 | What the user writes | What is printed |
 |---|---|
 | `photos --help`, `photos help` | the commands, each with what it does, and the exit codes |
-| `photos resize --help`, `photos help resize` | how to use one command: its arguments and options |
+| `photos resize --help`, `photos help resize`, `photos help resize --help` | how to use one command: its arguments and options |
 | `photos --version` | `photos 1.2.0` |
 | `photos` | the same as `photos --help`, but on stderr and with exit code 2: nothing was asked for |
 
@@ -149,26 +167,54 @@ after `--` it is an argument like any other.
 Options and arguments can come in any order after the command. When an option that isn't repeated is
 given twice, the last one counts, and both are checked.
 
+### Results and messages
+
+A **result** is what the user asked for. `console_print()` writes it to stdout, as one line. It takes
+a finished text and what `snprintf()` gave for it. So a text that didn't fit is never taken for a
+whole one: an error takes its place, and the program ends in 1.
+
+A **message** tells the user about the work. Send it with `logger_log()` of
+[liblogger](https://github.com/adrian-tech-enthusiast/liblogger), and so does every library that your
+command calls. While a command runs, `console_run()` shows the messages on stderr:
+
+| What the user writes | What stderr shows |
+|---|---|
+| `photos resize --quiet` | errors, and what is more important |
+| `photos resize` | also warnings and notices |
+| `photos resize --verbose` | also info and debug |
+
+- When both are given, the last one counts. The results are printed in any case.
+- For a log file, add the file to liblogger yourself, with `logger_add()`. It gets the messages that
+  you choose there, whatever the user writes.
+- Don't add stderr to liblogger yourself: each message of a command would stand there twice.
+- Seven destinations of your own are the most. With eight, there is no place for the messages, and the
+  command doesn't start.
+- A command that starts threads waits for them before it returns, because liblogger can't change its
+  destinations while another thread sends a message.
+
 ### How a program ends
 
 | Exit code | When |
 |---|---|
 | 0, `CONSOLE_SUCCESS` | the command did its work, or the help or the version was printed |
-| 1, `CONSOLE_FAILURE` | the command failed, the description has a mistake, there is no memory left, or stdout can't be written |
+| 1, `CONSOLE_FAILURE` | the command failed or printed a text that was cut off, the description has a mistake, there is no memory left, liblogger has no place left, or stdout can't be written |
 | 2, `CONSOLE_INVALID` | the command line was refused, by the library or by the command |
 
-A command returns `CONSOLE_INVALID` when only it can tell that the values are wrong, such as two that
-don't fit together. It prints the reason, and the library adds how to use the command.
+A command returns `CONSOLE_INVALID` when only it can tell that the values are wrong, such as two
+that don't fit together. It sends the reason as an error, and the library adds how to use the
+command.
 
-A command can run another one with `console_run()`, and gets its exit code. Everything is described
-before the first run: a command that describes something while it runs ends in `CONSOLE_FAILURE`.
+A command can run another one with `console_run()`, and gets its exit code. The inner one shows the
+same messages as the outer one, unless its own command line has `--quiet` or `--verbose`. Everything
+is described before the first run: a command that describes something while it runs ends in
+`CONSOLE_FAILURE`.
 
 ### Compiling
 
 Save the example as `photos.c`, and link it with the library:
 
 ```bash
-gcc -o photos photos.c -lconsole
+gcc -o photos photos.c -lconsole -llogger
 ```
 
 ## API
@@ -187,6 +233,7 @@ Each function is described in [`include/console.h`](include/console.h):
 | `console_input_count()` | says how many times a flag, an option or an argument was given |
 | `console_input_text()`, `console_input_number()`, `console_input_decimal()` | give a command the last value of an option, or its default |
 | `console_input_text_at()`, `console_input_number_at()`, `console_input_decimal_at()` | give one of the values of a repeated option or argument |
+| `console_print()` | prints one line of results |
 
 ## Contributing
 

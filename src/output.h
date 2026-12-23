@@ -17,7 +17,7 @@
  * @param FILE *output
  *   Where results go. The caller closes it.
  * @param FILE *error_output
- *   Where errors go. The caller closes it.
+ *   Where errors and messages go. The caller closes it.
  */
 void console_set_streams(struct console *console, FILE *output, FILE *error_output);
 
@@ -43,5 +43,30 @@ void console_write_text(FILE *stream, const char *text, size_t length);
  *   The error, without a line break.
  */
 void console_write_error(const struct console *console, const char *text);
+
+/**
+ * Report a mistake of the program at once. While a command runs, the error names
+ * it, and the run ends in CONSOLE_FAILURE.
+ *
+ * @param struct console *console
+ *   The console.
+ * @param const char *mistake
+ *   What was done, such as "printed a result that is NULL."; at most 150 bytes.
+ */
+void console_report_mistake(struct console *console, const char *mistake);
+
+/**
+ * Check a text that the program gives with the result of snprintf().
+ *
+ * @param const char *text
+ *   The text, or NULL.
+ * @param int length
+ *   The result.
+ *
+ * @return const char*
+ *   NULL when the text is whole; otherwise what is wrong, such as "that was cut
+ *   off".
+ */
+const char *console_find_text_problem(const char *text, int length);
 
 #endif // OUTPUT_H

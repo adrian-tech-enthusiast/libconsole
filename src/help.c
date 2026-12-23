@@ -11,9 +11,38 @@
 #define COLUMN_GAP 2
 
 /**
- * The option that every command has.
+ * An option that every command has.
  */
-static const struct console_form help_option = {{CONSOLE_HELP_OPTION, "", "", "", ""}};
+struct library_option {
+
+  /**
+   * The option as the user writes it.
+   *
+   * @var struct console_form form.
+   */
+  struct console_form form;
+
+  /**
+   * What it does.
+   *
+   * @var const char *description.
+   */
+  const char *description;
+};
+
+/**
+ * The options that every command has, in the order of the help.
+ */
+static const struct library_option library_options[] = {
+  {{{CONSOLE_HELP_OPTION, "", "", "", ""}}, "shows this help"},
+  {{{CONSOLE_QUIET_OPTION, "", "", "", ""}}, "shows errors only"},
+  {{{CONSOLE_VERBOSE_OPTION, "", "", "", ""}}, "shows details too"},
+};
+
+/**
+ * The number of those options.
+ */
+#define LIBRARY_OPTION_COUNT (sizeof(library_options) / sizeof(library_options[0]))
 
 /**
  * Write a text of the program on one line.
@@ -222,7 +251,11 @@ void console_help_write_program(FILE *stream, const struct console *console) {
 /** {@inheritdoc} */
 void console_help_write_command(FILE *stream, const struct console_command *command) {
   // The columns of all the lists line up.
-  size_t width = console_form_width(&help_option);
+  size_t width = 0;
+  for (size_t i = 0; i < LIBRARY_OPTION_COUNT; i++) {
+    size_t form_width = console_form_width(&library_options[i].form);
+    width = (form_width > width) ? form_width : width;
+  }
   for (size_t i = 0; i < command->items.count; i++) {
     struct console_form form = make_listed_form(command->items.elements[i]);
     size_t form_width = console_form_width(&form);
@@ -235,8 +268,10 @@ void console_help_write_command(FILE *stream, const struct console_command *comm
   write_items(stream, command, 1, width);
   write_items(stream, command, 0, width);
   fputs("\nOptions of every command:\n", stream);
-  write_first_column(stream, &help_option, width);
-  fputs("shows this help\n", stream);
+  for (size_t i = 0; i < LIBRARY_OPTION_COUNT; i++) {
+    write_first_column(stream, &library_options[i].form, width);
+    fprintf(stream, "%s\n", library_options[i].description);
+  }
 }
 
 /** {@inheritdoc} */

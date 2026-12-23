@@ -9,6 +9,8 @@
 #include "help_unit_tests.h"
 #include "input_unit_tests.h"
 #include "list_unit_tests.h"
+#include "messages_unit_tests.h"
+#include "print_unit_tests.h"
 #include "random_unit_tests.h"
 #include "run_unit_tests.h"
 #include "running_unit_tests.h"
@@ -43,6 +45,8 @@ int main(void) {
     run_closest_unit_tests,
     run_value_unit_tests,
     run_input_unit_tests,
+    run_print_unit_tests,
+    run_messages_unit_tests,
     run_random_unit_tests
   };
   for (size_t i = 0; i < sizeof(groups) / sizeof(groups[0]); i++) {

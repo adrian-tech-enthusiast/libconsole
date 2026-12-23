@@ -98,6 +98,15 @@ int run_captured(struct capture *capture, struct console *console, const char *c
 }
 
 /** {@inheritdoc} */
+int has_written(const struct capture *capture, const char *results, const char *errors) {
+  if ((strcmp(capture->results, results) == 0) && (strcmp(capture->errors, errors) == 0)) {
+    return 1;
+  }
+  printf("It wrote \"%s\" as a result, and \"%s\" as an error.\n", capture->results, capture->errors);
+  return 0;
+}
+
+/** {@inheritdoc} */
 int has_only_error(const struct capture *capture, const char *error) {
   return has_error_and_usage(capture, error, "");
 }

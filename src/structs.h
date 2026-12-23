@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include "../include/console.h"
 #include "list.h"
+#include "screen.h"
 
 /**
  * The room for the first mistake of a description. A longer text is cut.
@@ -28,6 +29,26 @@
  * That option as the user writes it.
  */
 #define CONSOLE_HELP_OPTION "--" CONSOLE_HELP_NAME
+
+/**
+ * The option of every command that shows errors only.
+ */
+#define CONSOLE_QUIET_NAME "quiet"
+
+/**
+ * That option as the user writes it.
+ */
+#define CONSOLE_QUIET_OPTION "--" CONSOLE_QUIET_NAME
+
+/**
+ * The option of every command that shows details too.
+ */
+#define CONSOLE_VERBOSE_NAME "verbose"
+
+/**
+ * That option as the user writes it.
+ */
+#define CONSOLE_VERBOSE_OPTION "--" CONSOLE_VERBOSE_NAME
 
 /**
  * What an option or an argument takes.
@@ -325,6 +346,13 @@ struct console {
    * @var FILE *error_output.
    */
   FILE *error_output;
+
+  /**
+   * Shows the messages of liblogger on the error output while a command runs.
+   *
+   * @var struct console_screen screen.
+   */
+  struct console_screen screen;
 };
 
 /**
@@ -354,6 +382,13 @@ struct console_input {
    * @var size_t *starts.
    */
   size_t *starts;
+
+  /**
+   * The least important message that is shown while the command runs.
+   *
+   * @var enum logger_level lowest_level.
+   */
+  enum logger_level lowest_level;
 };
 
 #endif // STRUCTS_H

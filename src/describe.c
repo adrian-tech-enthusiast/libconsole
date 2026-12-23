@@ -109,7 +109,7 @@ struct item_description {
 /**
  * The names of the options that the library has itself.
  */
-static const char *const library_options[] = {CONSOLE_HELP_NAME, "quiet", "verbose"};
+static const char *const library_options[] = {CONSOLE_HELP_NAME, CONSOLE_QUIET_NAME, CONSOLE_VERBOSE_NAME};
 
 /**
  * Tell whether a text is missing.
@@ -253,11 +253,7 @@ static int refuse_late_description(struct console *console) {
   if (console->running_command == NULL) {
     return 0;
   }
-  // The longest name has 63 characters, so this always fits.
-  char mistake[CONSOLE_MISTAKE_SIZE];
-  (void)snprintf(mistake, sizeof(mistake), "the command '%s': it described something while it ran.", console->running_command->name);
-  console_write_error(console, mistake);
-  console->has_command_mistake = 1;
+  console_report_mistake(console, "described something while it ran.");
   return 1;
 }
 

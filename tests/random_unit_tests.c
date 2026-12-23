@@ -38,6 +38,7 @@ static const char *const pieces[] = {
   "20000", "0.5", "-0.5", "1e3", "jpeg", "png", "webp", "gif", "name", "size",
   "a.jpg", "sea photos", "", "\n", "\x1B", "\xC3\xA9", "%s", "%n", "--widt", "--photo",
   "help", "--help", "--help=", "--version", "--hlep", "lsit",
+  "--quiet", "--verbose", "--quiet=", "--verbose=1", "--quite",
 };
 
 /**

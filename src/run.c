@@ -148,6 +148,36 @@ static int run_command(struct console *console, const struct console_command *co
 }
 
 /**
+ * Run a command, and show the messages of liblogger on stderr meanwhile.
+ *
+ * @param struct console *console
+ *   The console.
+ * @param const struct console_command *command
+ *   The command.
+ * @param const struct console_input *input
+ *   The values, and which messages the user wants.
+ *
+ * @return int
+ *   One of enum console_exit_code. CONSOLE_FAILURE, after an error, when the logger
+ *   has no place left; the command then didn't run.
+ */
+static int run_with_messages(struct console *console, const struct console_command *command, const struct console_input *input) {
+  // In a run inside a run, the screen shows what the outer command line asks for.
+  int is_outer_on = console->screen.is_on;
+  enum logger_level outer_level = console->screen.destination.lowest_level;
+  int exit_code = CONSOLE_FAILURE;
+  if (console_screen_set(&console->screen, 1, input->lowest_level) == 0) {
+    exit_code = run_command(console, command, input);
+  } else {
+    char text[CONSOLE_MISTAKE_SIZE];
+    (void)snprintf(text, sizeof(text), "the messages have no place: the program has %d destinations.", LOGGER_DESTINATION_LIMIT);
+    console_write_error(console, text);
+  }
+  (void)console_screen_set(&console->screen, is_outer_on, outer_level);
+  return exit_code;
+}
+
+/**
  * Write out the results that are still in the buffer.
  *
  * @param const struct console *console
@@ -191,7 +221,8 @@ static int answer_help(const struct console *console, char *const *arguments, si
       return refuse_command(console, arguments[0]);
     }
   }
-  if (argument_count > 1) {
+  // "help resize --help" is one question asked twice.
+  if ((argument_count > 1) && (is_help_asked(arguments + 1, argument_count - 1) == 0)) {
     size_t length = strlen(arguments[1]);
     struct console_refusal refusal = {.kind = CONSOLE_REFUSAL_UNEXPECTED_ARGUMENT, .text = arguments[1], .text_length = length};
     return refuse(console, NULL, &refusal);
@@ -234,7 +265,7 @@ static int answer_command(struct console *console, const struct console_command 
     console_write_error(console, "there is no memory left.");
     return CONSOLE_FAILURE;
   }
-  int exit_code = run_command(console, command, &input);
+  int exit_code = run_with_messages(console, command, &input);
   console_input_clear(&input);
   if (exit_code == CONSOLE_INVALID) {
     console_help_write_usage(console->error_output, console, command);

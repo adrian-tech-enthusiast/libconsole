@@ -12,6 +12,10 @@
  *
  * Every text given to a function that describes is copied. One thread at a time
  * uses a console.
+ *
+ * Results go to stdout, with console_print(). Messages go through liblogger, with
+ * logger_log(), and console_run() shows them on stderr while a command runs. So
+ * those of every library that the command uses are shown too.
  */
 #ifndef CONSOLE_H
 #define CONSOLE_H
@@ -50,7 +54,8 @@ enum console_exit_code {
   CONSOLE_FAILURE = 1,
 
   /**
-   * The command line was refused.
+   * The command line was refused. The usage line follows, so a command that returns
+   * the exit code of a run inside it prints a second one.
    */
   CONSOLE_INVALID = 2
 };
@@ -95,7 +100,7 @@ enum console_use {
  *   One of enum console_exit_code. Any other number counts as CONSOLE_FAILURE.
  *   CONSOLE_INVALID says that the values are wrong, such as two that don't fit
  *   together. The library then prints how to use the command, and the function
- *   prints the reason before that.
+ *   sends the reason before that, as an error.
  */
 typedef int (*console_command_function)(struct console *console, const struct console_input *input, void *context);
 
@@ -323,12 +328,25 @@ void console_set_need(struct console_command *command, const char *name, const c
  * program's name and version. Without any argument, the commands are printed on
  * stderr and the command line counts as refused.
  *
+ * While a command runs, the messages of liblogger are shown on stderr: errors,
+ * warnings and notices. With --quiet, only errors are, and what is more important;
+ * with --verbose, everything is. Every command understands the two, and the last
+ * one counts. A line that this function prints by itself is an error, and is shown
+ * under --quiet too.
+ *
+ * To show them, this function adds a destination to the logger, and removes it when
+ * the command returns. So no other thread may use the logger at those two moments:
+ * a command waits for its threads before it returns. And the function of a
+ * destination can't call this one: the logger lets it add none.
+ *
  * A command that runs can't describe anything: that comes before. Every function
  * that describes then changes nothing and prints an error, and the run ends in
  * CONSOLE_FAILURE.
  *
  * A command can call this function to run another one. Each of the two runs ends in
- * its own exit code, and the outer command decides what the inner one's means.
+ * its own exit code, and the outer command decides what the inner one's means. The
+ * inner run shows the same messages as the outer one, unless its own command line
+ * has --quiet or --verbose.
  *
  * @param struct console *console
  *   The console.
@@ -340,8 +358,9 @@ void console_set_need(struct console_command *command, const char *name, const c
  * @return int
  *   One of enum console_exit_code, for main() to return. CONSOLE_INVALID when the
  *   command line is refused, or the command returns it. CONSOLE_FAILURE when the
- *   command fails, when the console is NULL, when the description has a mistake, or
- *   when there is no memory left. When stdout could not be written, an error says
+ *   command fails, when the console is NULL, when the description has a mistake,
+ *   when there is no memory left, or when the logger has LOGGER_DESTINATION_LIMIT
+ *   destinations already. When stdout could not be written, an error says
  *   so, and CONSOLE_FAILURE takes the place of CONSOLE_SUCCESS.
  */
 int console_run(struct console *console, int argc, char **argv);
@@ -447,5 +466,28 @@ uint64_t console_input_number_at(const struct console_input *input, const char *
  *   The value; 0 when there are not that many.
  */
 double console_input_decimal_at(const struct console_input *input, const char *name, size_t index);
+
+/**
+ * Print one line of results to stdout. The library ends it with a line break.
+ *
+ * The command builds the text with snprintf(), and hands over what that gave:
+ *
+ *   int length = snprintf(text, sizeof(text), "%zu photos.", photo_count);
+ *   console_print(console, text, length);
+ *
+ * The bytes are printed as they are, and a % means nothing here. A text that isn't
+ * whole is never printed as a result: an error takes its place, and console_run()
+ * ends in CONSOLE_FAILURE.
+ *
+ * @param struct console *console
+ *   The console; NULL does nothing.
+ * @param const char *text
+ *   The line.
+ * @param int length
+ *   What snprintf() gave: when it is larger than the length of the text, the text
+ *   was cut off, and when it is negative, snprintf() failed. 0 for a text that
+ *   wasn't built with snprintf().
+ */
+void console_print(struct console *console, const char *text, int length);
 
 #endif // CONSOLE_H
