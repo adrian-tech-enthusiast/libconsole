@@ -24,7 +24,7 @@ static void report_wrong_question(const struct console_input *input, const char 
     (void)snprintf(mistake, sizeof(mistake), "the command '%s': it asked for '%s'%s", command_name, name, text);
   }
   console_write_error(input->command->console, mistake);
-  input->command->console->has_wrong_question = 1;
+  input->command->console->has_command_mistake = 1;
 }
 
 /**

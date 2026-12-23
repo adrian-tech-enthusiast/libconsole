@@ -9,6 +9,7 @@
 #include "list_unit_tests.h"
 #include "random_unit_tests.h"
 #include "run_unit_tests.h"
+#include "running_unit_tests.h"
 #include "value_unit_tests.h"
 
 /**
@@ -35,6 +36,7 @@ int main(void) {
     run_console_unit_tests,
     run_describe_unit_tests,
     run_run_unit_tests,
+    run_running_unit_tests,
     run_value_unit_tests,
     run_input_unit_tests,
     run_random_unit_tests

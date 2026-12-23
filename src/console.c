@@ -13,7 +13,8 @@ struct console *console_create(const char *name, const char *version) {
   console->version = console_copy_text(version);
   console_list_init(&console->commands);
   console->mistake[0] = '\0';
-  console->has_wrong_question = 0;
+  console->running_command = NULL;
+  console->has_command_mistake = 0;
   console->output = stdout;
   console->error_output = stderr;
   if ((console->name == NULL) || (console->version == NULL)) {

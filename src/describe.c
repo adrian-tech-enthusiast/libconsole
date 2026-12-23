@@ -2,6 +2,7 @@
 #include <string.h>
 #include <allocator.h>
 #include "describe.h"
+#include "output.h"
 #include "text.h"
 #include "value.h"
 
@@ -243,8 +244,31 @@ static void keep_no_memory(struct console *console) {
 }
 
 /**
- * Tell whether a command can still be described: it exists, and there was no
- * mistake before.
+ * Refuse a description that comes while a command runs, because the values of the
+ * run belong to the description it started with. It is a mistake of that command,
+ * and is reported at once.
+ *
+ * @param struct console *console
+ *   The console.
+ *
+ * @return int
+ *   1 when a command runs; otherwise 0.
+ */
+static int refuse_late_description(struct console *console) {
+  if (console->running_command == NULL) {
+    return 0;
+  }
+  // The longest name has 63 characters, so this always fits.
+  char mistake[CONSOLE_MISTAKE_SIZE];
+  (void)snprintf(mistake, sizeof(mistake), "the command '%s': it described something while it ran.", console->running_command->name);
+  console_write_error(console, mistake);
+  console->has_command_mistake = 1;
+  return 1;
+}
+
+/**
+ * Tell whether a command can still be described: it exists, no command runs, and
+ * there was no mistake before.
  *
  * @param const struct console_command *command
  *   The command, or NULL.
@@ -253,7 +277,11 @@ static void keep_no_memory(struct console *console) {
  *   1 when it can; otherwise 0.
  */
 static int can_describe(const struct console_command *command) {
-  return (command != NULL) && (command->console->mistake[0] == '\0');
+  if (command == NULL) {
+    return 0;
+  }
+  int is_late = refuse_late_description(command->console);
+  return (is_late == 0) && (command->console->mistake[0] == '\0');
 }
 
 /**
@@ -633,6 +661,10 @@ void console_command_destroy(struct console_command *command) {
 /** {@inheritdoc} */
 struct console_command *console_add_command(struct console *console, const char *name, const char *description, console_command_function run, void *context) {
   if ((console == NULL) || (console->mistake[0] != '\0')) {
+    return NULL;
+  }
+  int is_late = refuse_late_description(console);
+  if (is_late != 0) {
     return NULL;
   }
   if (check_command(console, name, description, run) != 0) {

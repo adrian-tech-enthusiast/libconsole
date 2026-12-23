@@ -112,7 +112,8 @@ typedef int (*console_command_function)(struct console *console, const struct co
 struct console *console_create(const char *name, const char *version);
 
 /**
- * Free a console and everything described in it.
+ * Free a console and everything described in it. A command that runs can't free its
+ * own console.
  *
  * @param struct console *console
  *   The console, or NULL.
@@ -138,8 +139,8 @@ void console_destroy(struct console *console);
  *
  * @return struct console_command*
  *   The command, for the functions below. The console owns it. NULL after a
- *   mistake, which console_run() reports; every function below takes that NULL
- *   and does nothing.
+ *   mistake, which console_run() reports, and while a command runs; every function
+ *   below takes that NULL and does nothing.
  */
 struct console_command *console_add_command(struct console *console, const char *name, const char *description, console_command_function run, void *context);
 
@@ -202,8 +203,8 @@ void console_add_number_option(struct console_command *command, const char *name
  *
  * It starts with a digit and may have a dot and an exponent: 0.5 and 1e-3, but
  * not .5, +1, 0x2, inf or nan. A minus sign may stand before the digit when the
- * minimum is below 0. The dot is the C locale's: a program that calls
- * setlocale() keeps LC_NUMERIC as it is.
+ * minimum is below 0. The dot stays a dot when the program calls setlocale(), also
+ * for a language that writes 0,5.
  *
  * @param struct console_command *command
  *   The command.
@@ -312,8 +313,14 @@ void console_set_need(struct console_command *command, const char *name, const c
  * Read the command line, and run the command it asks for.
  *
  * The first argument is the command. Everything is checked before it runs, and
- * a command line that is wrong is refused with one line on stderr. A command
- * that runs can't describe anything: that comes before.
+ * a command line that is wrong is refused with one line on stderr.
+ *
+ * A command that runs can't describe anything: that comes before. Every function
+ * that describes then changes nothing and prints an error, and the run ends in
+ * CONSOLE_FAILURE.
+ *
+ * A command can call this function to run another one. Each of the two runs ends in
+ * its own exit code, and the outer command decides what the inner one's means.
  *
  * @param struct console *console
  *   The console.
@@ -324,9 +331,10 @@ void console_set_need(struct console_command *command, const char *name, const c
  *
  * @return int
  *   One of enum console_exit_code, for main() to return. CONSOLE_INVALID when the
- *   command line is refused. CONSOLE_FAILURE when the console is NULL, when the
- *   description has a mistake, when there is no memory left, or when stdout
- *   could not be written.
+ *   command line is refused, or the command returns it. CONSOLE_FAILURE when the
+ *   command fails, when the console is NULL, when the description has a mistake, or
+ *   when there is no memory left. When stdout could not be written, an error says
+ *   so, and CONSOLE_FAILURE takes the place of CONSOLE_SUCCESS.
  */
 int console_run(struct console *console, int argc, char **argv);
 

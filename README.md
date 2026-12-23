@@ -126,7 +126,10 @@ given twice, the last one counts, and both are checked.
 |---|---|
 | 0, `CONSOLE_SUCCESS` | the command did its work |
 | 1, `CONSOLE_FAILURE` | the command failed, the description has a mistake, there is no memory left, or stdout can't be written |
-| 2, `CONSOLE_INVALID` | the command line was refused |
+| 2, `CONSOLE_INVALID` | the command line was refused, by the library or by the command |
+
+A command can run another one with `console_run()`, and gets its exit code. Everything is described
+before the first run: a command that describes something while it runs ends in `CONSOLE_FAILURE`.
 
 ### Compiling
 

@@ -69,9 +69,16 @@ static const struct console_command *find_command(const struct console *console,
  *   One of enum console_exit_code.
  */
 static int run_command(struct console *console, const struct console_command *command, const struct console_input *input) {
-  console->has_wrong_question = 0;
+  // This can be a run inside a run. What the outer command has comes back after it.
+  const struct console_command *outer_command = console->running_command;
+  int has_outer_mistake = console->has_command_mistake;
+  console->running_command = command;
+  console->has_command_mistake = 0;
   int exit_code = command->run(console, input, command->context);
-  if (console->has_wrong_question != 0) {
+  int has_mistake = console->has_command_mistake;
+  console->running_command = outer_command;
+  console->has_command_mistake = has_outer_mistake;
+  if (has_mistake != 0) {
     return CONSOLE_FAILURE;
   }
   if ((exit_code == CONSOLE_SUCCESS) || (exit_code == CONSOLE_INVALID)) {

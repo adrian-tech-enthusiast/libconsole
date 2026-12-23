@@ -282,12 +282,20 @@ struct console {
   char mistake[CONSOLE_MISTAKE_SIZE];
 
   /**
-   * 1 when the command that runs asked for something it doesn't have; otherwise
-   * 0.
+   * The command that runs now; NULL when none does. When a command runs another
+   * one, it is the inner one.
    *
-   * @var int has_wrong_question.
+   * @var const struct console_command *running_command.
    */
-  int has_wrong_question;
+  const struct console_command *running_command;
+
+  /**
+   * 1 when the command that runs asked for something it doesn't have, or
+   * described something; otherwise 0.
+   *
+   * @var int has_command_mistake.
+   */
+  int has_command_mistake;
 
   /**
    * Where results go. It is the program's, and is never closed here.
