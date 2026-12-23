@@ -26,6 +26,7 @@ help from the same descriptions, and every error has the same shape.
   was cut off. Messages go through [liblogger](https://github.com/adrian-tech-enthusiast/liblogger),
   also those of the libraries that your command calls. Every command understands `--quiet`, which
   shows errors only, and `--verbose`, which shows details too.
+- **Tables:** results in columns that line up, also with letters such as `é`.
 - **One place for mistakes:** the functions that describe return no error. The first mistake in a
   description is kept, and every run of the program reports it, so its first test finds it.
 - **Its own copies:** the console keeps a copy of every text, so yours can change or go.
@@ -192,12 +193,46 @@ command calls. While a command runs, `console_run()` shows the messages on stder
 - A command that starts threads waits for them before it returns, because liblogger can't change its
   destinations while another thread sends a message.
 
+### Tables
+
+A command fills a table cell by cell, from left to right, and prints it at the end. The library copies
+each cell, so one array for its text does for all of them:
+
+```c
+static void print_sizes(struct console *console, const char *const *photos, const double *sizes, size_t photo_count) {
+  const char *header[] = {"Photo", "Size"};
+  struct console_table *table = console_table_create(console, header, 2);
+  char text[32];
+  for (size_t i = 0; i < photo_count; i++) {
+    console_table_add(table, photos[i], 0);
+    int length = snprintf(text, sizeof(text), "%.1f MB", sizes[i]);
+    console_table_add(table, text, length);
+  }
+  console_table_print(table);
+  console_table_destroy(table);
+}
+```
+
+```
+Photo      Size
+---------  ------
+café.jpeg  0.9 MB
+sea.jpeg   2.1 MB
+```
+
+- Two spaces stand between columns. A line break or a tab in a cell is printed as a space, so that a
+  row stays one line.
+- The whole table is printed, or nothing of it. After a cell that was cut off, a row that isn't full or
+  memory that was missing, an error takes its place, and the program ends in 1.
+- None of these functions needs a check: they take the `NULL` of a table that couldn't be made.
+- The table is in memory until it is freed. For a million rows, print each with `console_print()`.
+
 ### How a program ends
 
 | Exit code | When |
 |---|---|
 | 0, `CONSOLE_SUCCESS` | the command did its work, or the help or the version was printed |
-| 1, `CONSOLE_FAILURE` | the command failed or printed a text that was cut off, the description has a mistake, there is no memory left, liblogger has no place left, or stdout can't be written |
+| 1, `CONSOLE_FAILURE` | the command failed or printed a text that was cut off, the description has a mistake, there is no memory left, liblogger can't take the messages, or stdout can't be written |
 | 2, `CONSOLE_INVALID` | the command line was refused, by the library or by the command |
 
 A command returns `CONSOLE_INVALID` when only it can tell that the values are wrong, such as two
@@ -234,6 +269,9 @@ Each function is described in [`include/console.h`](include/console.h):
 | `console_input_text()`, `console_input_number()`, `console_input_decimal()` | give a command the last value of an option, or its default |
 | `console_input_text_at()`, `console_input_number_at()`, `console_input_decimal_at()` | give one of the values of a repeated option or argument |
 | `console_print()` | prints one line of results |
+| `console_table_create()`, `console_table_destroy()` | start a table with the names of its columns, and free it |
+| `console_table_add()` | adds the next cell |
+| `console_table_print()` | prints the table |
 
 ## Contributing
 

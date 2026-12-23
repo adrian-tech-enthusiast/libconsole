@@ -16,6 +16,9 @@
  * Results go to stdout, with console_print(). Messages go through liblogger, with
  * logger_log(), and console_run() shows them on stderr while a command runs. So
  * those of every library that the command uses are shown too.
+ *
+ * A program has one console. A command that runs a command of another console shows
+ * each message twice.
  */
 #ifndef CONSOLE_H
 #define CONSOLE_H
@@ -37,6 +40,11 @@ struct console_command;
  * What the user gave to the command that runs, already checked.
  */
 struct console_input;
+
+/**
+ * A table of results, while a command fills it.
+ */
+struct console_table;
 
 /**
  * How a program ends.
@@ -359,9 +367,10 @@ void console_set_need(struct console_command *command, const char *name, const c
  *   One of enum console_exit_code, for main() to return. CONSOLE_INVALID when the
  *   command line is refused, or the command returns it. CONSOLE_FAILURE when the
  *   command fails, when the console is NULL, when the description has a mistake,
- *   when there is no memory left, or when the logger has LOGGER_DESTINATION_LIMIT
- *   destinations already. When stdout could not be written, an error says
- *   so, and CONSOLE_FAILURE takes the place of CONSOLE_SUCCESS.
+ *   when there is no memory left, or when the logger can't take the messages: it has
+ *   LOGGER_DESTINATION_LIMIT destinations, or one of them started this run. When
+ *   stdout could not be written, an error says so, and CONSOLE_FAILURE takes the
+ *   place of CONSOLE_SUCCESS.
  */
 int console_run(struct console *console, int argc, char **argv);
 
@@ -476,8 +485,9 @@ double console_input_decimal_at(const struct console_input *input, const char *n
  *   console_print(console, text, length);
  *
  * The bytes are printed as they are, and a % means nothing here. A text that isn't
- * whole is never printed as a result: an error takes its place, and console_run()
- * ends in CONSOLE_FAILURE.
+ * whole is never printed as a result: an error takes its place, and while a command
+ * runs, console_run() ends in CONSOLE_FAILURE. Before a run and after it, there is
+ * only the error, and the program decides how it ends.
  *
  * @param struct console *console
  *   The console; NULL does nothing.
@@ -489,5 +499,58 @@ double console_input_decimal_at(const struct console_input *input, const char *n
  *   wasn't built with snprintf().
  */
 void console_print(struct console *console, const char *text, int length);
+
+/**
+ * Start a table. Every function below takes the NULL of a table that couldn't be
+ * made, and does nothing.
+ *
+ * @param struct console *console
+ *   The console, which has to outlive the table.
+ * @param const char *const *header
+ *   The names of the columns, column_count of them. They are copied.
+ * @param size_t column_count
+ *   The number of columns, at least 1.
+ *
+ * @return struct console_table*
+ *   The table, which console_table_destroy() frees; NULL when something is missing
+ *   or there is no memory left. The error is printed, and console_run() ends in
+ *   CONSOLE_FAILURE.
+ */
+struct console_table *console_table_create(struct console *console, const char *const *header, size_t column_count);
+
+/**
+ * Add the next cell. The cells fill one row after another, from left to right.
+ *
+ * @param struct console_table *table
+ *   The table.
+ * @param const char *text
+ *   The cell, which is copied; "" for an empty one. Each control character is
+ *   printed as a space, so that a row stays one line.
+ * @param int length
+ *   What snprintf() gave, as for console_print().
+ */
+void console_table_add(struct console_table *table, const char *text, int length);
+
+/**
+ * Print a table to stdout: the header, a line under it, and the rows, in columns
+ * that line up.
+ *
+ * It prints all of the table or nothing. After a cell that was refused, a row that
+ * isn't full, or memory that was missing, it prints the error, and console_run()
+ * ends in CONSOLE_FAILURE.
+ *
+ * @param struct console_table *table
+ *   The table. It stays, and can get more rows. A second call prints the header
+ *   again, together with all rows.
+ */
+void console_table_print(struct console_table *table);
+
+/**
+ * Free a table.
+ *
+ * @param struct console_table *table
+ *   The table; NULL does nothing.
+ */
+void console_table_destroy(struct console_table *table);
 
 #endif // CONSOLE_H

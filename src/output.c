@@ -43,6 +43,20 @@ void console_write_error(const struct console *console, const char *text) {
 }
 
 /** {@inheritdoc} */
+void console_write_repeated(FILE *stream, char character, size_t count) {
+  for (size_t i = 0; i < count; i++) {
+    fputc(character, stream);
+  }
+}
+
+/** {@inheritdoc} */
+void console_fail_command(struct console *console, const char *error) {
+  console_write_error(console, error);
+  // Without a command, the next one doesn't fail for it: each starts at 0.
+  console->has_command_mistake = 1;
+}
+
+/** {@inheritdoc} */
 void console_report_mistake(struct console *console, const char *mistake) {
   // The longest name has 63 characters, so this always fits.
   char text[CONSOLE_MISTAKE_SIZE];
@@ -50,9 +64,8 @@ void console_report_mistake(struct console *console, const char *mistake) {
     (void)snprintf(text, sizeof(text), "the program %s", mistake);
   } else {
     (void)snprintf(text, sizeof(text), "the command '%s': it %s", console->running_command->name, mistake);
-    console->has_command_mistake = 1;
   }
-  console_write_error(console, text);
+  console_fail_command(console, text);
 }
 
 /** {@inheritdoc} */

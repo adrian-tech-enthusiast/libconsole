@@ -6,11 +6,6 @@
 #include "value.h"
 
 /**
- * The spaces between the two columns of a list.
- */
-#define COLUMN_GAP 2
-
-/**
  * An option that every command has.
  */
 struct library_option {
@@ -89,9 +84,8 @@ static struct console_form make_listed_form(const struct console_item *item) {
 static void write_first_column(FILE *stream, const struct console_form *form, size_t width) {
   fputs("  ", stream);
   console_form_write(stream, form);
-  for (size_t i = console_form_width(form); i < (width + COLUMN_GAP); i++) {
-    fputc(' ', stream);
-  }
+  size_t form_width = console_form_width(form);
+  console_write_repeated(stream, ' ', (width - form_width) + CONSOLE_COLUMN_GAP);
 }
 
 /**

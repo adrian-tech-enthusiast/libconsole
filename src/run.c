@@ -159,7 +159,7 @@ static int run_command(struct console *console, const struct console_command *co
  *
  * @return int
  *   One of enum console_exit_code. CONSOLE_FAILURE, after an error, when the logger
- *   has no place left; the command then didn't run.
+ *   can't take the messages; the command then didn't run.
  */
 static int run_with_messages(struct console *console, const struct console_command *command, const struct console_input *input) {
   // In a run inside a run, the screen shows what the outer command line asks for.
@@ -170,7 +170,7 @@ static int run_with_messages(struct console *console, const struct console_comma
     exit_code = run_command(console, command, input);
   } else {
     char text[CONSOLE_MISTAKE_SIZE];
-    (void)snprintf(text, sizeof(text), "the messages have no place: the program has %d destinations.", LOGGER_DESTINATION_LIMIT);
+    (void)snprintf(text, sizeof(text), "the logger can't take the messages: it has %d destinations, or one of them started this run.", LOGGER_DESTINATION_LIMIT);
     console_write_error(console, text);
   }
   (void)console_screen_set(&console->screen, is_outer_on, outer_level);
@@ -262,7 +262,7 @@ static int answer_command(struct console *console, const struct console_command 
     return refuse(console, command, &refusal);
   }
   if (result == CONSOLE_PARSE_NO_MEMORY) {
-    console_write_error(console, "there is no memory left.");
+    console_write_error(console, CONSOLE_NO_MEMORY);
     return CONSOLE_FAILURE;
   }
   int exit_code = run_with_messages(console, command, &input);

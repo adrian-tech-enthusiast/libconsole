@@ -1,0 +1,340 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <test.h>
+#include "../src/output.h"
+#include "capture.h"
+#include "table_unit_tests.h"
+
+/**
+ * The function that most of these tests check.
+ */
+#define SUBJECT "console_table_print()"
+
+/**
+ * The most columns of a table here.
+ */
+#define MAX_COLUMN_COUNT 4
+
+/**
+ * The most cells of a table here, without the header.
+ */
+#define MAX_CELL_COUNT 12
+
+/**
+ * What stands in front of a mistake of the command "show".
+ */
+#define COMMAND_ERROR "Error: the command 'show': it has a table "
+
+/**
+ * A cell, and what the command says that snprintf() gave.
+ */
+struct cell {
+
+  /**
+   * The text, or NULL.
+   *
+   * @var const char *text.
+   */
+  const char *text;
+
+  /**
+   * The length.
+   *
+   * @var int length.
+   */
+  int length;
+};
+
+/**
+ * A table, and what it prints.
+ */
+struct table_case {
+
+  /**
+   * What the case shows.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The names of the columns.
+   *
+   * @var const char *header[MAX_COLUMN_COUNT].
+   */
+  const char *header[MAX_COLUMN_COUNT];
+
+  /**
+   * The number of columns.
+   *
+   * @var size_t column_count.
+   */
+  size_t column_count;
+
+  /**
+   * The cells.
+   *
+   * @var struct cell cells[MAX_CELL_COUNT].
+   */
+  struct cell cells[MAX_CELL_COUNT];
+
+  /**
+   * The number of cells.
+   *
+   * @var size_t cell_count.
+   */
+  size_t cell_count;
+
+  /**
+   * What stdout gets.
+   *
+   * @var const char *results.
+   */
+  const char *results;
+
+  /**
+   * What stderr gets. When it is empty, the run ends in CONSOLE_SUCCESS; otherwise
+   * in CONSOLE_FAILURE.
+   *
+   * @var const char *errors.
+   */
+  const char *errors;
+};
+
+/**
+ * The tables that are printed.
+ */
+static const struct table_case table_cases[] = {
+  {"two columns", {"Photo", "Size"}, 2, {{"caf\xC3\xA9.jpeg", 0}, {"900 KB", 6}, {"sea.jpeg", 0}, {"2.1 MB", 6}}, 4, "Photo      Size\n---------  ------\ncaf\xC3\xA9.jpeg  900 KB\nsea.jpeg   2.1 MB\n", ""},
+  {"no rows", {"Photo", "Size"}, 2, {{NULL, 0}}, 0, "Photo  Size\n-----  ----\n", ""},
+  {"one column", {"Photo"}, 1, {{"a", 1}, {"", 0}, {"sea.jpeg", 8}}, 3, "Photo\n--------\na\n\nsea.jpeg\n", ""},
+  {"empty cells", {"A", "B", "C"}, 3, {{"", 0}, {"2", 1}, {"3", 1}, {"1", 1}, {"", 0}, {"3", 1}, {"1", 1}, {"2", 1}, {"", 0}, {"1", 1}, {"", 0}, {"", 0}}, 12, "A  B  C\n-  -  -\n   2  3\n1     3\n1  2\n1\n", ""},
+  {"a row of empty cells", {"A", "B"}, 2, {{"", 0}, {"", 0}, {"1", 0}, {"2", 0}}, 4, "A  B\n-  -\n\n1  2\n", ""},
+  {"a column without a name", {"", "B"}, 2, {{"1", 0}, {"2", 0}}, 2, "   B\n-  -\n1  2\n", ""},
+  {"a last column without a name", {"Photo", ""}, 2, {{"a", 0}, {"new", 0}}, 2, "Photo\n-----  ---\na      new\n", ""},
+  {"a column with nothing in it", {"A", "", "C"}, 3, {{"1", 0}, {"", 0}, {"3", 0}}, 3, "A    C\n-    -\n1    3\n", ""},
+  {"a last column with nothing in it", {"A", ""}, 2, {{"1", 0}, {"", 0}}, 2, "A\n-\n1\n", ""},
+  {"letters of two, three and four bytes", {"\xC3\xB1", "\xE2\x82\xAC\xE2\x82\xAC", "z"}, 3, {{"\xF0\x9F\x98\x80\xF0\x9F\x98\x80", 0}, {"a", 0}, {"b", 0}}, 3, "\xC3\xB1   \xE2\x82\xAC\xE2\x82\xAC  z\n--  --  -\n\xF0\x9F\x98\x80\xF0\x9F\x98\x80  a   b\n", ""},
+  {"a control character is a space", {"A\tB", "C"}, 2, {{"a\nb\r\n", 0}, {"\x1B[m", 0}, {"\n", 0}, {"\x7F", 0}}, 4, "A B    C\n-----  ---\na b     [m\n        \n", ""},
+  {"spaces of a cell stay", {"A", "B"}, 2, {{" a ", 0}, {" b ", 0}}, 2, "A    B\n---  ---\n a    b \n", ""},
+  {"a % means nothing", {"%s", "%n"}, 2, {{"%d", 2}, {"100 %%", 6}}, 2, "%s  %n\n--  ------\n%d  100 %%\n", ""},
+  {"a cell is NULL", {"A", "B"}, 2, {{"1", 1}, {NULL, 0}}, 2, "", COMMAND_ERROR "with a cell that is NULL.\n"},
+  {"a cell was cut off", {"A", "B"}, 2, {{"1", 2}, {"2", 1}}, 2, "", COMMAND_ERROR "with a cell that was cut off.\n"},
+  {"snprintf() failed for a cell", {"A", "B"}, 2, {{"1", -1}, {"2", 1}}, 2, "", COMMAND_ERROR "with a cell that couldn't be written as a text.\n"},
+  {"the first of three mistakes counts", {"A", "B"}, 2, {{"1", 1}, {"2", -1}, {NULL, 0}, {"1", 5}, {"1", 1}}, 5, "", COMMAND_ERROR "with a cell that couldn't be written as a text.\n"},
+  {"a row of one cell", {"A", "B"}, 2, {{"1", 1}, {"2", 1}, {"3", 1}}, 3, "", COMMAND_ERROR "with a row of 1 cell, and 2 columns.\n"},
+  {"a row of two cells", {"A", "B", "C"}, 3, {{"1", 1}, {"2", 1}}, 2, "", COMMAND_ERROR "with a row of 2 cells, and 3 columns.\n"},
+  {"no columns", {"A"}, 0, {{"1", 1}}, 1, "", COMMAND_ERROR "without a header.\n"},
+  {"the first name is NULL", {NULL, "B"}, 2, {{"1", 1}}, 1, "", COMMAND_ERROR "without a header.\n"},
+  {"the last name is NULL", {"A", "B", NULL}, 3, {{"1", 1}}, 1, "", COMMAND_ERROR "without a header.\n"},
+};
+
+/**
+ * Add the cells of a case to a table.
+ *
+ * @param struct console_table *table
+ *   The table.
+ * @param const struct table_case *line
+ *   The case.
+ */
+static void add_cells(struct console_table *table, const struct table_case *line) {
+  for (size_t i = 0; i < line->cell_count; i++) {
+    console_table_add(table, line->cells[i].text, line->cells[i].length);
+  }
+}
+
+/**
+ * The command "show": it prints the table of a case.
+ *
+ * @param struct console *console
+ *   The console.
+ * @param const struct console_input *input
+ *   Not used.
+ * @param void *context
+ *   A pointer to the struct table_case.
+ *
+ * @return int
+ *   CONSOLE_SUCCESS.
+ */
+static int run_show(struct console *console, const struct console_input *input, void *context) {
+  const struct table_case *const *line = context;
+  (void)input;
+  struct console_table *table = console_table_create(console, (*line)->header, (*line)->column_count);
+  add_cells(table, *line);
+  console_table_print(table);
+  console_table_destroy(table);
+  return CONSOLE_SUCCESS;
+}
+
+/**
+ * Print each table of the list.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_tables(void) {
+  const char *const arguments[] = {"show", NULL};
+  int failures = 0;
+  const struct table_case *line = NULL;
+  struct capture capture;
+  start_capture(&capture);
+  struct console *console = console_create("photos", "1.2.0");
+  console_add_command(console, "show", "prints a table", run_show, &line);
+  for (size_t i = 0; i < sizeof(table_cases) / sizeof(table_cases[0]); i++) {
+    line = &table_cases[i];
+    int expected_exit_code = (line->errors[0] == '\0') ? CONSOLE_SUCCESS : CONSOLE_FAILURE;
+    int exit_code = run_captured(&capture, console, arguments);
+    int is_right = has_written(&capture, line->results, line->errors);
+    failures += unit_test_report(SUBJECT, (exit_code == expected_exit_code) && (is_right != 0), line->name);
+  }
+  console_destroy(console);
+  end_capture(&capture);
+  return failures;
+}
+
+/**
+ * The command "grow": it prints a table that isn't full, then two that are, and
+ * changes its own texts after the table has them.
+ *
+ * @param struct console *console
+ *   The console.
+ * @param const struct console_input *input
+ *   Not used.
+ * @param void *context
+ *   Not used.
+ *
+ * @return int
+ *   CONSOLE_SUCCESS.
+ */
+static int run_grow(struct console *console, const struct console_input *input, void *context) {
+  (void)input;
+  (void)context;
+  char name[] = "Photo";
+  char cell[] = "sea";
+  const char *header[] = {name, "Size"};
+  const char *const other_header[] = {"Other"};
+  struct console_table *table = console_table_create(console, header, 2);
+  struct console_table *other_table = console_table_create(console, other_header, 1);
+  console_table_add(table, cell, 3);
+  console_table_add(other_table, cell, 3);
+  name[0] = 'X';
+  cell[0] = 'X';
+  header[1] = NULL;
+  console_table_print(table);
+  console_table_add(table, "1", 1);
+  console_table_print(table);
+  console_table_print(other_table);
+  console_table_add(table, "a long name", 0);
+  console_table_add(table, "2", 1);
+  console_table_print(table);
+  console_table_destroy(table);
+  console_table_destroy(other_table);
+  return CONSOLE_SUCCESS;
+}
+
+/**
+ * The command "keep": it has tables with mistakes, and prints none of them.
+ *
+ * @param struct console *console
+ *   The console.
+ * @param const struct console_input *input
+ *   Not used.
+ * @param void *context
+ *   Not used.
+ *
+ * @return int
+ *   CONSOLE_SUCCESS.
+ */
+static int run_keep(struct console *console, const struct console_input *input, void *context) {
+  (void)input;
+  (void)context;
+  const char *const header[] = {"A", "B"};
+  struct console_table *table = console_table_create(console, header, 2);
+  console_table_add(table, NULL, 0);
+  console_table_destroy(table);
+  table = console_table_create(console, header, 2);
+  console_table_add(table, "1", 1);
+  console_table_destroy(table);
+  return CONSOLE_SUCCESS;
+}
+
+/**
+ * Check a table that is printed more than once, two at the same time, and one that
+ * is never printed.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_growing_table(void) {
+  const char *const grow_arguments[] = {"grow", NULL};
+  const char *const keep_arguments[] = {"keep", NULL};
+  const char *const results = "Photo  Size\n-----  ----\nsea    1\nOther\n-----\nsea\nPhoto        Size\n-----------  ----\nsea          1\na long name  2\n";
+  struct capture capture;
+  start_capture(&capture);
+  struct console *console = console_create("photos", "1.2.0");
+  console_add_command(console, "grow", "prints a table that grows", run_grow, NULL);
+  console_add_command(console, "keep", "prints no table", run_keep, NULL);
+  int exit_code = run_captured(&capture, console, grow_arguments);
+  int is_right = has_written(&capture, results, "Error: the command 'grow': it has a table with a row of 1 cell, and 2 columns.\n");
+  int failures = unit_test_report(SUBJECT, (exit_code == CONSOLE_FAILURE) && (is_right != 0), "a table that grows, beside another one");
+  exit_code = run_captured(&capture, console, keep_arguments);
+  is_right = has_written(&capture, "", "");
+  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (is_right != 0), "a table that isn't printed reports nothing");
+  console_destroy(console);
+  end_capture(&capture);
+  return failures;
+}
+
+/**
+ * Check the tables of a program that runs no command, and the ones that don't
+ * exist.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_outside_command(void) {
+  const char *const arguments[] = {"keep", NULL};
+  const char *const header[] = {"A", "B"};
+  struct capture capture;
+  start_capture(&capture);
+  struct console *console = console_create("photos", "1.2.0");
+  console_add_command(console, "keep", "prints no table", run_keep, NULL);
+  console_set_streams(console, capture.output, capture.error_output);
+  struct console_table *table = console_table_create(NULL, header, 2);
+  int failures = unit_test_report("console_table_create()", (table == NULL), "the console is NULL");
+  table = console_table_create(console, NULL, 2);
+  failures += unit_test_report("console_table_create()", (table == NULL), "the header is NULL");
+  // These return only when NULL is taken for nothing to do.
+  console_table_add(NULL, "1", 1);
+  console_table_print(NULL);
+  console_table_destroy(NULL);
+  failures += unit_test_report(SUBJECT, 1, "the table is NULL");
+
+  table = console_table_create(console, header, 2);
+  console_table_add(table, "1", 1);
+  console_table_add(table, "2", 1);
+  console_table_print(table);
+  console_table_add(table, "3", 1);
+  console_table_print(table);
+  console_table_destroy(table);
+  int exit_code = run_captured(&capture, console, arguments);
+  int is_right = has_written(&capture, "A  B\n-  -\n1  2\n", "Error: the program has a table without a header.\nError: the program has a table with a row of 1 cell, and 2 columns.\n");
+  failures += unit_test_report(SUBJECT, is_right, "a table outside a command");
+  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_SUCCESS), "its mistakes don't belong to the next command");
+  console_destroy(console);
+  end_capture(&capture);
+  return failures;
+}
+
+/** {@inheritdoc} */
+int run_table_unit_tests(void) {
+  int failures = check_tables();
+  failures += check_growing_table();
+  failures += check_outside_command();
+  if (failures > 0) {
+    printf("%d checks of the tables failed.\n", failures);
+    return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
+}
