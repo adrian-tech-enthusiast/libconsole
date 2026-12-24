@@ -30,7 +30,12 @@ enum number_result {
   /**
    * It is larger than the largest uint64_t.
    */
-  NUMBER_TOO_LARGE
+  NUMBER_TOO_LARGE,
+
+  /**
+   * It isn't 0, and no double is that close to 0.
+   */
+  NUMBER_TOO_SMALL
 };
 
 /**
@@ -59,28 +64,48 @@ static enum number_result read_number(const char *text, uint64_t *number) {
 }
 
 /**
+ * Tell whether a decimal number is written as 0, such as "0", "0.00" and "0e5".
+ *
+ * @param const char *text
+ *   The number.
+ *
+ * @return int
+ *   1 when it is; 0 when another digit stands before its exponent.
+ */
+static int is_written_as_0(const char *text) {
+  size_t exponent_place = strcspn(text, "eE");
+  size_t other_digit_place = strcspn(text, "123456789");
+  return (other_digit_place >= exponent_place);
+}
+
+/**
  * Read a decimal number.
  *
  * st_parse_double() also takes a plus sign and ".5", so the first character is
- * checked here.
+ * checked here. And it gives 0 for a number that is too small for a double, such as
+ * "1e-400": somebody who writes that doesn't mean 0.
  *
+ * @param const struct console_item *item
+ *   The option. A minus sign may stand before the first digit when its smallest
+ *   number is below 0.
  * @param const char *text
  *   The text.
- * @param int may_be_negative
- *   1 when a minus sign may stand before the first digit; otherwise 0.
  * @param double *number
  *   Receives the number, when it is one.
  *
- * @return int
- *   0 on success; 1 when the text isn't a finite number.
+ * @return enum number_result
+ *   What the text is. A number that is too large for a double is NUMBER_WRONG.
  */
-static int read_decimal(const char *text, int may_be_negative, double *number) {
-  size_t sign_length = ((text[0] == '-') && (may_be_negative != 0)) ? 1 : 0;
+static enum number_result read_decimal(const struct console_item *item, const char *text, double *number) {
+  size_t sign_length = ((text[0] == '-') && (item->minimum_decimal < 0)) ? 1 : 0;
   size_t digit_count = strspn(text + sign_length, DIGITS);
-  if (digit_count == 0) {
-    return 1;
+  if ((digit_count == 0) || (st_parse_double(text, number) != 0)) {
+    return NUMBER_WRONG;
   }
-  return st_parse_double(text, number);
+  if ((*number == 0) && (is_written_as_0(text) == 0)) {
+    return NUMBER_TOO_SMALL;
+  }
+  return NUMBER_READ;
 }
 
 /**
@@ -156,8 +181,10 @@ static void describe_number(FILE *stream, const struct console_item *item, const
  *   Where the text goes.
  * @param const struct console_item *item
  *   The option.
+ * @param const char *refused_text
+ *   The value that was refused; empty when none was.
  */
-static void describe_decimal(FILE *stream, const struct console_item *item) {
+static void describe_decimal(FILE *stream, const struct console_item *item, const char *refused_text) {
   int has_minimum = isfinite(item->minimum_decimal);
   int has_maximum = isfinite(item->maximum_decimal);
   fputs("a number", stream);
@@ -175,6 +202,10 @@ static void describe_decimal(FILE *stream, const struct console_item *item) {
   } else {
     // Without a limit there is nothing to add.
   }
+  double number = 0;
+  if (read_decimal(item, refused_text, &number) == NUMBER_TOO_SMALL) {
+    fputs(" that isn't too small for a double", stream);
+  }
 }
 
 /** {@inheritdoc} */
@@ -189,10 +220,9 @@ int console_value_read(const struct console_item *item, const char *text, struct
     return ((result != NUMBER_READ) || (is_inside == 0));
   }
   if (item->kind == CONSOLE_ITEM_DECIMAL) {
-    int may_be_negative = (item->minimum_decimal < 0);
-    int status = read_decimal(text, may_be_negative, &value->decimal);
+    enum number_result result = read_decimal(item, text, &value->decimal);
     int is_inside = (value->decimal >= item->minimum_decimal) && (value->decimal <= item->maximum_decimal);
-    return ((status != 0) || (is_inside == 0));
+    return ((result != NUMBER_READ) || (is_inside == 0));
   }
   if (item->kind == CONSOLE_ITEM_CHOICE) {
     int is_known = is_choice(item, text);
@@ -208,7 +238,7 @@ void console_value_describe(FILE *stream, const struct console_item *item, const
     return;
   }
   if (item->kind == CONSOLE_ITEM_DECIMAL) {
-    describe_decimal(stream, item);
+    describe_decimal(stream, item, refused_text);
     return;
   }
   if (item->kind == CONSOLE_ITEM_TEXT) {

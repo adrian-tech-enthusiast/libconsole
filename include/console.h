@@ -236,6 +236,9 @@ void console_add_number_option(struct console_command *command, const char *name
  * minimum is below 0. The dot stays a dot when the program calls setlocale(), also
  * for a language that writes 0,5.
  *
+ * A number that a double can't hold is refused: 1e999, and also 1e-400, which would
+ * become 0.
+ *
  * @param struct console_command *command
  *   The command.
  * @param const char *name

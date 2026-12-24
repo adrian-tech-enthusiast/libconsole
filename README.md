@@ -67,12 +67,12 @@ You need a C compiler with C11 atomics, such as `gcc` or `clang`. These librarie
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libconsole/releases). After the three
-libraries above, these commands install version 1.0.0:
+libraries above, these commands install version 1.1.0:
 
 1. Download the library and its header:
 
    ```bash
-   VERSION=v1.0.0
+   VERSION=v1.1.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libconsole/releases/download/$VERSION/libconsole.so -o /usr/local/lib/libconsole.so
    sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libconsole/$VERSION/include/console.h -o /usr/local/include/console.h
    ```
