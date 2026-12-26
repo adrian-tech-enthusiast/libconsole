@@ -565,11 +565,11 @@ void console_table_add(struct console_table *table, const char *text, int length
  * isn't full, or memory that was missing, it prints the error, and console_run()
  * ends in CONSOLE_FAILURE.
  *
- * @param struct console_table *table
+ * @param const struct console_table *table
  *   The table. It stays, and can get more rows. A second call prints the header
  *   again, together with all rows.
  */
-void console_table_print(struct console_table *table);
+void console_table_print(const struct console_table *table);
 
 /**
  * Free a table.
