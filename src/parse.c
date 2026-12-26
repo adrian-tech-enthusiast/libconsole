@@ -151,7 +151,8 @@ static int refuse_unknown_option(struct parser *parser, const char *text, size_t
   console_closest_compare(&closest, CONSOLE_HELP_NAME);
   console_closest_compare(&closest, CONSOLE_QUIET_NAME);
   console_closest_compare(&closest, CONSOLE_VERBOSE_NAME);
-  refuse_option(parser, CONSOLE_REFUSAL_UNKNOWN_OPTION, text, length);
+  // Its return is always 1; the refusal is recorded in parser->refusal, and this function returns 1 after adding the closest name.
+  (void)refuse_option(parser, CONSOLE_REFUSAL_UNKNOWN_OPTION, text, length);
   parser->refusal->closest_name = closest.name;
   return 1;
 }
