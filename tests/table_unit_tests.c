@@ -327,11 +327,41 @@ static int check_outside_command(void) {
   return failures;
 }
 
+/**
+ * Check that console_table_print() takes a pointer to a table that is const.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_const_table(void) {
+  const char *const arguments[] = {"keep", NULL};
+  const char *const header[] = {"A", "B"};
+  struct capture capture;
+  start_capture(&capture);
+  struct console *console = console_create("photos", "1.2.0");
+  console_add_command(console, "keep", "prints no table", run_keep, NULL);
+  console_set_streams(console, capture.output, capture.error_output);
+  struct console_table *table = console_table_create(console, header, 2);
+  console_table_add(table, "1", 1);
+  console_table_add(table, "2", 1);
+  // The table is only read here, so a pointer to const has to do.
+  const struct console_table *const_table = table;
+  console_table_print(const_table);
+  console_table_destroy(table);
+  int exit_code = run_captured(&capture, console, arguments);
+  int is_right = has_written(&capture, "A  B\n-  -\n1  2\n", "");
+  int failures = unit_test_report(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (is_right != 0), "a table given as const");
+  console_destroy(console);
+  end_capture(&capture);
+  return failures;
+}
+
 /** {@inheritdoc} */
 int run_table_unit_tests(void) {
   int failures = check_tables();
   failures += check_growing_table();
   failures += check_outside_command();
+  failures += check_const_table();
   if (failures > 0) {
     printf("%d checks of the tables failed.\n", failures);
     return EXIT_FAILURE;

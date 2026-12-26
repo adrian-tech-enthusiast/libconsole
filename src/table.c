@@ -253,7 +253,7 @@ static int report_table_mistake(const struct console_table *table) {
 }
 
 /** {@inheritdoc} */
-void console_table_print(struct console_table *table) {
+void console_table_print(const struct console_table *table) {
   if (table == NULL) {
     return;
   }
