@@ -7,7 +7,7 @@
 #define HELP_H
 
 #include <stdio.h>
-#include "structs.h"
+#include "../include/console.h"
 
 /**
  * Write how to use a command, or the program, in one line.

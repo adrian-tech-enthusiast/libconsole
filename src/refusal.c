@@ -1,6 +1,7 @@
 /**
  * @file refusal.c
- * @brief Say why a command line is refused.
+ * @brief Say what the user did wrong, so that the command line is refused. What the program did
+ *   wrong is in mistake.c.
  */
 
 #include "form.h"

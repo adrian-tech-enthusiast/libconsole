@@ -5,9 +5,12 @@
 
 #include <allocator.h>
 #include <strutils.h>
-#include "describe.h"
+#include "command.h"
+#include "console_fields.h"
+#include "list.h"
+#include "mistake.h"
 #include "output.h"
-#include "structs.h"
+#include "screen.h"
 #include "text.h"
 
 /**
@@ -24,11 +27,11 @@
  */
 static int copy_texts(struct console *console, const struct console_program *program) {
   if (program == NULL || console_internal_is_missing(program->name)) {
-    (void)snprintf(console->mistake, sizeof(console->mistake), "the program has no name.");
+    console_internal_keep_mistake(console, "the program has no name.");
     return 0;
   }
   if (console_internal_is_missing(program->version)) {
-    (void)snprintf(console->mistake, sizeof(console->mistake), "the program has no version.");
+    console_internal_keep_mistake(console, "the program has no version.");
     return 0;
   }
   console->name = st_copy_string(program->name);

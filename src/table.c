@@ -6,8 +6,11 @@
 #include <allocator.h>
 #include <string.h>
 #include <strutils.h>
+#include "console_fields.h"
+#include "list.h"
+#include "mistake.h"
 #include "output.h"
-#include "structs.h"
+#include "print.h"
 #include "text.h"
 
 /**
@@ -323,18 +326,6 @@ static void write_line(const struct console_table *table) {
 }
 
 /**
- * Report that a cell of a table was refused.
- *
- * @param const struct console_table *table
- *   The table.
- */
-static void report_wrong_cell(const struct console_table *table) {
-  char mistake[MISTAKE_SIZE];
-  (void)snprintf(mistake, sizeof(mistake), "has a table with a cell %s.", table->cell_problem);
-  console_internal_report_mistake(table->console, mistake);
-}
-
-/**
  * Report that the last row of a table isn't whole.
  *
  * @param const struct console_table *table
@@ -345,6 +336,7 @@ static void report_wrong_cell(const struct console_table *table) {
 static void report_short_row(const struct console_table *table, size_t cell_count) {
   char mistake[MISTAKE_SIZE];
   const char *ending = (cell_count == 1) ? "" : "s";
+  // It fits: a number has at most 20 digits.
   (void)snprintf(mistake, sizeof(mistake), "has a table with a row of %zu cell%s, and %zu columns.", cell_count, ending, table->column_count);
   console_internal_report_mistake(table->console, mistake);
 }
@@ -364,7 +356,7 @@ static int check_table(const struct console_table *table) {
     return 1;
   }
   if (table->cell_problem != NULL) {
-    report_wrong_cell(table);
+    console_internal_report_problem(table->console, "has a table with a cell", table->cell_problem);
     return 1;
   }
   size_t cell_count = table->cells.count % table->column_count;

@@ -6,6 +6,7 @@
 #define CLOSEST_H
 
 #include <stddef.h>
+#include "../include/console.h"
 
 /**
  * A search for the name that is closest to what the user typed.
@@ -66,5 +67,50 @@ void console_internal_closest_start(struct console_closest *closest, const char 
  *   characters long. The search keeps it, and doesn't copy it.
  */
 void console_internal_closest_compare(struct console_closest *closest, const char *name);
+
+/**
+ * Find the command that the user probably meant.
+ *
+ * @param const struct console *console
+ *   The console.
+ * @param const char *name
+ *   What the user wrote.
+ * @param size_t length
+ *   The number of its bytes.
+ *
+ * @return const char*
+ *   The command's name; NULL when none is close.
+ */
+const char* console_internal_find_closest_command(const struct console *console, const char *name, size_t length);
+
+/**
+ * Find the option that the user probably meant, among those of the command and those that
+ * every command has.
+ *
+ * @param const struct console_command *command
+ *   The command.
+ * @param const char *text
+ *   What the user wrote, with the hyphens.
+ * @param size_t length
+ *   The number of its bytes.
+ *
+ * @return const char*
+ *   The name without hyphens; NULL when none is close.
+ */
+const char* console_internal_find_closest_option(const struct console_command *command, const char *text, size_t length);
+
+/**
+ * Find the option that the user probably meant in the place of the command. Only two can
+ * stand there.
+ *
+ * @param const char *text
+ *   What the user wrote, with the hyphens.
+ * @param size_t length
+ *   The number of its bytes.
+ *
+ * @return const char*
+ *   The name without hyphens; NULL when none is close.
+ */
+const char* console_internal_find_closest_first_option(const char *text, size_t length);
 
 #endif // CLOSEST_H

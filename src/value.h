@@ -6,7 +6,7 @@
 #define VALUE_H
 
 #include <stdio.h>
-#include "structs.h"
+#include "command.h"
 
 /**
  * What came of reading a value. Only one that the item takes is 0.

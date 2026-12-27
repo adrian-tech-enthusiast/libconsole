@@ -7,7 +7,7 @@
 #define FORM_H
 
 #include <stdio.h>
-#include "structs.h"
+#include "command.h"
 
 /**
  * The parts of the longest form.

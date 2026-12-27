@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <test.h>
-#include "../src/describe.h"
+#include "../src/command.h"
 #include "capture.h"
 #include "help_unit_tests.h"
 #include "sample_program.h"

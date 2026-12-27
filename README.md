@@ -356,6 +356,49 @@ Each function is described in [`include/console.h`](include/console.h):
 | `console_table_add()`, `console_table_add_formatted()` | add the next cell |
 | `console_table_print()` | prints the table |
 
+## How it is built
+
+Each file of `src/` is one part, and each one calls only those above it. A program calls the
+functions of `console.c`, `describe.c`, `input.c`, `run.c`, `print.c` and `table.c`; the others are
+for the library itself.
+
+| File | What it does |
+|---|---|
+| **For all of them** | |
+| `text.c` | looks at a text, measures it and changes it |
+| `list.c` | has a list of pointers that grows |
+| `output.c` | writes to the two streams: how an error looks, and how a text stays on its line |
+| `mistake.c` | says what the program did wrong: keeps the first mistake of its description, or reports the one of a command that runs |
+| **What a program describes** | |
+| `screen.c` | shows the messages of liblogger while a command runs |
+| `command.c` | has a command with its options and arguments: makes them, finds them and frees them |
+| `console.c` | makes a console, and frees it with its commands |
+| `value.c` | turns a text into a checked value, and says what a value must be |
+| `description_check.c` | finds what is wrong with a new command, option or argument |
+| `describe.c` | takes a command, an option or an argument from the program |
+| `needs.c` | connects each option with the one that it needs, when everything is described |
+| **A run** | |
+| `closest.c` | finds the name that the user probably meant |
+| `input.c` | has the values of one command line, and gives them to the command |
+| `read_arguments.c` | reads one argument after another: an option with its value, a flag, or an argument without a name |
+| `parse.c` | turns the command line into the values of the command, or says why it is refused: puts what was read in groups, and checks that nothing is missing |
+| `form.c` | writes an option as the user writes it: `--width <n>` |
+| `refusal.c` | says what the user did wrong |
+| `help.c` | writes the help, the version and the usage lines |
+| `run_command.c` | runs one command, and works out the exit code |
+| `run.c` | decides what a command line asks for |
+| **The results** | |
+| `print.c` | prints a line |
+| `table.c` | prints a table whose columns line up |
+
+So `console_add_number_option()` in `describe.c` lets `description_check.c` look at the option, and
+`command.c` make a copy of it. When something is wrong, `mistake.c` keeps that, and `console_run()`
+reports it before anything else. For `photos resize --width 800 sea.jpg`, `run.c` finds the command,
+and `parse.c` lets `read_arguments.c` read the rest, with `value.c` for the 800. When the user has
+made a mistake, `refusal.c` writes it, and `help.c` a usage line. Otherwise `run_command.c` calls
+the function of the program. That one gets its values from `input.c`, and prints with `print.c` and
+`table.c`.
+
 ## From version 1 to version 2
 
 A program, an option and an argument are described by a struct now, so that two texts can't change

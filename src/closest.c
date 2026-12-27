@@ -5,7 +5,8 @@
 
 #include <string.h>
 #include "closest.h"
-#include "structs.h"
+#include "command.h"
+#include "console_fields.h"
 
 /**
  * The most letters that may be wrong in a long name.
@@ -97,4 +98,41 @@ void console_internal_closest_compare(struct console_closest *closest, const cha
     closest->name = name;
     closest->change_limit = change_count;
   }
+}
+
+/** {@inheritdoc} */
+const char* console_internal_find_closest_command(const struct console *console, const char *name, size_t length) {
+  struct console_closest closest;
+  console_internal_closest_start(&closest, name, length);
+  for (size_t i = 0; i < console->commands.count; i++) {
+    const struct console_command *command = console->commands.elements[i];
+    console_internal_closest_compare(&closest, command->name);
+  }
+  console_internal_closest_compare(&closest, CONSOLE_HELP_NAME);
+  return closest.name;
+}
+
+/** {@inheritdoc} */
+const char* console_internal_find_closest_option(const struct console_command *command, const char *text, size_t length) {
+  struct console_closest closest;
+  console_internal_closest_start(&closest, text, length);
+  for (size_t i = 0; i < command->items.count; i++) {
+    const struct console_item *item = command->items.elements[i];
+    if (item->role == CONSOLE_ROLE_OPTION) {
+      console_internal_closest_compare(&closest, item->name);
+    }
+  }
+  console_internal_closest_compare(&closest, CONSOLE_HELP_NAME);
+  console_internal_closest_compare(&closest, CONSOLE_QUIET_NAME);
+  console_internal_closest_compare(&closest, CONSOLE_VERBOSE_NAME);
+  return closest.name;
+}
+
+/** {@inheritdoc} */
+const char* console_internal_find_closest_first_option(const char *text, size_t length) {
+  struct console_closest closest;
+  console_internal_closest_start(&closest, text, length);
+  console_internal_closest_compare(&closest, CONSOLE_HELP_NAME);
+  console_internal_closest_compare(&closest, CONSOLE_VERSION_NAME);
+  return closest.name;
 }

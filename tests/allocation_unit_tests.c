@@ -11,7 +11,7 @@
 #include <allocator_counter.h>
 #include <test.h>
 #include "../include/console.h"
-#include "../src/structs.h"
+#include "../src/console_fields.h"
 #include "allocation_unit_tests.h"
 #include "capture.h"
 #include "sample_program.h"

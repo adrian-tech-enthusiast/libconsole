@@ -8,8 +8,8 @@
 #include <string.h>
 #include <logger.h>
 #include <test.h>
+#include "../src/console_fields.h"
 #include "../src/output.h"
-#include "../src/structs.h"
 #include "capture.h"
 #include "messages_unit_tests.h"
 #include "sample_program.h"

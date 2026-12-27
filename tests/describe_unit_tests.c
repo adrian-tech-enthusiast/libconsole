@@ -1081,7 +1081,7 @@ static int check_copies(void) {
  *   The number of checks that failed.
  */
 static int check_null(void) {
-  struct console_command *command = console_add_command(NULL, "show", "does nothing", count_run, NULL);
+  const struct console_command *command = console_add_command(NULL, "show", "does nothing", count_run, NULL);
   console_add_flag(NULL, &(struct console_option){.name = "fast", .description = "a flag"});
   console_add_text_option(NULL, &(struct console_option){.name = "title", .value_name = "text", .description = "a text"});
   console_add_number_option(NULL, &(struct console_option){.name = "width", .value_name = "n", .description = "a number"}, 0, 9);

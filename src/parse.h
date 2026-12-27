@@ -5,8 +5,10 @@
 #ifndef PARSE_H
 #define PARSE_H
 
+#include <stddef.h>
+#include "command.h"
+#include "input.h"
 #include "refusal.h"
-#include "structs.h"
 
 /**
  * What a command line is.
@@ -48,26 +50,5 @@ enum console_parse_result {
  *   What the command line is.
  */
 enum console_parse_result console_internal_parse(const struct console_command *command, char *const *arguments, size_t argument_count, struct console_input *input, struct console_refusal *refusal);
-
-/**
- * Count the values of an option or argument. A default isn't one of them.
- *
- * @param const struct console_input *input
- *   The input.
- * @param const struct console_item *item
- *   The option or argument, of the same command.
- *
- * @return size_t
- *   How many times it was given.
- */
-size_t console_internal_count_values(const struct console_input *input, const struct console_item *item);
-
-/**
- * Free the values of an input, but not the input.
- *
- * @param struct console_input *input
- *   The input.
- */
-void console_internal_input_clear(struct console_input *input);
 
 #endif // PARSE_H

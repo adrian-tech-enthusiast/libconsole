@@ -4,7 +4,8 @@
  */
 
 #include <string.h>
-#include "describe.h"
+#include "command.h"
+#include "console_fields.h"
 #include "form.h"
 #include "help.h"
 #include "output.h"
