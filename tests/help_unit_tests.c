@@ -9,7 +9,6 @@
 #include <string.h>
 #include <test.h>
 #include "../src/describe.h"
-#include "../src/output.h"
 #include "capture.h"
 #include "help_unit_tests.h"
 #include "sample_program.h"
@@ -175,6 +174,19 @@
   "  --verbose   shows details too\n"
 
 /**
+ * The help of a program whose texts have control characters.
+ */
+#define UNCLEAN_HELP \
+  "Usage: my photos <command> [options]\n" \
+  "\n" \
+  "Commands:\n" \
+  "  show  does nothing\n" \
+  "\n" \
+  "my photos <command> --help shows what a command takes.\n" \
+  "my photos --version shows the version.\n" \
+  EXIT_CODES
+
+/**
  * What the library answers itself: a command line, and what it prints.
  */
 struct answer_case {
@@ -258,54 +270,35 @@ struct form_case {
 };
 
 /**
+ * The command line without any argument, and how that run ends.
+ */
+static const char *const no_arguments[] = {NULL};
+static const struct expected_run help_as_error = {.exit_code = CONSOLE_INVALID, .errors = PROGRAM_HELP};
+
+/**
  * Check every way to ask for the help or the version, and that nothing runs.
  *
  * @return int
  *   The number of checks that failed.
  */
 static int check_answers(void) {
-  int failures = 0;
-  struct capture capture;
   struct sample_record record;
-  start_capture(&capture);
+  struct capture capture;
   struct console *console = create_sample_program(&record);
+  start_capture(&capture, SUBJECT, console);
+  int failures = 0;
   for (size_t i = 0; i < sizeof(answer_cases) / sizeof(answer_cases[0]); i++) {
     const struct answer_case *line = &answer_cases[i];
-    int exit_code = run_captured(&capture, console, line->arguments);
-    int is_answer_right = has_written(&capture, line->results, "");
-    char name[64];
+    const struct expected_run expected = {.results = line->results};
     const char *second = (line->arguments[1] == NULL) ? "" : line->arguments[1];
-    snprintf(name, sizeof(name), "the answer to '%s' '%s', case %zu", line->arguments[0], second, i + 1);
-    failures += unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && is_answer_right != 0, name);
+    char name[64];
+    (void)snprintf(name, sizeof(name), "the answer to '%s' '%s', case %zu", line->arguments[0], second, i + 1);
+    failures += check_run(&capture, line->arguments, &expected, name);
   }
-  const char *const no_arguments[] = {NULL};
-  int exit_code = run_captured(&capture, console, no_arguments);
-  int is_answer_right = has_written(&capture, "", PROGRAM_HELP);
-  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_INVALID && is_answer_right != 0, "no arguments: the help as an error");
-  failures += unit_test_report(SUBJECT, (record.run_count == 0), "no command runs for the help");
-  console_destroy(console);
+  failures += check_run(&capture, no_arguments, &help_as_error, "no arguments: the help as an error");
+  failures += unit_test_report(SUBJECT, record.run_count == 0, "no command runs for the help");
   end_capture(&capture);
   return failures;
-}
-
-/**
- * Do nothing.
- *
- * @param struct console *console
- *   The console.
- * @param const struct console_input *input
- *   The values.
- * @param void *context
- *   Not used.
- *
- * @return int
- *   CONSOLE_SUCCESS.
- */
-static int run_nothing(struct console *console, const struct console_input *input, void *context) {
-  (void)console;
-  (void)input;
-  (void)context;
-  return CONSOLE_SUCCESS;
 }
 
 /**
@@ -401,28 +394,25 @@ static const struct form_case form_cases[] = {
 };
 
 /**
- * Check the help of each command of the table.
+ * Check the help of a command.
+ *
+ * @param const struct form_case *line
+ *   The command, and its help.
  *
  * @return int
  *   The number of checks that failed.
  */
-static int check_forms(void) {
+static int check_form(const struct form_case *line) {
   const char *const arguments[] = {"show", "--help", NULL};
-  int failures = 0;
   struct capture capture;
-  start_capture(&capture);
-  for (size_t i = 0; i < sizeof(form_cases) / sizeof(form_cases[0]); i++) {
-    const struct form_case *line = &form_cases[i];
-    struct console *console = console_create("photos", "1.2.0");
-    struct console_command *show = console_add_command(console, "show", "does nothing", run_nothing, NULL);
-    line->describe(show);
-    char expected[MAX_CAPTURE_LENGTH];
-    snprintf(expected, sizeof(expected), "Usage: photos show %s\n\ndoes nothing\n%s", line->expected_usage, line->expected_lists);
-    int exit_code = run_captured(&capture, console, arguments);
-    int is_right = has_written(&capture, expected, "");
-    failures += unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && is_right != 0, line->name);
-    console_destroy(console);
-  }
+  struct console *console = console_create("photos", "1.2.0");
+  start_capture(&capture, SUBJECT, console);
+  struct console_command *show = console_add_command(console, "show", "does nothing", count_run, NULL);
+  line->describe(show);
+  char results[MAX_CAPTURE_LENGTH];
+  (void)snprintf(results, sizeof(results), "Usage: photos show %s\n\ndoes nothing\n%s", line->expected_usage, line->expected_lists); // A cut text isn't what comes out.
+  const struct expected_run expected = {.results = results};
+  int failures = check_run(&capture, arguments, &expected, line->name);
   end_capture(&capture);
   return failures;
 }
@@ -435,17 +425,41 @@ static int check_forms(void) {
  */
 static int check_added_option(void) {
   const char *const arguments[] = {"resize", "--help", NULL};
-  struct capture capture;
+  const struct expected_run expected = {.results = RESIZE_HELP_START "  --title <text>   a title for each copy\n" RESIZE_HELP_END};
   struct sample_record record;
-  start_capture(&capture);
+  struct capture capture;
   struct console *console = create_sample_program(&record);
+  start_capture(&capture, SUBJECT, console);
+  if (console == NULL) {
+    end_capture(&capture);
+    return unit_test_report(SUBJECT, 0, "one option more needs a program");
+  }
   struct console_command *resize = console_find_command(console, "resize");
-  console_add_text_option(resize, &(struct console_option){.name = "title", .value_name = "text", .description = "a title for each copy", .use = CONSOLE_OPTIONAL});
-  int exit_code = run_captured(&capture, console, arguments);
-  int is_right = has_written(&capture, RESIZE_HELP_START "  --title <text>   a title for each copy\n" RESIZE_HELP_END, "");
-  console_destroy(console);
+  console_add_text_option(resize, &(struct console_option){.name = "title", .value_name = "text", .description = "a title for each copy"});
+  int failures = check_run(&capture, arguments, &expected, "one option more is one line more");
   end_capture(&capture);
-  return unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && is_right != 0, "one option more is one line more");
+  return failures;
+}
+
+/**
+ * Create a program whose texts have control characters, and change the texts afterwards.
+ *
+ * @return struct console*
+ *   The program.
+ */
+static struct console *create_unclean_program(void) {
+  char program_name[] = "my\nphotos";
+  char version[] = "1.2\r";
+  char command_name[] = "show";
+  char description[] = "does\nnothing";
+  struct console *console = console_create(program_name, version);
+  // The run reports a command that can't be added.
+  (void)console_add_command(console, command_name, description, count_run, NULL);
+  memset(program_name, 'X', sizeof(program_name) - 1);
+  memset(version, 'X', sizeof(version) - 1);
+  memset(command_name, 'X', sizeof(command_name) - 1);
+  memset(description, 'X', sizeof(description) - 1);
+  return console;
 }
 
 /**
@@ -459,62 +473,42 @@ static int check_program_texts(void) {
   const char *const help_arguments[] = {"--help", NULL};
   const char *const version_arguments[] = {"--version", NULL};
   const char *const command_arguments[] = {"show", "--help", NULL};
-  char program_name[] = "my\nphotos";
-  char version[] = "1.2\r";
-  char command_name[] = "show";
-  char description[] = "does\nnothing";
+  const struct expected_run help = {.results = UNCLEAN_HELP};
+  const struct expected_run version = {.results = "my photos 1.2 \n"};
+  const struct expected_run command_help = {.results = "Usage: my photos show [options]\n\ndoes nothing\n" SHORT_HELP_END};
   struct capture capture;
-  start_capture(&capture);
-  struct console *console = console_create(program_name, version);
-  // The run reports a command that can't be added.
-  (void)console_add_command(console, command_name, description, run_nothing, NULL);
-  memset(program_name, 'X', sizeof(program_name) - 1);
-  memset(version, 'X', sizeof(version) - 1);
-  memset(command_name, 'X', sizeof(command_name) - 1);
-  memset(description, 'X', sizeof(description) - 1);
-
-  int exit_code = run_captured(&capture, console, help_arguments);
-  int is_right = has_written(&capture, "Usage: my photos <command> [options]\n\nCommands:\n  show  does nothing\n\nmy photos <command> --help shows what a command takes.\nmy photos --version shows the version.\n" EXIT_CODES, "");
-  int failures = unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && is_right != 0, "the texts of the program in its help");
-  exit_code = run_captured(&capture, console, version_arguments);
-  is_right = has_written(&capture, "my photos 1.2 \n", "");
-  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && is_right != 0, "the texts of the program in its version");
-  exit_code = run_captured(&capture, console, command_arguments);
-  is_right = has_written(&capture, "Usage: my photos show [options]\n\ndoes nothing\n" SHORT_HELP_END, "");
-  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && is_right != 0, "the texts of the program in a command's help");
-  console_destroy(console);
+  struct console *console = create_unclean_program();
+  start_capture(&capture, SUBJECT, console);
+  int failures = check_run(&capture, help_arguments, &help, "the texts of the program in its help");
+  failures += check_run(&capture, version_arguments, &version, "the texts of the program in its version");
+  failures += check_run(&capture, command_arguments, &command_help, "the texts of the program in a command's help");
   end_capture(&capture);
   return failures;
 }
 
 /**
- * Run the sample program with a full disk as its output.
+ * Run a command line of the sample program with a full disk as its output.
  *
- * @param struct capture *capture
- *   The capture, which gets the errors.
- * @param const char *word
- *   The first argument, or NULL.
- * @param const char *second_word
- *   The second argument, or NULL.
+ * @param const char *const *arguments
+ *   What the user types, with a NULL at the end.
+ * @param const struct expected_run *expected
+ *   How the run has to end.
+ * @param const char *name
+ *   What the check shows.
  *
  * @return int
- *   What console_run() returned; CAPTURE_PROBLEM when there is no such disk.
+ *   The number of checks that failed.
  */
-static int run_on_full_disk(struct capture *capture, const char *word, const char *second_word) {
-  const char *const arguments[] = {word, second_word, NULL};
-  FILE *full_disk = unit_test_open_full_disk();
-  if (full_disk == NULL) {
-    return CAPTURE_PROBLEM;
-  }
+static int check_on_full_disk(const char *const *arguments, const struct expected_run *expected, const char *name) {
   struct sample_record record;
+  struct capture capture;
   struct console *console = create_sample_program(&record);
-  FILE *output = capture->output;
-  capture->output = full_disk;
-  int exit_code = run_captured(capture, console, arguments);
-  capture->output = output;
-  console_destroy(console);
-  fclose(full_disk);
-  return exit_code;
+  start_capture(&capture, SUBJECT, console);
+  FILE *full_disk = unit_test_open_full_disk();
+  send_results(&capture, full_disk);
+  int failures = check_run(&capture, arguments, expected, name);
+  end_capture(&capture);
+  return failures;
 }
 
 /**
@@ -525,38 +519,27 @@ static int run_on_full_disk(struct capture *capture, const char *word, const cha
  *   The number of checks that failed.
  */
 static int check_full_disk(void) {
-  const char *const error = "the results can't be written.";
-  struct capture capture;
-  start_capture(&capture);
-  int exit_code = run_on_full_disk(&capture, "--help", NULL);
-  int is_error_right = has_only_error(&capture, error);
-  int failures = unit_test_report(SUBJECT, exit_code == CONSOLE_FAILURE && is_error_right != 0, "the program's help on a full disk");
-  exit_code = run_on_full_disk(&capture, "help", "list");
-  is_error_right = has_only_error(&capture, error);
-  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_FAILURE && is_error_right != 0, "'help' and a command on a full disk");
-  exit_code = run_on_full_disk(&capture, "list", "--help");
-  is_error_right = has_only_error(&capture, error);
-  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_FAILURE && is_error_right != 0, "a command's help on a full disk");
-  exit_code = run_on_full_disk(&capture, "--version", NULL);
-  is_error_right = has_only_error(&capture, error);
-  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_FAILURE && is_error_right != 0, "the version on a full disk");
-  exit_code = run_on_full_disk(&capture, NULL, NULL);
-  is_error_right = has_written(&capture, "", PROGRAM_HELP);
-  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_INVALID && is_error_right != 0, "no arguments on a full disk");
-  end_capture(&capture);
+  const char *const help_arguments[] = {"--help", NULL};
+  const char *const word_arguments[] = {"help", "list", NULL};
+  const char *const command_arguments[] = {"list", "--help", NULL};
+  const char *const version_arguments[] = {"--version", NULL};
+  const struct expected_run failure = {.exit_code = CONSOLE_FAILURE, .error = "the results can't be written."};
+  int failures = check_on_full_disk(help_arguments, &failure, "the program's help on a full disk");
+  failures += check_on_full_disk(word_arguments, &failure, "'help' and a command on a full disk");
+  failures += check_on_full_disk(command_arguments, &failure, "a command's help on a full disk");
+  failures += check_on_full_disk(version_arguments, &failure, "the version on a full disk");
+  failures += check_on_full_disk(no_arguments, &help_as_error, "no arguments on a full disk");
   return failures;
 }
 
 /** {@inheritdoc} */
 int run_help_unit_tests(void) {
   int failures = check_answers();
-  failures += check_forms();
+  for (size_t i = 0; i < sizeof(form_cases) / sizeof(form_cases[0]); i++) {
+    failures += check_form(&form_cases[i]);
+  }
   failures += check_added_option();
   failures += check_program_texts();
   failures += check_full_disk();
-  if (failures > 0) {
-    printf("%d checks of the help failed.\n", failures);
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

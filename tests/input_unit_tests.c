@@ -321,6 +321,55 @@ static int run_question(struct console *console, const struct console_input *inp
 }
 
 /**
+ * Describe what the command line gives: numbers, a flag and an argument.
+ *
+ * @param struct console_command *show
+ *   The command.
+ */
+static void describe_given_items(struct console_command *show) {
+  console_add_number_option(show, &(struct console_option){.name = "width", .value_name = "n", .description = "a number", .use = CONSOLE_REPEATED}, 0, 9);
+  console_add_decimal_option(show, &(struct console_option){.name = "scale", .value_name = "x", .description = "a number", .use = CONSOLE_REPEATED}, 0, 9);
+  console_add_flag(show, "force", "a flag");
+  console_add_argument(show, &(struct console_argument){.name = "photo", .description = "a text", .use = CONSOLE_REQUIRED});
+}
+
+/**
+ * Describe an option or argument of each kind that has a default.
+ *
+ * @param struct console_command *show
+ *   The command.
+ */
+static void describe_defaults(struct console_command *show) {
+  const char *const words[] = {"jpeg", "png"};
+  const char *const orders[] = {"name", "size"};
+  console_add_number_option(show, &(struct console_option){.name = "height", .value_name = "n", .description = "a number"}, 0, 9);
+  console_set_default(show, "height", "3");
+  // The last default counts.
+  console_set_default(show, "height", "4");
+  console_add_decimal_option(show, &(struct console_option){.name = "shift", .value_name = "x", .description = "a number"}, -1, 1);
+  console_set_default(show, "shift", "-0.25");
+  console_add_text_option(show, &(struct console_option){.name = "title", .value_name = "text", .description = "a text"});
+  console_set_default(show, "title", "sea");
+  console_add_choice_option(show, &(struct console_option){.name = "format", .value_name = "name", .description = "a word"}, words, 2);
+  console_set_default(show, "format", "png");
+  console_add_choice_argument(show, &(struct console_argument){.name = "order", .description = "a word"}, orders, 2);
+  console_set_default(show, "order", "size");
+}
+
+/**
+ * Describe an option of each kind that is never given and has no default.
+ *
+ * @param struct console_command *show
+ *   The command.
+ */
+static void describe_missing_items(struct console_command *show) {
+  console_add_number_option(show, &(struct console_option){.name = "depth", .value_name = "n", .description = "a number"}, 0, 9);
+  console_add_decimal_option(show, &(struct console_option){.name = "speed", .value_name = "x", .description = "a number"}, 0, 9);
+  console_add_text_option(show, &(struct console_option){.name = "word", .value_name = "text", .description = "a text"});
+  console_add_flag(show, "fast", "a flag");
+}
+
+/**
  * Create a program whose command asks a question.
  *
  * @param struct question_record *record
@@ -330,74 +379,57 @@ static int run_question(struct console *console, const struct console_input *inp
  *   The program.
  */
 static struct console *create_question_program(struct question_record *record) {
-  const char *const words[] = {"jpeg", "png"};
-  const char *const orders[] = {"name", "size"};
   struct console *console = console_create("photos", "1.2.0");
   struct console_command *show = console_add_command(console, "show", "asks a question", run_question, record);
-  console_add_number_option(show, &(struct console_option){.name = "width", .value_name = "n", .description = "a number", .use = CONSOLE_REPEATED}, 0, 9);
-  console_add_number_option(show, &(struct console_option){.name = "height", .value_name = "n", .description = "a number", .use = CONSOLE_OPTIONAL}, 0, 9);
-  console_set_default(show, "height", "3");
-  // The last default counts.
-  console_set_default(show, "height", "4");
-  console_add_number_option(show, &(struct console_option){.name = "depth", .value_name = "n", .description = "a number", .use = CONSOLE_OPTIONAL}, 0, 9);
-  console_add_decimal_option(show, &(struct console_option){.name = "scale", .value_name = "x", .description = "a number", .use = CONSOLE_REPEATED}, 0, 9);
-  console_add_decimal_option(show, &(struct console_option){.name = "shift", .value_name = "x", .description = "a number", .use = CONSOLE_OPTIONAL}, -1, 1);
-  console_set_default(show, "shift", "-0.25");
-  console_add_decimal_option(show, &(struct console_option){.name = "speed", .value_name = "x", .description = "a number", .use = CONSOLE_OPTIONAL}, 0, 9);
-  console_add_text_option(show, &(struct console_option){.name = "title", .value_name = "text", .description = "a text", .use = CONSOLE_OPTIONAL});
-  console_set_default(show, "title", "sea");
-  console_add_text_option(show, &(struct console_option){.name = "word", .value_name = "text", .description = "a text", .use = CONSOLE_OPTIONAL});
-  console_add_choice_option(show, &(struct console_option){.name = "format", .value_name = "name", .description = "a word", .use = CONSOLE_OPTIONAL}, words, 2);
-  console_set_default(show, "format", "png");
-  console_add_flag(show, "force", "a flag");
-  console_add_flag(show, "fast", "a flag");
-  console_add_argument(show, &(struct console_argument){.name = "photo", .description = "a text", .use = CONSOLE_REQUIRED});
-  console_add_choice_argument(show, &(struct console_argument){.name = "order", .description = "a word", .use = CONSOLE_OPTIONAL}, orders, 2);
-  console_set_default(show, "order", "size");
+  describe_given_items(show);
+  describe_defaults(show);
+  describe_missing_items(show);
   return console;
 }
 
 /**
- * Check each question. After a wrong one the run fails, whatever the command
- * returns, and the next run of the same console is right again.
+ * Check a question. After a wrong one the run fails, whatever the command returns, and the
+ * next run of the same console is right again.
+ *
+ * @param struct capture *capture
+ *   The capture of the program.
+ * @param struct question_record *record
+ *   What the program's command does. It says what the command returns.
+ * @param const struct question_case *question
+ *   The question.
  *
  * @return int
  *   The number of checks that failed.
  */
-static int check_questions(void) {
+static int check_question(struct capture *capture, struct question_record *record, const struct question_case *question) {
   const char *const arguments[] = {"show", "--width", "7", "--scale", "7", "--force", "a", NULL};
-  const int exit_codes[] = {CONSOLE_SUCCESS, CONSOLE_INVALID};
-  int failures = 0;
-  struct capture capture;
-  struct question_record record = {.ask = ask_null};
-  start_capture(&capture);
-  struct console *console = create_question_program(&record);
-  size_t case_count = sizeof(question_cases) / sizeof(question_cases[0]);
-  for (size_t i = 0; i < (2 * case_count); i++) {
-    const struct question_case *question = &question_cases[i / 2];
-    record.ask = question->ask;
-    record.is_answer_right = 0;
-    record.exit_code = exit_codes[i % 2];
-    int is_wrong = (question->error[0] != '\0');
-    int expected_code = (is_wrong != 0) ? CONSOLE_FAILURE : record.exit_code;
-    int exit_code = run_captured(&capture, console, arguments);
-    // The usage line helps the user, and a wrong question is the program's mistake.
-    const char *usage = (expected_code == CONSOLE_INVALID) ? "photos show [options] <photo> [<order>]" : "";
-    int is_error_right = has_error_and_usage(&capture, question->error, usage);
-    int is_right = exit_code == expected_code && is_error_right != 0 && record.is_answer_right != 0;
-    failures += unit_test_report(SUBJECT, is_right, question->name);
+  struct expected_run expected = {.exit_code = record->exit_code, .error = question->error};
+  if (question->error[0] != '\0') {
+    expected.exit_code = CONSOLE_FAILURE;
   }
-  console_destroy(console);
-  end_capture(&capture);
-  return failures;
+  // The usage line helps the user, and a wrong question is the program's mistake.
+  if (expected.exit_code == CONSOLE_INVALID) {
+    expected.usage = "photos show [options] <photo> [<order>]";
+  }
+  record->ask = question->ask;
+  record->is_answer_right = 0;
+  int is_run_right = run_and_compare(capture, arguments, &expected);
+  return unit_test_report(SUBJECT, is_run_right != 0 && record->is_answer_right != 0, question->name);
 }
 
 /** {@inheritdoc} */
 int run_input_unit_tests(void) {
-  int failures = check_questions();
-  if (failures > 0) {
-    printf("%d checks of a command's questions failed.\n", failures);
-    return EXIT_FAILURE;
+  struct question_record record = {.ask = ask_null};
+  struct capture capture;
+  struct console *console = create_question_program(&record);
+  start_capture(&capture, SUBJECT, console);
+  int failures = 0;
+  for (size_t i = 0; i < sizeof(question_cases) / sizeof(question_cases[0]); i++) {
+    record.exit_code = CONSOLE_SUCCESS;
+    failures += check_question(&capture, &record, &question_cases[i]);
+    record.exit_code = CONSOLE_INVALID;
+    failures += check_question(&capture, &record, &question_cases[i]);
   }
-  return EXIT_SUCCESS;
+  end_capture(&capture);
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -154,6 +154,11 @@ static const struct nested_case nested_cases[] = {
 };
 
 /**
+ * The command line that runs the command "work".
+ */
+static const char *const work_arguments[] = {"work", NULL};
+
+/**
  * Call each function that describes something once.
  *
  * @param struct console *console
@@ -204,31 +209,47 @@ static int work(struct console *console, const struct console_input *input, void
 }
 
 /**
- * Run the console with one or two words, and compare how it ends.
+ * Create a program with the command "work", which has a default.
+ *
+ * @param struct work_record *record
+ *   What the command does. It receives the command.
+ *
+ * @return struct console*
+ *   The program.
+ */
+static struct console *create_work_program(struct work_record *record) {
+  struct console *console = console_create("photos", "1.2.0");
+  record->command = console_add_command(console, "work", "describes something", work, record);
+  console_add_text_option(record->command, &(struct console_option){.name = "size", .value_name = "text", .description = "a text"});
+  console_add_text_option(record->command, &(struct console_option){.name = "color", .value_name = "text", .description = "a text"});
+  console_set_default(record->command, "size", "small");
+  return console;
+}
+
+/**
+ * Check that a command which describes something while it runs is told so.
  *
  * @param struct capture *capture
- *   The capture.
- * @param struct console *console
- *   The console.
- * @param const char *command_name
- *   The command.
- * @param const char *option
- *   The option after it, or NULL.
- * @param int expected_exit_code
- *   What console_run() has to return.
- * @param const char *error
- *   The error, without "Error: " in front; empty for none.
- * @param const char *usage
- *   The usage line after it, without "Usage: " in front; empty for none.
+ *   The capture of the program.
+ * @param struct work_record *record
+ *   What the command does.
  *
  * @return int
- *   1 when it ends so; otherwise 0.
+ *   The number of checks that failed.
  */
-static int is_run_right(struct capture *capture, struct console *console, const char *command_name, const char *option, int expected_exit_code, const char *error, const char *usage) {
-  const char *const arguments[] = {command_name, option, NULL};
-  int exit_code = run_captured(capture, console, arguments);
-  int is_error_right = has_error_and_usage(capture, error, usage);
-  return exit_code == expected_exit_code && is_error_right != 0;
+static int check_refused_descriptions(struct capture *capture, struct work_record *record) {
+  // One error for each of the ten functions that describe, and then one for the question.
+  const struct expected_run expected = {
+    .exit_code = CONSOLE_FAILURE,
+    .errors = FIVE_LATE_ERRORS FIVE_LATE_ERRORS,
+    .error = "the command 'work': it asked for 'extra', which isn't described."
+  };
+  record->is_describing = 1;
+  int is_refused = run_and_compare(capture, work_arguments, &expected);
+  record->is_describing = 0;
+  int failures = unit_test_report(SUBJECT, is_refused != 0 && record->has_new_command == 0, "each description during a run is refused");
+  failures += unit_test_report(SUBJECT, record->is_text_kept != 0, "the text of a default stays valid during the run");
+  return failures;
 }
 
 /**
@@ -239,35 +260,23 @@ static int is_run_right(struct capture *capture, struct console *console, const 
  *   The number of checks that failed.
  */
 static int check_late_descriptions(void) {
-  const char *const arguments[] = {"work", NULL};
-  // One for each of the ten functions that describe, and then one for the question.
-  const char *const errors = FIVE_LATE_ERRORS FIVE_LATE_ERRORS "Error: the command 'work': it asked for 'extra', which isn't described.\n";
-  struct work_record record = {.is_describing = 1};
+  const char *const extra_arguments[] = {"work", "--extra", NULL};
+  const char *const new_arguments[] = {"new", NULL};
+  const struct expected_run success = {.exit_code = CONSOLE_SUCCESS};
+  const struct expected_run no_option = {.exit_code = CONSOLE_INVALID, .error = "unknown option '--extra'.", .usage = "photos work [options]"};
+  const struct expected_run no_command = {.exit_code = CONSOLE_INVALID, .error = "unknown command 'new'.", .usage = "photos <command> [options]"};
+  struct work_record record = {.is_describing = 0};
   struct capture capture;
-  start_capture(&capture);
-  struct console *console = console_create("photos", "1.2.0");
-  record.command = console_add_command(console, "work", "describes something", work, &record);
-  console_add_text_option(record.command, &(struct console_option){.name = "size", .value_name = "text", .description = "a text", .use = CONSOLE_OPTIONAL});
-  console_add_text_option(record.command, &(struct console_option){.name = "color", .value_name = "text", .description = "a text", .use = CONSOLE_OPTIONAL});
-  console_set_default(record.command, "size", "small");
-
-  int exit_code = run_captured(&capture, console, arguments);
-  int is_refused = strcmp(capture.errors, errors) == 0 && record.has_new_command == 0;
-  int failures = unit_test_report(SUBJECT, exit_code == CONSOLE_FAILURE && is_refused != 0, "each description during a run is refused");
-  failures += unit_test_report(SUBJECT, (record.is_text_kept != 0), "the text of a default stays valid during the run");
-
-  record.is_describing = 0;
-  int is_right = is_run_right(&capture, console, "work", NULL, CONSOLE_SUCCESS, "", "");
+  struct console *console = create_work_program(&record);
+  start_capture(&capture, SUBJECT, console);
+  int failures = check_refused_descriptions(&capture, &record);
+  record.is_text_kept = 0;
+  int is_right = run_and_compare(&capture, work_arguments, &success);
   failures += unit_test_report(SUBJECT, is_right != 0 && record.is_text_kept != 0, "the next run is right, with the same default");
-  is_right = is_run_right(&capture, console, "work", "--extra", CONSOLE_INVALID, "unknown option '--extra'.", "photos work [options]");
-  failures += unit_test_report(SUBJECT, is_right, "the option was not added");
-  is_right = is_run_right(&capture, console, "new", NULL, CONSOLE_INVALID, "unknown command 'new'.", "photos <command> [options]");
-  failures += unit_test_report(SUBJECT, is_right, "the command was not added");
-
+  failures += check_run(&capture, extra_arguments, &no_option, "the option was not added");
+  failures += check_run(&capture, new_arguments, &no_command, "the command was not added");
   console_add_flag(record.command, "extra", "a flag");
-  is_right = is_run_right(&capture, console, "work", "--extra", CONSOLE_SUCCESS, "", "");
-  failures += unit_test_report(SUBJECT, is_right, "an option is added between two runs");
-  console_destroy(console);
+  failures += check_run(&capture, extra_arguments, &success, "an option is added between two runs");
   end_capture(&capture);
   return failures;
 }
@@ -325,26 +334,25 @@ static int run_outer(struct console *console, const struct console_input *input,
 /**
  * Check that a command can run another one, and that each keeps its own mistakes.
  *
+ * @param const struct nested_case *line
+ *   What the two commands do.
+ *
  * @return int
  *   The number of checks that failed.
  */
-static int check_nested_runs(void) {
-  int failures = 0;
+static int check_nested_run(const struct nested_case *line) {
+  const char *const arguments[] = {"outer", NULL};
+  const struct expected_run expected = {.exit_code = line->outer_exit_code, .error = line->error};
+  struct nested_record record = {.line = line, .inner_exit_code = -1};
   struct capture capture;
-  start_capture(&capture);
-  for (size_t i = 0; i < sizeof(nested_cases) / sizeof(nested_cases[0]); i++) {
-    const struct nested_case *line = &nested_cases[i];
-    struct nested_record record = {.line = line, .inner_exit_code = -1};
-    struct console *console = console_create("photos", "1.2.0");
-    record.outer_command = console_add_command(console, "outer", "runs the other one", run_outer, &record);
-    // The run reports a command that can't be added.
-    (void)console_add_command(console, "inner", "does nothing", run_inner, &record);
-    int is_right = is_run_right(&capture, console, "outer", NULL, line->outer_exit_code, line->error, "");
-    failures += unit_test_report(SUBJECT, is_right != 0 && record.inner_exit_code == line->inner_exit_code, line->name);
-    console_destroy(console);
-  }
+  struct console *console = console_create("photos", "1.2.0");
+  start_capture(&capture, SUBJECT, console);
+  record.outer_command = console_add_command(console, "outer", "runs the other one", run_outer, &record);
+  // The run reports a command that can't be added.
+  (void)console_add_command(console, "inner", "does nothing", run_inner, &record);
+  int is_right = run_and_compare(&capture, arguments, &expected);
   end_capture(&capture);
-  return failures;
+  return unit_test_report(SUBJECT, is_right != 0 && record.inner_exit_code == line->inner_exit_code, line->name);
 }
 
 /**
@@ -377,18 +385,14 @@ static int run_free(struct console *console, const struct console_input *input, 
  */
 static int check_early_end(void) {
   const char *const arguments[] = {"free", NULL};
-  int failures = 0;
+  const struct expected_run expected = {.exit_code = CONSOLE_FAILURE, .results = "3 photos.\n", .error = "the command 'free': it freed its own console."};
   struct capture capture;
-  start_capture(&capture);
   struct console *console = console_create("photos", "1.2.0");
+  start_capture(&capture, "console_destroy()", console);
   // The run reports a command that can't be added.
   (void)console_add_command(console, "free", "frees its console", run_free, NULL);
-  for (int i = 0; i < 2; i++) {
-    int exit_code = run_captured(&capture, console, arguments);
-    int is_right = has_written(&capture, "3 photos.\n", "Error: the command 'free': it freed its own console.\n");
-    failures += unit_test_report("console_destroy()", exit_code == CONSOLE_FAILURE && is_right != 0, "a command can't free its own console");
-  }
-  console_destroy(console);
+  int failures = check_run(&capture, arguments, &expected, "a command can't free its own console");
+  failures += check_run(&capture, arguments, &expected, "it can't in a second run either");
   end_capture(&capture);
   return failures;
 }
@@ -396,11 +400,9 @@ static int check_early_end(void) {
 /** {@inheritdoc} */
 int run_running_unit_tests(void) {
   int failures = check_late_descriptions();
-  failures += check_nested_runs();
-  failures += check_early_end();
-  if (failures > 0) {
-    printf("%d checks of a command that runs failed.\n", failures);
-    return EXIT_FAILURE;
+  for (size_t i = 0; i < sizeof(nested_cases) / sizeof(nested_cases[0]); i++) {
+    failures += check_nested_run(&nested_cases[i]);
   }
-  return EXIT_SUCCESS;
+  failures += check_early_end();
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

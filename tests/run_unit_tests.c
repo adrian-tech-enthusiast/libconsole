@@ -7,7 +7,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <test.h>
-#include "../src/output.h"
 #include "../src/refusal.h"
 #include "capture.h"
 #include "run_unit_tests.h"
@@ -27,11 +26,6 @@
  * The room for the name of one of those photos.
  */
 #define PHOTO_NAME_SIZE 8
-
-/**
- * The room for what a run writes when its results can't be written.
- */
-#define MAX_WRITTEN_LENGTH 128
 
 /**
  * A command line, and what the command sees or why it is refused.
@@ -224,6 +218,11 @@ static const struct exit_case exit_cases[] = {
 };
 
 /**
+ * A command line that is right.
+ */
+static const char *const list_arguments[] = {"list", "here", NULL};
+
+/**
  * Write a command line as the name of its check. What doesn't fit is left out,
  * and a control character, which could cut the line in two, is a question mark.
  *
@@ -235,24 +234,49 @@ static const struct exit_case exit_cases[] = {
  *   The room for it, at least 1.
  */
 static void name_line(const char *const *arguments, char *name, size_t size) {
-  size_t length = 0;
+  name[0] = '\0';
   for (size_t i = 0; arguments[i] != NULL; i++) {
-    const char *argument = arguments[i];
-    size_t argument_length = strlen(argument);
-    // Each argument stands between quotes, after a space.
-    if ((argument_length + 4) > (size - length)) {
-      break;
-    }
-    memcpy(name + length, " '", 2);
-    memcpy(name + length + 2, argument, argument_length);
-    name[length + 2 + argument_length] = '\'';
-    length += argument_length + 3;
+    append_text(name, size, " '");
+    append_text(name, size, arguments[i]);
+    append_text(name, size, "'");
   }
-  name[length] = '\0';
-  for (size_t i = 0; i < length; i++) {
+  for (size_t i = 0; name[i] != '\0'; i++) {
     int is_control = name[i] > 0 && name[i] < ' ';
     name[i] = (is_control != 0) ? '?' : name[i];
   }
+}
+
+/**
+ * Run a command line.
+ *
+ * @param struct capture *capture
+ *   The capture of the sample program.
+ * @param struct sample_record *record
+ *   What the program saw.
+ * @param const struct line_case *line
+ *   The command line.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_line(struct capture *capture, struct sample_record *record, const struct line_case *line) {
+  int is_refused = (line->error[0] != '\0');
+  struct expected_run expected = {.exit_code = CONSOLE_SUCCESS};
+  if (is_refused != 0) {
+    const char *usage = find_sample_usage(line->arguments[0]);
+    expected = (struct expected_run){.exit_code = CONSOLE_INVALID, .error = line->error, .usage = usage};
+  }
+  record->run_count = 0;
+  record->seen[0] = '\0';
+  int is_ended_right = run_and_compare(capture, line->arguments, &expected);
+  int expected_run_count = (is_refused != 0) ? 0 : 1;
+  int is_seen_right = record->run_count == expected_run_count && strcmp(record->seen, line->seen) == 0;
+  if (is_seen_right == 0) {
+    printf("The command ran %d times, and saw \"%s\".\n", record->run_count, record->seen);
+  }
+  char name[256];
+  name_line(line->arguments, name, sizeof(name));
+  return unit_test_report(SUBJECT, is_ended_right != 0 && is_seen_right != 0, name);
 }
 
 /**
@@ -262,141 +286,127 @@ static void name_line(const char *const *arguments, char *name, size_t size) {
  *   The number of checks that failed.
  */
 static int check_lines(void) {
-  int failures = 0;
-  struct capture capture;
   struct sample_record record;
-  start_capture(&capture);
+  struct capture capture;
   struct console *console = create_sample_program(&record);
+  start_capture(&capture, SUBJECT, console);
   size_t case_count = sizeof(line_cases) / sizeof(line_cases[0]);
+  int failures = 0;
   for (size_t i = 0; i < (2 * case_count); i++) {
-    const struct line_case *line = &line_cases[i % case_count];
-    char name[256];
-    name_line(line->arguments, name, sizeof(name));
-    record.run_count = 0;
-    record.seen[0] = '\0';
-    int exit_code = run_captured(&capture, console, line->arguments);
-    int is_refused = (line->error[0] != '\0');
-    int expected_code = (is_refused != 0) ? CONSOLE_INVALID : CONSOLE_SUCCESS;
-    int expected_run_count = (is_refused != 0) ? 0 : 1;
-    int is_ended_right = (exit_code == expected_code);
-    int is_run_right = record.run_count == expected_run_count && strcmp(record.seen, line->seen) == 0;
-    if (is_run_right == 0) {
-      printf("The command ran %d times, and saw \"%s\".\n", record.run_count, record.seen);
-    }
-    const char *usage = (is_refused != 0) ? find_sample_usage(line->arguments[0]) : "";
-    int is_error_right = has_error_and_usage(&capture, line->error, usage);
-    failures += unit_test_report(SUBJECT, is_ended_right != 0 && is_run_right != 0 && is_error_right != 0, name);
+    failures += check_line(&capture, &record, &line_cases[i % case_count]);
   }
-  failures += unit_test_report(SUBJECT, (record.has_wrong_value == 0), "the values of each option agree");
-  console_destroy(console);
+  failures += unit_test_report(SUBJECT, record.has_wrong_value == 0, "the values of each option agree");
   end_capture(&capture);
   return failures;
 }
 
 /**
- * Run the sample program with a full disk as its output, after one byte was
- * written to it.
+ * Let the sample program write to a full disk that got one byte already.
  *
- * @param int returned
- *   What the command returns.
+ * @param struct capture *capture
+ *   The capture of the program.
  * @param int buffer_mode
  *   _IOFBF when the byte waits in a buffer until the run ends; _IONBF when it
  *   could not be written before the run starts.
+ */
+static void send_to_full_disk(struct capture *capture, int buffer_mode) {
+  FILE *full_disk = unit_test_open_full_disk();
+  if (full_disk != NULL) {
+    (void)setvbuf(full_disk, NULL, buffer_mode, BUFSIZ); // The runs show which one it has.
+    (void)fputc('x', full_disk); // It fails, now or later: the disk is full.
+  }
+  send_results(capture, full_disk);
+}
+
+/**
+ * Check how a run on a full disk ends.
+ *
+ * @param const struct exit_case *line
+ *   What the command returns, and how the run ends.
+ * @param int buffer_mode
+ *   When the disk is full, as for send_to_full_disk().
+ * @param const char *name
+ *   What the check shows.
  *
  * @return int
- *   What console_run() returned; -1 when it didn't report the disk, or there is
- *   no such disk.
+ *   The number of checks that failed.
  */
-static int run_on_full_disk(int returned, int buffer_mode) {
-  FILE *full_disk = unit_test_open_full_disk();
-  if (full_disk == NULL) {
-    return -1;
-  }
-  setvbuf(full_disk, NULL, buffer_mode, BUFSIZ);
-  fputc('x', full_disk);
-  struct capture capture;
+static int check_full_disk(const struct exit_case *line, int buffer_mode, const char *name) {
+  struct expected_run expected = {.exit_code = line->expected_on_full_disk};
+  expected.errors = (line->returned == CONSOLE_INVALID) ? "Usage: " SAMPLE_LIST_USAGE "\n" : "";
+  expected.error = "the results can't be written.";
   struct sample_record record;
-  start_capture(&capture);
+  struct capture capture;
   struct console *console = create_sample_program(&record);
-  record.exit_code = returned;
-  console_set_streams(console, full_disk, capture.error_output);
-  char program_name[] = "photos";
-  char command_name[] = "list";
-  char folder[] = "here";
-  char *argv[] = {program_name, command_name, folder, NULL};
-  int exit_code = console_run(console, 3, argv);
-  const char *usage = (returned == CONSOLE_INVALID) ? "Usage: " SAMPLE_LIST_USAGE "\n" : "";
-  char expected[MAX_WRITTEN_LENGTH];
-  snprintf(expected, sizeof(expected), "%sError: the results can't be written.\n", usage);
-  size_t length = strlen(expected);
-  int is_reported = unit_test_stream_holds(capture.error_output, expected, length);
-  console_destroy(console);
+  start_capture(&capture, SUBJECT, console);
+  record.exit_code = line->returned;
+  send_to_full_disk(&capture, buffer_mode);
+  int failures = check_run(&capture, list_arguments, &expected, name);
   end_capture(&capture);
-  fclose(full_disk);
-  return (is_reported != 0) ? exit_code : -1;
+  return failures;
 }
 
 /**
  * Check how a run ends after what a command returns, also on a full disk.
  *
+ * @param const struct exit_case *line
+ *   What the command returns, and how the run ends.
+ *
  * @return int
  *   The number of checks that failed.
  */
-static int check_exit_codes(void) {
-  const char *const arguments[] = {"list", "here", NULL};
-  int failures = 0;
-  struct capture capture;
+static int check_exit_code(const struct exit_case *line) {
+  struct expected_run expected = {.exit_code = line->expected};
+  expected.usage = (line->returned == CONSOLE_INVALID) ? SAMPLE_LIST_USAGE : NULL;
   struct sample_record record;
-  start_capture(&capture);
+  struct capture capture;
   struct console *console = create_sample_program(&record);
-  size_t case_count = sizeof(exit_cases) / sizeof(exit_cases[0]);
-  for (size_t i = 0; i < case_count; i++) {
-    const struct exit_case *line = &exit_cases[i];
-    record.exit_code = line->returned;
-    int exit_code = run_captured(&capture, console, arguments);
-    const char *usage = (line->returned == CONSOLE_INVALID) ? SAMPLE_LIST_USAGE : "";
-    int is_usage_right = has_error_and_usage(&capture, "", usage);
-    failures += unit_test_report(SUBJECT, exit_code == line->expected && is_usage_right != 0, line->name);
-    int full_code = run_on_full_disk(line->returned, _IOFBF);
-    failures += unit_test_report(SUBJECT, (full_code == line->expected_on_full_disk), "the same when the disk is full at the end");
-    full_code = run_on_full_disk(line->returned, _IONBF);
-    failures += unit_test_report(SUBJECT, (full_code == line->expected_on_full_disk), "the same when the disk was full before");
-  }
-  console_destroy(console);
+  start_capture(&capture, SUBJECT, console);
+  record.exit_code = line->returned;
+  int failures = check_run(&capture, list_arguments, &expected, line->name);
   end_capture(&capture);
+  failures += check_full_disk(line, _IOFBF, "the same when the disk is full at the end");
+  failures += check_full_disk(line, _IONBF, "the same when the disk was full before");
   return failures;
 }
 
 /**
- * Check the runs that find no command to look for.
+ * Check the runs of a program without commands, and of none at all.
  *
  * @return int
  *   The number of checks that failed.
  */
 static int check_empty_programs(void) {
-  const char *const arguments[] = {"list", NULL};
-  struct capture capture;
-  struct sample_record record;
-  start_capture(&capture);
+  const struct expected_run expected = {.exit_code = CONSOLE_FAILURE, .error = "the program has no commands."};
   int exit_code = console_run(NULL, 0, NULL);
-  int failures = unit_test_report(SUBJECT, (exit_code == CONSOLE_FAILURE), "the console is NULL");
+  int failures = unit_test_report(SUBJECT, exit_code == CONSOLE_FAILURE, "the console is NULL");
+  struct capture capture;
   struct console *console = console_create("photos", "1.2.0");
-  exit_code = run_captured(&capture, console, arguments);
-  int is_error_right = has_only_error(&capture, "the program has no commands.");
-  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_FAILURE && is_error_right != 0, "the program has no commands");
-  console_destroy(console);
+  start_capture(&capture, SUBJECT, console);
+  failures += check_run(&capture, list_arguments, &expected, "the program has no commands");
+  end_capture(&capture);
+  return failures;
+}
 
-  console = create_sample_program(&record);
-  console_set_streams(console, capture.output, capture.error_output);
+/**
+ * Check the runs whose arguments are missing, as main() can get them.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_missing_arguments(void) {
   char program_name[] = "photos";
   char *argv[] = {program_name, NULL};
-  exit_code = console_run(console, 1, NULL);
-  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_INVALID), "the arguments are NULL");
+  struct sample_record record;
+  struct capture capture;
+  struct console *console = create_sample_program(&record);
+  start_capture(&capture, SUBJECT, console);
+  int exit_code = console_run(console, 1, NULL);
+  int failures = unit_test_report(SUBJECT, exit_code == CONSOLE_INVALID, "the arguments are NULL");
   exit_code = console_run(console, 2, NULL);
-  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_INVALID), "the arguments are NULL, and counted");
-  exit_code = console_run(console, 0, argv + 1);
-  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_INVALID), "not even the program's name is there");
-  console_destroy(console);
+  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_INVALID, "the arguments are NULL, and counted");
+  exit_code = console_run(console, 0, &argv[1]);
+  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_INVALID, "not even the program's name is there");
   end_capture(&capture);
   return failures;
 }
@@ -409,11 +419,13 @@ static int check_empty_programs(void) {
  */
 static int check_unknown_refusal(void) {
   struct console_refusal refusal = {.kind = (enum console_refusal_kind)(CONSOLE_REFUSAL_NEED + 1)};
-  struct capture capture;
-  start_capture(&capture);
-  console_refusal_write(capture.error_output, &refusal);
-  int is_right = unit_test_stream_holds(capture.error_output, "the command line is refused.", 28);
-  end_capture(&capture);
+  FILE *stream = unit_test_open_text("", 0);
+  if (stream == NULL) {
+    return unit_test_report("console_refusal_write()", 0, "a file for the refusal");
+  }
+  console_refusal_write(stream, &refusal);
+  int is_right = unit_test_stream_holds(stream, "the command line is refused.", 28);
+  (void)fclose(stream); // It was read already.
   return unit_test_report("console_refusal_write()", is_right, "a kind that doesn't exist");
 }
 
@@ -424,25 +436,24 @@ static int check_unknown_refusal(void) {
  *   The number of checks that failed.
  */
 static int check_two_consoles(void) {
-  const char *const first_arguments[] = {"list", "here", NULL};
-  const char *const second_arguments[] = {"list", "there", "size", NULL};
-  struct capture capture;
+  const char *const size_arguments[] = {"list", "there", "size", NULL};
   struct sample_record first_record;
   struct sample_record second_record;
-  start_capture(&capture);
+  struct capture first_capture;
+  struct capture second_capture;
   struct console *first = create_sample_program(&first_record);
   struct console *second = create_sample_program(&second_record);
-  int first_code = run_captured(&capture, first, first_arguments);
-  int second_code = run_captured(&capture, second, second_arguments);
-  console_destroy(first);
-  int is_first_right = first_code == CONSOLE_SUCCESS && strcmp(first_record.seen, "list folder[1]=here order[0]=name") == 0;
-  int is_second_right = second_code == CONSOLE_SUCCESS && strcmp(second_record.seen, "list folder[1]=there order[1]=size") == 0;
-  int failures = unit_test_report(SUBJECT, is_first_right != 0 && is_second_right != 0, "two consoles at once");
-  second_code = run_captured(&capture, second, first_arguments);
-  is_second_right = second_code == CONSOLE_SUCCESS && second_record.run_count == 2;
-  failures += unit_test_report(SUBJECT, is_second_right, "one console after the other is gone");
-  console_destroy(second);
-  end_capture(&capture);
+  start_capture(&first_capture, SUBJECT, first);
+  start_capture(&second_capture, SUBJECT, second);
+  int first_code = run_captured(&first_capture, list_arguments);
+  int second_code = run_captured(&second_capture, size_arguments);
+  int failures = unit_test_report(SUBJECT, first_code == CONSOLE_SUCCESS && second_code == CONSOLE_SUCCESS, "two consoles at once");
+  failures += unit_test_text("what the first console gave its command", first_record.seen, "list folder[1]=here order[0]=name");
+  failures += unit_test_text("what the second console gave its command", second_record.seen, "list folder[1]=there order[1]=size");
+  end_capture(&first_capture);
+  second_code = run_captured(&second_capture, list_arguments);
+  failures += unit_test_report(SUBJECT, second_code == CONSOLE_SUCCESS && second_record.run_count == 2, "one console after the other is gone");
+  end_capture(&second_capture);
   return failures;
 }
 
@@ -465,7 +476,7 @@ static int count_photos(struct console *console, const struct console_input *inp
   size_t photo_count = console_input_count(input, "photo");
   for (size_t i = 0; i < photo_count; i++) {
     char expected[PHOTO_NAME_SIZE];
-    snprintf(expected, sizeof(expected), "%06zu", i % PHOTO_COUNT);
+    (void)snprintf(expected, sizeof(expected), "%06zu", i % PHOTO_COUNT); // It always fits.
     const char *photo = console_input_text_at(input, "photo", i);
     *right_count += (strcmp(photo, expected) == 0);
   }
@@ -486,7 +497,7 @@ static int check_many_arguments(void) {
   argv[0] = program_name;
   argv[1] = command_name;
   for (size_t i = 0; i < PHOTO_COUNT; i++) {
-    snprintf(names[i], sizeof(names[i]), "%06zu", i % PHOTO_COUNT);
+    (void)snprintf(names[i], sizeof(names[i]), "%06zu", i % PHOTO_COUNT); // It always fits.
     argv[i + 2] = names[i];
   }
   int right_count = 0;
@@ -501,14 +512,13 @@ static int check_many_arguments(void) {
 /** {@inheritdoc} */
 int run_run_unit_tests(void) {
   int failures = check_lines();
-  failures += check_exit_codes();
+  for (size_t i = 0; i < sizeof(exit_cases) / sizeof(exit_cases[0]); i++) {
+    failures += check_exit_code(&exit_cases[i]);
+  }
   failures += check_empty_programs();
+  failures += check_missing_arguments();
   failures += check_unknown_refusal();
   failures += check_two_consoles();
   failures += check_many_arguments();
-  if (failures > 0) {
-    printf("%d checks of console_run() failed.\n", failures);
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

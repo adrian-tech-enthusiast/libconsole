@@ -1014,7 +1014,12 @@ static const char *find_default_mistake(const struct console_item *item, const c
  */
 static void keep_default(const struct console_command *command, struct console_item *item, const char *value) {
   struct console_value checked_value;
-  if (console_value_read(item, value, &checked_value) != 0) {
+  enum console_value_status status = console_value_read(item, value, &checked_value);
+  if (status == CONSOLE_VALUE_NO_MEMORY) {
+    keep_program_mistake(command->console, CONSOLE_NO_MEMORY);
+    return;
+  }
+  if (status != CONSOLE_VALUE_READ) {
     keep_pair_mistake(command, item->name, "can't have the default", value);
     return;
   }

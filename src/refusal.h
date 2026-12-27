@@ -7,6 +7,7 @@
 
 #include <stdio.h>
 #include "structs.h"
+#include "value.h"
 
 /**
  * What is wrong with a command line.
@@ -97,6 +98,13 @@ struct console_refusal {
    * @var const struct console_item *item.
    */
   const struct console_item *item;
+
+  /**
+   * Why the item doesn't take the value, for CONSOLE_REFUSAL_WRONG_VALUE only.
+   *
+   * @var enum console_value_status value_status.
+   */
+  enum console_value_status value_status;
 
   /**
    * The name that the user probably meant, without hyphens; NULL when no name is

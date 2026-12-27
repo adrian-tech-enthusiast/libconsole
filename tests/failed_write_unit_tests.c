@@ -7,7 +7,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <test.h>
-#include "../src/output.h"
 #include "capture.h"
 #include "failed_write_unit_tests.h"
 
@@ -26,11 +25,6 @@
  * A result that is longer than this room.
  */
 #define LONG_RESULT "100 photos"
-
-/**
- * What every run here has to report, once.
- */
-#define DISK_ERROR "Error: the results can't be written.\n"
 
 /**
  * A command line whose result the disk doesn't take.
@@ -113,105 +107,95 @@ static struct console *create_program(void) {
 /**
  * Run a command line whose results go to a disk of the test's own.
  *
- * @param struct capture *capture
- *   The capture, which gets the errors only.
  * @param FILE *disk
- *   The disk.
+ *   The disk, which this closes.
  * @param const char *const *arguments
  *   What the user types, with a NULL at the end.
+ * @param const char *buffer
+ *   The memory of the disk, of DISK_BUFFER_SIZE bytes.
+ * @param size_t length
+ *   How many of these bytes the run has to leave as they are.
  *
  * @return int
- *   1 when the run ends in CONSOLE_FAILURE, and reports the disk once; otherwise 0.
+ *   1 when the run ends in CONSOLE_FAILURE, reports the disk once, and leaves the bytes;
+ *   otherwise 0.
  */
-static int is_disk_reported(struct capture *capture, FILE *disk, const char *const *arguments) {
+static int is_disk_left_alone(FILE *disk, const char *const *arguments, const char *buffer, size_t length) {
+  const struct expected_run expected = {.exit_code = CONSOLE_FAILURE, .error = "the results can't be written."};
+  char earlier_buffer[DISK_BUFFER_SIZE];
+  memcpy(earlier_buffer, buffer, sizeof(earlier_buffer));
+  struct capture capture;
   struct console *console = create_program();
-  FILE *output = capture->output;
-  capture->output = disk;
-  int exit_code = run_captured(capture, console, arguments);
-  capture->output = output;
-  console_destroy(console);
-  int is_reported = has_written(capture, "", DISK_ERROR);
-  return exit_code == CONSOLE_FAILURE && is_reported != 0;
+  start_capture(&capture, SUBJECT, console);
+  send_results(&capture, disk);
+  int is_reported = run_and_compare(&capture, arguments, &expected);
+  int is_untouched = (memcmp(earlier_buffer, buffer, length) == 0);
+  end_capture(&capture);
+  return is_reported != 0 && is_untouched != 0;
 }
 
 /**
  * Check that a run on a disk which is full already writes nothing at all. After the
  * failure, the disk's memory takes bytes again, so everything that is written shows there.
  *
+ * @param const struct late_case *line
+ *   The command line.
+ *
  * @return int
  *   The number of checks that failed.
  */
-static int check_late_results(void) {
-  static const struct late_case cases[] = {
-    {"a line", {"print", NULL}},
-    {"a table", {"table", NULL}},
-    {"the help of the program", {"--help", NULL}},
-    {"the help of a command", {"table", "--help", NULL}},
-    {"the version", {"--version", NULL}}
-  };
-  int failures = 0;
-  struct capture capture;
-  start_capture(&capture);
-  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    char buffer[DISK_BUFFER_SIZE] = "";
-    char earlier_buffer[DISK_BUFFER_SIZE];
-    FILE *disk = unit_test_open_nearly_full_disk(buffer, sizeof(buffer), DISK_ROOM);
-    if (disk == NULL) {
-      failures += unit_test_report(SUBJECT, 0, "a disk that fills up");
-      break;
-    }
-    (void)fputs(LONG_RESULT, disk); // It fails, which is the start of the test.
-    memcpy(earlier_buffer, buffer, sizeof(buffer));
-    int is_right = is_disk_reported(&capture, disk, cases[i].arguments);
-    int is_untouched = (memcmp(earlier_buffer, buffer, sizeof(buffer)) == 0);
-    fclose(disk);
-    char name[96];
-    (void)snprintf(name, sizeof(name), "%s isn't written after a write that failed", cases[i].name);
-    failures += unit_test_report(SUBJECT, is_right != 0 && is_untouched != 0, name);
+static int check_late_result(const struct late_case *line) {
+  char buffer[DISK_BUFFER_SIZE] = "";
+  FILE *disk = unit_test_open_nearly_full_disk(buffer, sizeof(buffer), DISK_ROOM);
+  if (disk == NULL) {
+    return unit_test_report(SUBJECT, 0, "a disk that fills up");
   }
-  end_capture(&capture);
-  return failures;
+  (void)fputs(LONG_RESULT, disk); // It fails, which is the start of the test.
+  int is_right = is_disk_left_alone(disk, line->arguments, buffer, sizeof(buffer));
+  char name[96];
+  (void)snprintf(name, sizeof(name), "%s isn't written after a write that failed", line->name);
+  return unit_test_report(SUBJECT, is_right, name);
 }
 
 /**
  * Check that nothing follows a result that the disk took only a part of. It would be the
  * first byte in the disk's memory, which is empty after a failure.
  *
+ * @param const struct late_case *line
+ *   The command line.
+ *
  * @return int
  *   The number of checks that failed.
  */
-static int check_half_results(void) {
-  static const struct late_case cases[] = {
-    {"nothing follows half a line", {"print", NULL}},
-    {"nothing follows half a table", {"table", NULL}}
-  };
-  int failures = 0;
-  struct capture capture;
-  start_capture(&capture);
-  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    char buffer[DISK_BUFFER_SIZE] = "";
-    FILE *disk = unit_test_open_nearly_full_disk(buffer, sizeof(buffer), DISK_ROOM);
-    if (disk == NULL) {
-      failures += unit_test_report(SUBJECT, 0, "a disk that fills up");
-      break;
-    }
-    char first_byte = buffer[0];
-    int is_right = is_disk_reported(&capture, disk, cases[i].arguments);
-    int is_untouched = (buffer[0] == first_byte);
-    fclose(disk);
-    failures += unit_test_report(SUBJECT, is_right != 0 && is_untouched != 0, cases[i].name);
+static int check_half_result(const struct late_case *line) {
+  char buffer[DISK_BUFFER_SIZE] = "";
+  FILE *disk = unit_test_open_nearly_full_disk(buffer, sizeof(buffer), DISK_ROOM);
+  if (disk == NULL) {
+    return unit_test_report(SUBJECT, 0, "a disk that fills up");
   }
-  end_capture(&capture);
-  return failures;
+  int is_right = is_disk_left_alone(disk, line->arguments, buffer, 1);
+  return unit_test_report(SUBJECT, is_right, line->name);
 }
 
 /** {@inheritdoc} */
 int run_failed_write_unit_tests(void) {
-  int failures = check_late_results();
-  failures += check_half_results();
-  if (failures > 0) {
-    printf("%d checks of a failed write failed.\n", failures);
-    return EXIT_FAILURE;
+  static const struct late_case late_cases[] = {
+    {"a line", {"print", NULL}},
+    {"a table", {"table", NULL}},
+    {"the help of the program", {"--help", NULL}},
+    {"the help of a command", {"table", "--help", NULL}},
+    {"the version", {"--version", NULL}}
+  };
+  static const struct late_case half_cases[] = {
+    {"nothing follows half a line", {"print", NULL}},
+    {"nothing follows half a table", {"table", NULL}}
+  };
+  int failures = 0;
+  for (size_t i = 0; i < sizeof(late_cases) / sizeof(late_cases[0]); i++) {
+    failures += check_late_result(&late_cases[i]);
   }
-  return EXIT_SUCCESS;
+  for (size_t i = 0; i < sizeof(half_cases) / sizeof(half_cases[0]); i++) {
+    failures += check_half_result(&half_cases[i]);
+  }
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
