@@ -1,6 +1,6 @@
 /**
  * @file capture.h
- * @brief Run a console, and read what it wrote.
+ * @brief Run a console, and compare what it wrote with what it has to write.
  */
 
 #ifndef CAPTURE_H
@@ -25,9 +25,23 @@
 #define CAPTURE_PROBLEM (-1)
 
 /**
- * What one run of a console wrote.
+ * A console, and what its last run wrote.
  */
 struct capture {
+
+  /**
+   * The function that the checks are about, such as "console_run()".
+   *
+   * @var const char *subject.
+   */
+  const char *subject;
+
+  /**
+   * The console; NULL when it couldn't be created.
+   *
+   * @var struct console *console.
+   */
+  struct console *console;
 
   /**
    * The file that takes the results.
@@ -42,6 +56,14 @@ struct capture {
    * @var FILE *error_output.
    */
   FILE *error_output;
+
+  /**
+   * Where the console writes its results: the file above, or the stream that
+   * send_results() got.
+   *
+   * @var FILE *destination.
+   */
+  FILE *destination;
 
   /**
    * The results of the last run.
@@ -59,6 +81,48 @@ struct capture {
 };
 
 /**
+ * What a run has to return and to write. A text that is left out is NULL, which stands
+ * for nothing.
+ */
+struct expected_run {
+
+  /**
+   * What console_run() returns.
+   *
+   * @var int exit_code.
+   */
+  int exit_code;
+
+  /**
+   * What stdout gets.
+   *
+   * @var const char *results.
+   */
+  const char *results;
+
+  /**
+   * What stderr gets first, as it stands there.
+   *
+   * @var const char *errors.
+   */
+  const char *errors;
+
+  /**
+   * One error after that, without "Error: " in front and the line break after it.
+   *
+   * @var const char *error.
+   */
+  const char *error;
+
+  /**
+   * The usage line at the end, without "Usage: " in front and the line break after it.
+   *
+   * @var const char *usage.
+   */
+  const char *usage;
+};
+
+/**
  * Add a text at the end of another one. What has no room is left out.
  *
  * @param char *text
@@ -71,20 +135,46 @@ struct capture {
 void append_text(char *text, size_t size, const char *addition);
 
 /**
- * Make the two files. When they can't be made, run_captured() says so.
+ * Let a console write into two files of the test. When they can't be made, each run
+ * gives CAPTURE_PROBLEM.
+ *
+ * @param struct capture *capture
+ *   The capture. end_capture() ends it.
+ * @param const char *subject
+ *   The function that its checks are about.
+ * @param struct console *console
+ *   The console, or NULL. end_capture() frees it.
+ */
+void start_capture(struct capture *capture, const char *subject, struct console *console);
+
+/**
+ * Let the console write its results to another stream, such as a full disk. The capture
+ * then sees none of them.
  *
  * @param struct capture *capture
  *   The capture.
+ * @param FILE *stream
+ *   The stream, which end_capture() closes. When it is NULL, because it couldn't be
+ *   opened, each run gives CAPTURE_PROBLEM.
  */
-void start_capture(struct capture *capture);
+void send_results(struct capture *capture, FILE *stream);
 
 /**
- * Run a console, and read what it wrote.
+ * Read what the console wrote since the last time.
  *
  * @param struct capture *capture
- *   The capture. The console writes to its files from here on.
- * @param struct console *console
- *   The console.
+ *   The capture. Its two texts receive it.
+ *
+ * @return int
+ *   0 on success; 1, after a line that says why, when it can't be read.
+ */
+int read_capture(struct capture *capture);
+
+/**
+ * Run the console, and read what it wrote.
+ *
+ * @param struct capture *capture
+ *   The capture.
  * @param const char *const *arguments
  *   What the user types after the program's name, with a NULL at the end; at
  *   most MAX_ARGUMENT_COUNT with it.
@@ -93,57 +183,59 @@ void start_capture(struct capture *capture);
  *   What console_run() returned; CAPTURE_PROBLEM, after a line that says why, when
  *   the run or what it wrote can't be captured.
  */
-int run_captured(struct capture *capture, struct console *console, const char *const *arguments);
+int run_captured(struct capture *capture, const char *const *arguments);
 
 /**
- * Tell whether the last run wrote one text as its result and one as its error.
+ * Tell whether the console wrote these two texts, and print what it wrote when it
+ * didn't.
  *
  * @param const struct capture *capture
  *   The capture.
  * @param const char *results
- *   The result.
+ *   What stdout has to have.
  * @param const char *errors
- *   The error.
+ *   What stderr has to have.
  *
  * @return int
- *   1 when it did; otherwise 0, after what it wrote was printed.
+ *   1 when it did; otherwise 0.
  */
 int has_written(const struct capture *capture, const char *results, const char *errors);
 
 /**
- * Tell whether the last run wrote one error and no result, or neither.
+ * Run the console, and compare how the run ends. What it wrote is printed when that is
+ * wrong.
  *
- * @param const struct capture *capture
+ * @param struct capture *capture
  *   The capture.
- * @param const char *error
- *   The error, without "Error: " in front and the line break after it; an empty
- *   text for none.
+ * @param const char *const *arguments
+ *   What the user types, as for run_captured().
+ * @param const struct expected_run *expected
+ *   How it has to end.
  *
  * @return int
- *   1 when it did; otherwise 0, after what it wrote was printed.
+ *   1 when it ends so; otherwise 0.
  */
-int has_only_error(const struct capture *capture, const char *error);
+int run_and_compare(struct capture *capture, const char *const *arguments, const struct expected_run *expected);
 
 /**
- * Tell whether the last run wrote one error, the usage line after it, and no
- * result.
+ * Run the console, and check how the run ends.
  *
- * @param const struct capture *capture
+ * @param struct capture *capture
  *   The capture.
- * @param const char *error
- *   The error, without "Error: " in front and the line break after it; an empty
- *   text for none.
- * @param const char *usage
- *   The usage line, without "Usage: " in front and the line break after it; an
- *   empty text for none.
+ * @param const char *const *arguments
+ *   What the user types, as for run_captured().
+ * @param const struct expected_run *expected
+ *   How it has to end.
+ * @param const char *name
+ *   What the check shows.
  *
  * @return int
- *   1 when it did; otherwise 0, after what it wrote was printed.
+ *   The number of checks that failed: 0 or 1.
  */
-int has_error_and_usage(const struct capture *capture, const char *error, const char *usage);
+int check_run(struct capture *capture, const char *const *arguments, const struct expected_run *expected, const char *name);
 
 /**
- * Close the two files.
+ * Free the console, and close the files.
  *
  * @param struct capture *capture
  *   The capture.

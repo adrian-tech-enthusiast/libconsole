@@ -130,6 +130,49 @@ static void see_number(struct sample_record *record, const struct console_input 
 }
 
 /**
+ * Write down the default of a decimal number. A default of 0 or below isn't written.
+ *
+ * @param struct sample_record *record
+ *   The record.
+ * @param const char *name
+ *   The option's name.
+ * @param double number
+ *   The default; 0 when there is none.
+ */
+static void see_default_decimal(struct sample_record *record, const char *name, double number) {
+  if (number <= 0) {
+    return;
+  }
+  char text[32];
+  (void)snprintf(text, sizeof(text), "=%g", number); // It always fits.
+  see_name(record, name, 0);
+  see(record, text);
+}
+
+/**
+ * Compare the last value of a decimal option with the two places at the end of its list.
+ *
+ * @param const struct console_input *input
+ *   The input.
+ * @param const char *name
+ *   The option's name.
+ * @param size_t count
+ *   How many times it is given, at least 1.
+ *
+ * @return int
+ *   1 when the last place has the value that counts, and the one after it has 0;
+ *   otherwise 0.
+ */
+static int is_decimal_end_right(const struct console_input *input, const char *name, size_t count) {
+  double last_number = console_input_decimal(input, name);
+  double number_at_end = console_input_decimal_at(input, name, count - 1);
+  double number_after_end = console_input_decimal_at(input, name, count);
+  int is_last = number_at_end <= last_number && number_at_end >= last_number;
+  int is_nothing_behind = number_after_end <= 0 && number_after_end >= 0;
+  return is_last != 0 && is_nothing_behind != 0;
+}
+
+/**
  * Write down a decimal number, with all its values, or its default.
  *
  * @param struct sample_record *record
@@ -145,30 +188,22 @@ static void see_number(struct sample_record *record, const struct console_input 
  */
 static void see_decimal(struct sample_record *record, const struct console_input *input, const char *name, double minimum, double maximum) {
   size_t count = console_input_count(input, name);
-  double last_number = console_input_decimal(input, name);
-  if (count == 0 && last_number <= 0) {
+  if (count == 0) {
+    double default_number = console_input_decimal(input, name);
+    see_default_decimal(record, name, default_number);
     return;
   }
   see_name(record, name, count);
-  char text[32];
-  if (count == 0) {
-    snprintf(text, sizeof(text), "=%g", last_number);
-    see(record, text);
-    return;
-  }
   for (size_t i = 0; i < count; i++) {
     double number = console_input_decimal_at(input, name, i);
-    int is_inside = number >= minimum && number <= maximum && isfinite(number);
-    record->has_wrong_value |= (is_inside == 0);
+    record->has_wrong_value |= !isfinite(number) || number < minimum || number > maximum;
     if (i < MAX_SHOWN_COUNT) {
-      snprintf(text, sizeof(text), "%s%g", (i > 0) ? "," : "=", number);
+      char text[32];
+      (void)snprintf(text, sizeof(text), "%s%g", (i > 0) ? "," : "=", number); // It always fits.
       see(record, text);
     }
   }
-  double number_at_end = console_input_decimal_at(input, name, count - 1);
-  double number_after_end = console_input_decimal_at(input, name, count);
-  int is_last = number_at_end <= last_number && number_at_end >= last_number;
-  record->has_wrong_value |= is_last == 0 || number_after_end > 0 || number_after_end < 0;
+  record->has_wrong_value |= !is_decimal_end_right(input, name, count);
 }
 
 /**
@@ -240,38 +275,72 @@ static int run_list(struct console *console, const struct console_input *input, 
   return record->exit_code;
 }
 
-/** {@inheritdoc} */
-struct console *create_sample_program(struct sample_record *record) {
-  const char *formats[] = {"jpeg", "png", "webp"};
-  const char *orders[] = {"name", "size"};
-  record->run_count = 0;
-  record->seen[0] = '\0';
-  record->has_wrong_value = 0;
-  record->exit_code = CONSOLE_SUCCESS;
-  struct console *console = console_create("photos", "1.2.0");
+/**
+ * Describe the command "resize", which has an option of every kind.
+ *
+ * @param struct console *console
+ *   The console.
+ * @param struct sample_record *record
+ *   Receives what the command sees.
+ */
+static void add_resize(struct console *console, struct sample_record *record) {
+  const char *const formats[] = {"jpeg", "png", "webp"};
   struct console_command *resize = console_add_command(console, "resize", "writes smaller copies of photos", run_resize, record);
   console_add_argument(resize, &(struct console_argument){.name = "photo", .description = "the photos to copy", .use = CONSOLE_AT_LEAST_ONCE});
   console_add_number_option(resize, &(struct console_option){.name = "width", .value_name = "n", .description = "the width in pixels", .use = CONSOLE_REQUIRED}, 1, 20000);
-  console_add_decimal_option(resize, &(struct console_option){.name = "quality", .value_name = "x", .description = "how much detail is kept", .use = CONSOLE_OPTIONAL}, 0, 1);
+  console_add_decimal_option(resize, &(struct console_option){.name = "quality", .value_name = "x", .description = "how much detail is kept"}, 0, 1);
   console_set_default(resize, "quality", "0.9");
-  console_add_choice_option(resize, &(struct console_option){.name = "format", .value_name = "name", .description = "how the copies are stored", .use = CONSOLE_OPTIONAL}, formats, 3);
+  console_add_choice_option(resize, &(struct console_option){.name = "format", .value_name = "name", .description = "how the copies are stored"}, formats, 3);
   console_set_default(resize, "format", "jpeg");
   console_add_text_option(resize, &(struct console_option){.name = "tag", .value_name = "text", .description = "a word to write into each copy", .use = CONSOLE_REPEATED});
-  console_add_number_option(resize, &(struct console_option){.name = "tag-size", .value_name = "n", .description = "the height of the words in pixels", .use = CONSOLE_OPTIONAL}, 1, UINT64_MAX);
+  console_add_number_option(resize, &(struct console_option){.name = "tag-size", .value_name = "n", .description = "the height of the words in pixels"}, 1, UINT64_MAX);
   console_set_need(resize, "tag-size", "tag");
   console_add_flag(resize, "force", "replaces copies that are already there");
+}
+
+/**
+ * Describe the command "list". Its options and arguments are mixed, and it has numbers
+ * below 0 and without a limit.
+ *
+ * @param struct console *console
+ *   The console.
+ * @param struct sample_record *record
+ *   Receives what the command sees.
+ */
+static void add_list(struct console *console, struct sample_record *record) {
+  const char *const kinds[] = {"jpeg", "png", "webp"};
+  const char *const orders[] = {"name", "size"};
   struct console_command *list = console_add_command(console, "list", "shows the photos of a folder", run_list, record);
-  console_add_number_option(list, &(struct console_option){.name = "depth", .value_name = "n", .description = "how many folders deep", .use = CONSOLE_OPTIONAL}, 0, UINT64_MAX);
+  console_add_number_option(list, &(struct console_option){.name = "depth", .value_name = "n", .description = "how many folders deep"}, 0, UINT64_MAX);
   console_add_argument(list, &(struct console_argument){.name = "folder", .description = "where the photos are", .use = CONSOLE_REQUIRED});
   console_add_number_option(list, &(struct console_option){.name = "skip", .value_name = "n", .description = "photos with this rating", .use = CONSOLE_REPEATED}, 0, 9);
-  console_add_choice_argument(list, &(struct console_argument){.name = "order", .description = "what comes first", .use = CONSOLE_OPTIONAL}, orders, 2);
+  console_add_choice_argument(list, &(struct console_argument){.name = "order", .description = "what comes first"}, orders, 2);
   console_set_default(list, "order", "name");
-  console_add_decimal_option(list, &(struct console_option){.name = "shift", .value_name = "hours", .description = "added to each time", .use = CONSOLE_OPTIONAL}, -0.5, HUGE_VAL);
+  console_add_decimal_option(list, &(struct console_option){.name = "shift", .value_name = "hours", .description = "added to each time"}, -0.5, HUGE_VAL);
   console_add_decimal_option(list, &(struct console_option){.name = "scale", .value_name = "x", .description = "sizes to show", .use = CONSOLE_REPEATED}, -HUGE_VAL, HUGE_VAL);
-  console_add_choice_option(list, &(struct console_option){.name = "kind", .value_name = "name", .description = "which photos", .use = CONSOLE_REPEATED}, formats, 3);
+  console_add_choice_option(list, &(struct console_option){.name = "kind", .value_name = "name", .description = "which photos", .use = CONSOLE_REPEATED}, kinds, 3);
   console_add_flag(list, "all", "also shows hidden photos");
   console_set_need(list, "kind", "all");
+}
+
+/** {@inheritdoc} */
+struct console *create_sample_program(struct sample_record *record) {
+  *record = (struct sample_record){.exit_code = CONSOLE_SUCCESS};
+  struct console *console = console_create("photos", "1.2.0");
+  add_resize(console, record);
+  add_list(console, record);
   return console;
+}
+
+/** {@inheritdoc} */
+int count_run(struct console *console, const struct console_input *input, void *context) {
+  (void)console;
+  (void)input;
+  if (context != NULL) {
+    int *run_count = context;
+    (*run_count)++;
+  }
+  return CONSOLE_SUCCESS;
 }
 
 /** {@inheritdoc} */

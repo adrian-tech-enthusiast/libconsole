@@ -1,6 +1,7 @@
 /**
  * @file sample_program.h
- * @brief A program with two commands, for the tests of the command line and of the help.
+ * @brief A program with two commands, for the tests of the command line and of the help,
+ *   and a command that does nothing.
  */
 
 #ifndef SAMPLE_PROGRAM_H
@@ -75,6 +76,21 @@ struct sample_record {
  *   left for the console itself.
  */
 struct console *create_sample_program(struct sample_record *record);
+
+/**
+ * Do nothing but count the run, as the command of a test.
+ *
+ * @param struct console *console
+ *   Not used.
+ * @param const struct console_input *input
+ *   Not used.
+ * @param void *context
+ *   An int that counts the runs, or NULL.
+ *
+ * @return int
+ *   CONSOLE_SUCCESS.
+ */
+int count_run(struct console *console, const struct console_input *input, void *context);
 
 /**
  * Give the usage line that follows a refusal of the sample program.

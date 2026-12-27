@@ -31,6 +31,8 @@ size_t console_form_width(const struct console_form *form) {
 
 /** {@inheritdoc} */
 void console_form_write(FILE *stream, const struct console_form *form) {
+  // No control character can stand in a name or in the word for a value: the description
+  // refuses it. So the parts go out as they are.
   for (size_t i = 0; i < CONSOLE_FORM_SIZE; i++) {
     fputs(form->parts[i], stream);
   }

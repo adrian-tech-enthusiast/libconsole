@@ -226,6 +226,12 @@ static const struct inner_case inner_cases[] = {
 };
 
 /**
+ * The command line that runs the command "talk", and how that run ends.
+ */
+static const char *const talk_arguments[] = {"talk", NULL};
+static const struct expected_run normal_run = {.exit_code = CONSOLE_SUCCESS, .results = "done.\n", .errors = NORMAL_LINES};
+
+/**
  * Send one message of each level.
  *
  * @param struct console *console
@@ -302,7 +308,7 @@ static int run_outer(struct console *console, const struct console_input *input,
   char *argv[] = {program_name, NULL, NULL, NULL, NULL};
   int argc = 1;
   for (size_t i = 0; i < 3 && record->inner_words[i] != NULL; i++) {
-    snprintf(words[i], sizeof(words[i]), "%s", record->inner_words[i]);
+    (void)snprintf(words[i], sizeof(words[i]), "%s", record->inner_words[i]); // Every word of the table fits.
     argv[argc] = words[i];
     argc++;
   }
@@ -417,49 +423,64 @@ static size_t remove_destinations(const struct logger_destination *destinations,
 }
 
 /**
- * Tell whether the logger has room for all of its destinations, so that nothing of
- * a console is left in it.
+ * Check that the logger has room for all of its destinations, so that nothing of a
+ * console is left in it.
+ *
+ * @param const char *name
+ *   What the check shows.
  *
  * @return int
- *   1 when it has; otherwise 0.
+ *   The number of checks that failed: 0 or 1.
  */
-static int is_logger_empty(void) {
+static int check_empty_logger(const char *name) {
   struct logger_destination destinations[LOGGER_DESTINATION_LIMIT];
   struct level_counter counter = {{0}};
   size_t count = add_destinations(destinations, LOGGER_DESTINATION_LIMIT, &counter);
   size_t removed_count = remove_destinations(destinations, count);
-  return count == LOGGER_DESTINATION_LIMIT && removed_count == count;
+  return unit_test_report(SUBJECT, count == LOGGER_DESTINATION_LIMIT && removed_count == count, name);
 }
 
 /**
- * Check which levels each command line shows, and that a log of the program gets
- * all of them.
+ * Check which levels a command line shows, and that a log of the program gets all of
+ * them.
+ *
+ * @param struct capture *capture
+ *   The capture of the program.
+ * @param const struct level_case *line
+ *   The command line.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_level(struct capture *capture, const struct level_case *line) {
+  const struct expected_run expected = {.results = "done.\n", .errors = line->errors};
+  struct level_counter counter = {{0}};
+  struct logger_destination log;
+  size_t added_count = add_destinations(&log, 1, &counter);
+  int failures = check_run(capture, line->arguments, &expected, line->name);
+  size_t removed_count = remove_destinations(&log, 1);
+  int is_counted = has_counted(&counter, 1);
+  int is_own_log_right = added_count == 1 && removed_count == 1 && is_counted != 0;
+  failures += unit_test_report(SUBJECT, is_own_log_right, "the program's own log gets every message once");
+  failures += check_empty_logger("nothing is left in the logger");
+  return failures;
+}
+
+/**
+ * Check which levels each command line shows.
  *
  * @return int
  *   The number of checks that failed.
  */
 static int check_levels(void) {
-  int failures = 0;
-  struct level_counter counter = {{0}};
-  struct logger_destination log;
-  struct message_record record = {.talk_count = 0};
+  struct message_record record = {0};
   struct capture capture;
-  start_capture(&capture);
   struct console *console = create_program(&record);
+  start_capture(&capture, SUBJECT, console);
+  int failures = 0;
   for (size_t i = 0; i < sizeof(level_cases) / sizeof(level_cases[0]); i++) {
-    const struct level_case *line = &level_cases[i];
-    size_t added_count = add_destinations(&log, 1, &counter);
-    int exit_code = run_captured(&capture, console, line->arguments);
-    size_t removed_count = remove_destinations(&log, 1);
-    int is_right = has_written(&capture, "done.\n", line->errors);
-    failures += unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && is_right != 0, line->name);
-    is_right = has_counted(&counter, 1);
-    int is_own_log_right = added_count == 1 && removed_count == 1 && is_right != 0;
-    failures += unit_test_report(SUBJECT, is_own_log_right, "the program's own log gets every message once");
-    is_right = is_logger_empty();
-    failures += unit_test_report(SUBJECT, is_right, "nothing is left in the logger");
+    failures += check_level(&capture, &level_cases[i]);
   }
-  console_destroy(console);
   end_capture(&capture);
   return failures;
 }
@@ -467,28 +488,48 @@ static int check_levels(void) {
 /**
  * Check what a run inside a run shows, and what the outer one shows after it.
  *
+ * @param const struct inner_case *line
+ *   The two runs.
+ *
  * @return int
  *   The number of checks that failed.
  */
-static int check_inner_runs(void) {
-  int failures = 0;
-  struct message_record record = {.talk_count = 0};
+static int check_inner_run(const struct inner_case *line) {
+  struct expected_run expected = {.exit_code = CONSOLE_SUCCESS, .errors = line->errors};
+  expected.results = (line->inner_exit_code == CONSOLE_SUCCESS) ? "done.\n" : "";
+  struct message_record record = {.inner_exit_code = -1};
+  memcpy(record.inner_words, line->inner_words, sizeof(record.inner_words));
   struct capture capture;
-  start_capture(&capture);
   struct console *console = create_program(&record);
-  for (size_t i = 0; i < sizeof(inner_cases) / sizeof(inner_cases[0]); i++) {
-    const struct inner_case *line = &inner_cases[i];
-    memcpy(record.inner_words, line->inner_words, sizeof(record.inner_words));
-    record.inner_exit_code = -1;
-    int exit_code = run_captured(&capture, console, line->arguments);
-    const char *results = (line->inner_exit_code == CONSOLE_SUCCESS) ? "done.\n" : "";
-    int is_right = has_written(&capture, results, line->errors);
-    int is_ended_right = exit_code == CONSOLE_SUCCESS && record.inner_exit_code == line->inner_exit_code;
-    failures += unit_test_report(SUBJECT, is_ended_right != 0 && is_right != 0, line->name);
-    is_right = is_logger_empty();
-    failures += unit_test_report(SUBJECT, is_right, "nothing is left in the logger after both");
-  }
-  console_destroy(console);
+  start_capture(&capture, SUBJECT, console);
+  int is_right = run_and_compare(&capture, line->arguments, &expected);
+  end_capture(&capture);
+  int failures = unit_test_report(SUBJECT, is_right != 0 && record.inner_exit_code == line->inner_exit_code, line->name);
+  failures += check_empty_logger("nothing is left in the logger after both");
+  return failures;
+}
+
+/**
+ * Check that a command line which runs no command leaves nothing in the logger, and that
+ * its options are forgotten.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_idle_runs(void) {
+  const char *const refused_arguments[] = {"talk", "--zebra", "--verbose", NULL};
+  const char *const help_arguments[] = {"talk", "--verbose", "--help", NULL};
+  const struct expected_run refusal = {.exit_code = CONSOLE_INVALID, .error = "unknown option '--zebra'.", .usage = "photos talk [options] [<word>]"};
+  struct message_record record = {0};
+  struct capture capture;
+  struct console *console = create_program(&record);
+  start_capture(&capture, SUBJECT, console);
+  int failures = check_run(&capture, refused_arguments, &refusal, "a command line that is refused");
+  failures += check_empty_logger("a command line that is refused leaves nothing in the logger");
+  int exit_code = run_captured(&capture, help_arguments);
+  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS, "a help with --verbose");
+  failures += check_empty_logger("a help leaves nothing in the logger");
+  failures += check_run(&capture, talk_arguments, &normal_run, "a --verbose that was refused doesn't count for the next run");
   end_capture(&capture);
   return failures;
 }
@@ -500,73 +541,85 @@ static int check_inner_runs(void) {
  *   The number of checks that failed.
  */
 static int check_outside_command(void) {
-  const char *const refused_arguments[] = {"talk", "--zebra", "--verbose", NULL};
-  const char *const help_arguments[] = {"talk", "--verbose", "--help", NULL};
-  const char *const talk_arguments[] = {"talk", NULL};
-  struct message_record record = {.talk_count = 0};
+  struct message_record record = {0};
   struct capture capture;
-  start_capture(&capture);
   struct console *console = create_program(&record);
-  console_set_streams(console, capture.output, capture.error_output);
+  start_capture(&capture, SUBJECT, console);
   logger_log(LOGGER_ERROR, "main", "before the run");
-  int exit_code = run_captured(&capture, console, refused_arguments);
-  int is_right = has_error_and_usage(&capture, "unknown option '--zebra'.", "photos talk [options] [<word>]");
-  int failures = unit_test_report(SUBJECT, exit_code == CONSOLE_INVALID && is_right != 0, "no message is shown before a run");
-  is_right = is_logger_empty();
-  failures += unit_test_report(SUBJECT, is_right, "a command line that is refused leaves nothing in the logger");
-  exit_code = run_captured(&capture, console, help_arguments);
-  is_right = is_logger_empty();
-  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && is_right != 0, "a help leaves nothing in the logger");
-
-  exit_code = run_captured(&capture, console, talk_arguments);
+  int failures = check_run(&capture, talk_arguments, &normal_run, "no message is shown before a run");
   logger_log(LOGGER_ERROR, "main", "after the run");
-  long length = ftell(capture.error_output);
-  failures += unit_test_report(SUBJECT, (length == 0), "no message is shown after a run");
-  is_right = has_written(&capture, "done.\n", NORMAL_LINES);
-  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && is_right != 0, "a --verbose that was refused doesn't count for the next run");
-  int status = console_screen_set(&console->screen, 0, LOGGER_NOTICE);
-  failures += unit_test_report("console_screen_set()", (status == 0), "a screen that is off is turned off");
-  console_destroy(console);
+  int status = read_capture(&capture);
+  int is_silent = has_written(&capture, "", "");
+  failures += unit_test_report(SUBJECT, status == 0 && is_silent != 0, "no message is shown after a run");
   end_capture(&capture);
   return failures;
 }
 
 /**
- * Check a run while the logger has no place left, and one with a single place.
+ * Check that a screen which shows nothing can be turned off again.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_screen_off(void) {
+  struct console *console = console_create("photos", "1.2.0");
+  if (console == NULL) {
+    return unit_test_report("console_screen_set()", 0, "a console for the screen");
+  }
+  int status = console_screen_set(&console->screen, 0, LOGGER_NOTICE);
+  console_destroy(console);
+  return unit_test_report("console_screen_set()", status == 0, "a screen that is off is turned off");
+}
+
+/**
+ * Check a run while the logger has no place left.
  *
  * @return int
  *   The number of checks that failed.
  */
 static int check_full_logger(void) {
   const char *const verbose_arguments[] = {"talk", "--verbose", NULL};
-  const char *const talk_arguments[] = {"talk", NULL};
-  const char *const outer_arguments[] = {"outer", NULL};
+  const struct expected_run refusal = {.exit_code = CONSOLE_FAILURE, .error = NO_PLACE};
   struct logger_destination destinations[LOGGER_DESTINATION_LIMIT];
   struct level_counter counter = {{0}};
-  struct message_record record = {.talk_count = 0, .inner_words = {"talk", NULL, NULL}};
+  struct message_record record = {0};
   struct capture capture;
-  start_capture(&capture);
   struct console *console = create_program(&record);
-  size_t count = add_destinations(destinations, LOGGER_DESTINATION_LIMIT, &counter);
-  int exit_code = run_captured(&capture, console, verbose_arguments);
-  int is_right = has_only_error(&capture, NO_PLACE);
-  int failures = unit_test_report(SUBJECT, exit_code == CONSOLE_FAILURE && is_right != 0, "eight destinations before the run");
-  is_right = has_counted(&counter, 0);
-  failures += unit_test_report(SUBJECT, record.talk_count == 0 && is_right != 0, "the command doesn't run then");
+  start_capture(&capture, SUBJECT, console);
+  size_t added_count = add_destinations(destinations, LOGGER_DESTINATION_LIMIT, &counter);
+  int failures = check_run(&capture, verbose_arguments, &refusal, "eight destinations before the run");
+  int is_silent = has_counted(&counter, 0);
+  failures += unit_test_report(SUBJECT, record.talk_count == 0 && is_silent != 0, "the command doesn't run then");
+  size_t removed_count = remove_destinations(destinations, added_count);
+  failures += unit_test_report(SUBJECT, removed_count == LOGGER_DESTINATION_LIMIT, "the logger gives all eight back");
+  failures += check_run(&capture, talk_arguments, &normal_run, "the --verbose before is forgotten");
+  end_capture(&capture);
+  return failures;
+}
 
-  size_t removed_count = remove_destinations(destinations, 1);
-  exit_code = run_captured(&capture, console, talk_arguments);
-  is_right = has_written(&capture, "done.\n", NORMAL_LINES);
-  failures += unit_test_report(SUBJECT, removed_count == 1 && exit_code == CONSOLE_SUCCESS && is_right != 0, "seven destinations, and the --verbose before is forgotten");
-  is_right = has_counted(&counter, LOGGER_DESTINATION_LIMIT - 1);
-  failures += unit_test_report(SUBJECT, is_right, "each of the seven gets every message");
-  exit_code = run_captured(&capture, console, outer_arguments);
-  is_right = has_written(&capture, "done.\n", OUTER_NORMAL NORMAL_LINES OUTER_NORMAL);
-  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && is_right != 0, "a run inside a run needs one place only");
-  removed_count += remove_destinations(destinations + 1, count - 1);
-  is_right = is_logger_empty();
-  failures += unit_test_report(SUBJECT, removed_count == count && is_right != 0, "nothing is left in the logger at the end");
-  console_destroy(console);
+/**
+ * Check the runs while the logger has one place left.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_last_place(void) {
+  const char *const outer_arguments[] = {"outer", NULL};
+  const struct expected_run nested_run = {.results = "done.\n", .errors = OUTER_NORMAL NORMAL_LINES OUTER_NORMAL};
+  struct logger_destination destinations[LOGGER_DESTINATION_LIMIT - 1];
+  struct level_counter counter = {{0}};
+  struct message_record record = {.inner_words = {"talk", NULL, NULL}};
+  struct capture capture;
+  struct console *console = create_program(&record);
+  start_capture(&capture, SUBJECT, console);
+  size_t added_count = add_destinations(destinations, LOGGER_DESTINATION_LIMIT - 1, &counter);
+  int failures = check_run(&capture, talk_arguments, &normal_run, "seven destinations before the run");
+  int is_counted = has_counted(&counter, LOGGER_DESTINATION_LIMIT - 1);
+  failures += unit_test_report(SUBJECT, is_counted, "each of the seven gets every message");
+  failures += check_run(&capture, outer_arguments, &nested_run, "a run inside a run needs one place only");
+  size_t removed_count = remove_destinations(destinations, added_count);
+  failures += unit_test_report(SUBJECT, removed_count == LOGGER_DESTINATION_LIMIT - 1, "the logger gives all seven back");
+  failures += check_empty_logger("nothing is left in the logger at the end");
   end_capture(&capture);
   return failures;
 }
@@ -604,23 +657,19 @@ static int run_at_first_message(const struct logger_message *message, void *cont
  *   The number of checks that failed.
  */
 static int check_run_in_destination(void) {
-  const char *const arguments[] = {"talk", NULL};
-  struct message_record record = {.talk_count = 0};
+  const struct expected_run expected = {.results = "done.\n", .errors = "Error: " NO_PLACE "\n" NORMAL_LINES};
+  struct message_record record = {0};
   struct capture capture;
-  start_capture(&capture);
   struct console *console = create_program(&record);
+  start_capture(&capture, SUBJECT, console);
   struct running_destination running = {.console = console, .exit_code = -1};
   struct logger_destination destination = {.write_message = run_at_first_message, .context = &running, .lowest_level = LOGGER_DEBUG};
   int status = logger_add_destination(&destination);
-  int exit_code = run_captured(&capture, console, arguments);
+  int failures = check_run(&capture, talk_arguments, &expected, "a command goes on after a destination tried to run one");
   status += logger_remove_destination(&destination);
-  int is_right = has_written(&capture, "done.\n", "Error: " NO_PLACE "\n" NORMAL_LINES);
-  int failures = unit_test_report(SUBJECT, status == 0 && exit_code == CONSOLE_SUCCESS && is_right != 0, "a command goes on after a destination tried to run one");
-  int is_refused = running.exit_code == CONSOLE_FAILURE && record.talk_count == 1;
+  int is_refused = status == 0 && running.exit_code == CONSOLE_FAILURE && record.talk_count == 1;
   failures += unit_test_report(SUBJECT, is_refused, "a destination can't run a command");
-  is_right = is_logger_empty();
-  failures += unit_test_report(SUBJECT, is_right, "nothing is left in the logger after that");
-  console_destroy(console);
+  failures += check_empty_logger("nothing is left in the logger after that");
   end_capture(&capture);
   return failures;
 }
@@ -628,13 +677,14 @@ static int check_run_in_destination(void) {
 /** {@inheritdoc} */
 int run_messages_unit_tests(void) {
   int failures = check_levels();
-  failures += check_inner_runs();
-  failures += check_outside_command();
-  failures += check_full_logger();
-  failures += check_run_in_destination();
-  if (failures > 0) {
-    printf("%d checks of the messages of a run failed.\n", failures);
-    return EXIT_FAILURE;
+  for (size_t i = 0; i < sizeof(inner_cases) / sizeof(inner_cases[0]); i++) {
+    failures += check_inner_run(&inner_cases[i]);
   }
-  return EXIT_SUCCESS;
+  failures += check_idle_runs();
+  failures += check_outside_command();
+  failures += check_screen_off();
+  failures += check_full_logger();
+  failures += check_last_place();
+  failures += check_run_in_destination();
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

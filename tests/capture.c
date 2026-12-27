@@ -26,15 +26,58 @@
  *   0 on success; 1 when the file holds more than that, or can't go back to its start.
  */
 static int read_back(FILE *stream, char *text) {
-  long length = ftell(stream);
   text[0] = '\0';
+  long length = ftell(stream);
   if (length < 0 || length >= MAX_CAPTURE_LENGTH || fseek(stream, 0, SEEK_SET) != 0) {
-    printf("A run wrote more than there is room for, or it can't be read.\n");
     return 1;
   }
   size_t read_length = fread(text, 1, (size_t)length, stream);
   text[read_length] = '\0';
   return (fseek(stream, 0, SEEK_SET) == 0) ? 0 : 1;
+}
+
+/**
+ * Tell whether a capture has all of its streams.
+ *
+ * @param const struct capture *capture
+ *   The capture.
+ *
+ * @return int
+ *   1 when it has; otherwise 0.
+ */
+static int has_streams(const struct capture *capture) {
+  return capture->output != NULL && capture->error_output != NULL && capture->destination != NULL;
+}
+
+/**
+ * Let the console write to the streams of a capture, when both are there.
+ *
+ * @param struct capture *capture
+ *   The capture.
+ */
+static void connect_streams(struct capture *capture) {
+  if (capture->console != NULL && has_streams(capture)) {
+    console_set_streams(capture->console, capture->destination, capture->error_output);
+  }
+}
+
+/**
+ * Add a line to what stderr has to have.
+ *
+ * @param char *errors
+ *   What it has to have so far; MAX_CAPTURE_LENGTH bytes fit.
+ * @param const char *label
+ *   What stands in front of the line.
+ * @param const char *line
+ *   The line; NULL or empty for none.
+ */
+static void append_line(char *errors, const char *label, const char *line) {
+  if (line == NULL || line[0] == '\0') {
+    return;
+  }
+  append_text(errors, MAX_CAPTURE_LENGTH, label);
+  append_text(errors, MAX_CAPTURE_LENGTH, line);
+  append_text(errors, MAX_CAPTURE_LENGTH, "\n");
 }
 
 /**
@@ -76,34 +119,52 @@ static int copy_arguments(const char *const *arguments, char *line, char **argv)
 /** {@inheritdoc} */
 void append_text(char *text, size_t size, const char *addition) {
   size_t length = strlen(text);
-  snprintf(text + length, size - length, "%s", addition);
+  (void)snprintf(text + length, size - length, "%s", addition); // What has no room is left out.
 }
 
 /** {@inheritdoc} */
-void start_capture(struct capture *capture) {
+void start_capture(struct capture *capture, const char *subject, struct console *console) {
+  capture->subject = subject;
+  capture->console = console;
   capture->output = unit_test_open_text("", 0);
   capture->error_output = unit_test_open_text("", 0);
+  capture->destination = capture->output;
   capture->results[0] = '\0';
   capture->errors[0] = '\0';
+  connect_streams(capture);
 }
 
 /** {@inheritdoc} */
-int run_captured(struct capture *capture, struct console *console, const char *const *arguments) {
-  if (capture->output == NULL || capture->error_output == NULL) {
-    printf("A temporary file can't be made.\n");
-    return CAPTURE_PROBLEM;
+void send_results(struct capture *capture, FILE *stream) {
+  capture->destination = stream;
+  connect_streams(capture);
+}
+
+/** {@inheritdoc} */
+int read_capture(struct capture *capture) {
+  if (!has_streams(capture)) {
+    printf("A stream for the test can't be opened.\n");
+    return 1;
   }
+  int status = read_back(capture->output, capture->results);
+  status += read_back(capture->error_output, capture->errors);
+  if (status != 0) {
+    printf("A run wrote more than there is room for, or it can't be read.\n");
+    return 1;
+  }
+  return 0;
+}
+
+/** {@inheritdoc} */
+int run_captured(struct capture *capture, const char *const *arguments) {
   char line[MAX_LINE_LENGTH];
   char *argv[MAX_ARGUMENT_COUNT + 1];
   int argc = copy_arguments(arguments, line, argv);
-  if (argc == 0) {
+  if (argc == 0 || !has_streams(capture)) {
     return CAPTURE_PROBLEM;
   }
-  console_set_streams(console, capture->output, capture->error_output);
-  int exit_code = console_run(console, argc, argv);
-  int status = read_back(capture->output, capture->results);
-  status += read_back(capture->error_output, capture->errors);
-  return (status == 0) ? exit_code : CAPTURE_PROBLEM;
+  int exit_code = console_run(capture->console, argc, argv);
+  return (read_capture(capture) == 0) ? exit_code : CAPTURE_PROBLEM;
 }
 
 /** {@inheritdoc} */
@@ -116,34 +177,34 @@ int has_written(const struct capture *capture, const char *results, const char *
 }
 
 /** {@inheritdoc} */
-int has_only_error(const struct capture *capture, const char *error) {
-  return has_error_and_usage(capture, error, "");
+int run_and_compare(struct capture *capture, const char *const *arguments, const struct expected_run *expected) {
+  const char *results = (expected->results == NULL) ? "" : expected->results;
+  const char *first_errors = (expected->errors == NULL) ? "" : expected->errors;
+  char errors[MAX_CAPTURE_LENGTH] = "";
+  append_text(errors, sizeof(errors), first_errors);
+  append_line(errors, "Error: ", expected->error);
+  append_line(errors, "Usage: ", expected->usage);
+  int exit_code = run_captured(capture, arguments);
+  int is_written = has_written(capture, results, errors);
+  return exit_code == expected->exit_code && is_written != 0;
 }
 
 /** {@inheritdoc} */
-int has_error_and_usage(const struct capture *capture, const char *error, const char *usage) {
-  char expected[MAX_CAPTURE_LENGTH] = "";
-  const char *const error_parts[] = {"Error: ", error, "\n"};
-  const char *const usage_parts[] = {"Usage: ", usage, "\n"};
-  for (size_t i = 0; error[0] != '\0' && i < 3; i++) {
-    append_text(expected, sizeof(expected), error_parts[i]);
-  }
-  for (size_t i = 0; usage[0] != '\0' && i < 3; i++) {
-    append_text(expected, sizeof(expected), usage_parts[i]);
-  }
-  if (strcmp(capture->errors, expected) == 0 && capture->results[0] == '\0') {
-    return 1;
-  }
-  printf("It wrote \"%s\" as an error, and \"%s\" as a result.\n", capture->errors, capture->results);
-  return 0;
+int check_run(struct capture *capture, const char *const *arguments, const struct expected_run *expected, const char *name) {
+  int is_right = run_and_compare(capture, arguments, expected);
+  return unit_test_report(capture->subject, is_right, name);
 }
 
 /** {@inheritdoc} */
 void end_capture(struct capture *capture) {
+  console_destroy(capture->console);
+  if (capture->destination != NULL && capture->destination != capture->output) {
+    (void)fclose(capture->destination); // A full disk can't take the rest, which is no fault here.
+  }
   if (capture->output != NULL) {
-    fclose(capture->output);
+    (void)fclose(capture->output); // It was read already.
   }
   if (capture->error_output != NULL) {
-    fclose(capture->error_output);
+    (void)fclose(capture->error_output);
   }
 }

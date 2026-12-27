@@ -88,6 +88,14 @@ struct parser {
    * @var enum logger_level lowest_level.
    */
   enum logger_level lowest_level;
+
+  /**
+   * 1 when a value couldn't be read because there is no memory left: the command line
+   * isn't refused then. Otherwise 0.
+   *
+   * @var int is_memory_missing.
+   */
+  int is_memory_missing;
 };
 
 /**
@@ -110,6 +118,7 @@ static int refuse(struct parser *parser, enum console_refusal_kind kind, const c
   parser->refusal->text = text;
   parser->refusal->text_length = (text == NULL) ? 0 : strlen(text);
   parser->refusal->item = item;
+  parser->refusal->value_status = CONSOLE_VALUE_READ;
   parser->refusal->closest_name = NULL;
   return 1;
 }
@@ -228,12 +237,19 @@ static int read_library_option(struct parser *parser, const char *text, size_t l
  *   The value as it was written.
  *
  * @return int
- *   0 on success; 1 when the value is refused.
+ *   0 on success; 1 when the value is refused, or there is no memory left to read it.
  */
 static int add_value(struct parser *parser, const struct console_item *item, const char *text) {
   struct console_value *value = &parser->values[parser->value_count];
-  if (console_value_read(item, text, value) != 0) {
-    return refuse(parser, CONSOLE_REFUSAL_WRONG_VALUE, text, item);
+  enum console_value_status value_status = console_value_read(item, text, value);
+  if (value_status == CONSOLE_VALUE_NO_MEMORY) {
+    parser->is_memory_missing = 1;
+    return 1;
+  }
+  if (value_status != CONSOLE_VALUE_READ) {
+    int status = refuse(parser, CONSOLE_REFUSAL_WRONG_VALUE, text, item);
+    parser->refusal->value_status = value_status;
+    return status;
   }
   parser->value_count++;
   return 0;
@@ -555,7 +571,7 @@ static int allocate_values(struct parser *parser, struct console_input *input) {
  */
 static enum console_parse_result parse_arguments(struct parser *parser, struct console_input *input) {
   if (read_all(parser) != 0) {
-    return CONSOLE_PARSE_REFUSED;
+    return (parser->is_memory_missing != 0) ? CONSOLE_PARSE_NO_MEMORY : CONSOLE_PARSE_REFUSED;
   }
   group_values(parser, input);
   if (check_required(parser, input) != 0 || check_needs(parser, input) != 0) {

@@ -23,54 +23,52 @@ _Static_assert(SIZE_MAX == UINT64_MAX, "libconsole needs a size_t of 64 bits: st
 #define NUMBER_TEXT_SIZE 21
 
 /**
- * How a text was read as a number.
+ * Give the status of a value for what libstr found in its text.
+ *
+ * @param enum st_number_status status
+ *   What libstr found.
+ *
+ * @return enum console_value_status
+ *   The status of the value. The limits of the item aren't looked at yet.
  */
-enum number_result {
-
-  /**
-   * It is one.
-   */
-  NUMBER_READ,
-
-  /**
-   * It isn't one: it holds something else than digits, or nothing.
-   */
-  NUMBER_WRONG,
-
-  /**
-   * It is larger than the largest uint64_t, or than the largest double.
-   */
-  NUMBER_TOO_LARGE,
-
-  /**
-   * It isn't 0, and no double is that close to 0.
-   */
-  NUMBER_TOO_SMALL
-};
+static enum console_value_status find_status(enum st_number_status status) {
+  switch (status) {
+    case ST_NUMBER_READ:
+      return CONSOLE_VALUE_READ;
+    case ST_NUMBER_TOO_LARGE:
+      return CONSOLE_VALUE_TOO_LARGE;
+    case ST_NUMBER_NO_MEMORY:
+      return CONSOLE_VALUE_NO_MEMORY;
+    case ST_NUMBER_WRONG:
+    default:
+      return CONSOLE_VALUE_WRONG;
+  }
+}
 
 /**
- * Read a whole number.
+ * Read a whole number, and check it.
  *
+ * @param const struct console_item *item
+ *   The option.
  * @param const char *text
  *   The text.
  * @param uint64_t *number
- *   Receives the number, when it is one.
+ *   Receives the number, when the text is one.
  *
- * @return enum number_result
- *   What the text is.
+ * @return enum console_value_status
+ *   What came of it.
  */
-static enum number_result read_number(const char *text, uint64_t *number) {
-  size_t digit_count = strspn(text, DIGITS);
-  if (digit_count == 0 || text[digit_count] != '\0') {
-    return NUMBER_WRONG;
-  }
+static enum console_value_status read_number(const struct console_item *item, const char *text, uint64_t *number) {
+  size_t length = strlen(text);
   size_t result = 0;
-  // They are all digits, so only a number that is too large is refused here.
-  if (st_parse_size(text, digit_count, &result) != 0) {
-    return NUMBER_TOO_LARGE;
+  enum st_number_status number_status = st_parse_size(text, length, &result);
+  enum console_value_status status = find_status(number_status);
+  if (status != CONSOLE_VALUE_READ) {
+    return status;
   }
   *number = result;
-  return NUMBER_READ;
+  int is_inside = result >= item->minimum_number && result <= item->maximum_number;
+  return (is_inside != 0) ? CONSOLE_VALUE_READ : CONSOLE_VALUE_WRONG;
 }
 
 /**
@@ -89,33 +87,7 @@ static int is_written_as_0(const char *text) {
 }
 
 /**
- * Tell whether a text has the form of a decimal number, however large the number is.
- *
- * @param const char *text
- *   The text, which begins with a digit.
- *
- * @return int
- *   1 when digits, a point or none, and an exponent or none are all of it; otherwise 0.
- */
-static int has_decimal_form(const char *text) {
-  const char *rest = text + strspn(text, DIGITS);
-  if (rest[0] == '.') {
-    rest++;
-    rest += strspn(rest, DIGITS);
-  }
-  if (rest[0] != 'e' && rest[0] != 'E') {
-    return rest[0] == '\0';
-  }
-  rest++;
-  if (rest[0] == '+' || rest[0] == '-') {
-    rest++;
-  }
-  size_t digit_count = strspn(rest, DIGITS);
-  return digit_count > 0 && rest[digit_count] == '\0';
-}
-
-/**
- * Read a decimal number.
+ * Read a decimal number, and check it.
  *
  * st_parse_double() also takes a plus sign and ".5", so the first character is
  * checked here. And it gives 0 for a number that is too small for a double, such as
@@ -127,25 +99,26 @@ static int has_decimal_form(const char *text) {
  * @param const char *text
  *   The text.
  * @param double *number
- *   Receives the number, when it is one.
+ *   Receives the number, when the text is one.
  *
- * @return enum number_result
- *   What the text is.
+ * @return enum console_value_status
+ *   What came of it.
  */
-static enum number_result read_decimal(const struct console_item *item, const char *text, double *number) {
+static enum console_value_status read_decimal(const struct console_item *item, const char *text, double *number) {
   size_t sign_length = (text[0] == '-' && item->minimum_decimal < 0) ? 1 : 0;
-  const char *digits = text + sign_length;
-  if (strspn(digits, DIGITS) == 0 || !has_decimal_form(digits)) {
-    return NUMBER_WRONG;
+  if (strspn(&text[sign_length], DIGITS) == 0) {
+    return CONSOLE_VALUE_WRONG;
   }
-  // The form is right, so only a number that is too large is refused here.
-  if (st_parse_double(text, number) != 0) {
-    return NUMBER_TOO_LARGE;
+  enum st_number_status number_status = st_parse_double(text, number);
+  enum console_value_status status = find_status(number_status);
+  if (status != CONSOLE_VALUE_READ) {
+    return status;
   }
   if (*number == 0 && !is_written_as_0(text)) {
-    return NUMBER_TOO_SMALL;
+    return CONSOLE_VALUE_TOO_SMALL;
   }
-  return NUMBER_READ;
+  int is_inside = *number >= item->minimum_decimal && *number <= item->maximum_decimal;
+  return (is_inside != 0) ? CONSOLE_VALUE_READ : CONSOLE_VALUE_WRONG;
 }
 
 /**
@@ -198,18 +171,16 @@ static void write_limits(FILE *stream, const char *minimum, const char *maximum)
  *   Where the text goes.
  * @param const struct console_item *item
  *   The option.
- * @param const char *refused_text
- *   The value that was refused; empty when none was.
+ * @param enum console_value_status status
+ *   Why a value was refused; CONSOLE_VALUE_READ when none was.
  */
-static void describe_number(FILE *stream, const struct console_item *item, const char *refused_text) {
+static void describe_number(FILE *stream, const struct console_item *item, enum console_value_status status) {
   char minimum[NUMBER_TEXT_SIZE];
   char maximum[NUMBER_TEXT_SIZE];
   (void)snprintf(minimum, sizeof(minimum), "%" PRIu64, item->minimum_number);
   (void)snprintf(maximum, sizeof(maximum), "%" PRIu64, item->maximum_number);
   // Somebody who wrote a number that is larger than any has to see the largest one.
-  uint64_t number = 0;
-  enum number_result result = read_number(refused_text, &number);
-  int has_maximum = item->maximum_number < UINT64_MAX || result == NUMBER_TOO_LARGE;
+  int has_maximum = item->maximum_number < UINT64_MAX || status == CONSOLE_VALUE_TOO_LARGE;
   const char *shown_minimum = (item->minimum_number > 0) ? minimum : NULL;
   const char *shown_maximum = (has_maximum != 0) ? maximum : NULL;
   fputs("a whole number", stream);
@@ -224,10 +195,10 @@ static void describe_number(FILE *stream, const struct console_item *item, const
  *   Where the text goes.
  * @param const struct console_item *item
  *   The option.
- * @param const char *refused_text
- *   The value that was refused; empty when none was.
+ * @param enum console_value_status status
+ *   Why a value was refused; CONSOLE_VALUE_READ when none was.
  */
-static void describe_decimal(FILE *stream, const struct console_item *item, const char *refused_text) {
+static void describe_decimal(FILE *stream, const struct console_item *item, enum console_value_status status) {
   // Every number fits, also an infinite one, which is no limit.
   char minimum[ST_DOUBLE_TEXT_SIZE];
   char maximum[ST_DOUBLE_TEXT_SIZE];
@@ -237,12 +208,10 @@ static void describe_decimal(FILE *stream, const struct console_item *item, cons
   const char *shown_maximum = isfinite(item->maximum_decimal) ? maximum : NULL;
   fputs("a number", stream);
   write_limits(stream, shown_minimum, shown_maximum);
-  double number = 0;
-  enum number_result result = read_decimal(item, refused_text, &number);
-  if (result == NUMBER_TOO_SMALL) {
+  if (status == CONSOLE_VALUE_TOO_SMALL) {
     fputs(" that isn't too small for a double", stream);
   }
-  if (result == NUMBER_TOO_LARGE) {
+  if (status == CONSOLE_VALUE_TOO_LARGE) {
     fputs(" that isn't too large for a double", stream);
   }
 }
@@ -265,69 +234,31 @@ static void describe_choices(FILE *stream, const struct console_item *item) {
   }
 }
 
-/**
- * Read the text of a value as a whole number, and check it.
- *
- * @param const struct console_item *item
- *   The option.
- * @param struct console_value *value
- *   The value with its text. It receives the number.
- *
- * @return int
- *   0 on success; 1 when it is none, or not between the limits.
- */
-static int read_number_value(const struct console_item *item, struct console_value *value) {
-  if (read_number(value->text, &value->number) != NUMBER_READ) {
-    return 1;
-  }
-  int is_inside = value->number >= item->minimum_number && value->number <= item->maximum_number;
-  return (is_inside != 0) ? 0 : 1;
-}
-
-/**
- * Read the text of a value as a decimal number, and check it.
- *
- * @param const struct console_item *item
- *   The option.
- * @param struct console_value *value
- *   The value with its text. It receives the number.
- *
- * @return int
- *   0 on success; 1 when it is none, or not between the limits.
- */
-static int read_decimal_value(const struct console_item *item, struct console_value *value) {
-  if (read_decimal(item, value->text, &value->decimal) != NUMBER_READ) {
-    return 1;
-  }
-  int is_inside = value->decimal >= item->minimum_decimal && value->decimal <= item->maximum_decimal;
-  return (is_inside != 0) ? 0 : 1;
-}
-
 /** {@inheritdoc} */
-int console_value_read(const struct console_item *item, const char *text, struct console_value *value) {
+enum console_value_status console_value_read(const struct console_item *item, const char *text, struct console_value *value) {
   *value = (struct console_value){.item = item, .text = text};
   switch (item->kind) {
     case CONSOLE_ITEM_NUMBER:
-      return read_number_value(item, value);
+      return read_number(item, text, &value->number);
     case CONSOLE_ITEM_DECIMAL:
-      return read_decimal_value(item, value);
+      return read_decimal(item, text, &value->decimal);
     case CONSOLE_ITEM_CHOICE:
-      return is_choice(item, text) ? 0 : 1;
+      return is_choice(item, text) ? CONSOLE_VALUE_READ : CONSOLE_VALUE_WRONG;
     case CONSOLE_ITEM_TEXT:
     case CONSOLE_ITEM_FLAG:
     default:
-      return (text[0] == '\0') ? 1 : 0;
+      return (text[0] == '\0') ? CONSOLE_VALUE_WRONG : CONSOLE_VALUE_READ;
   }
 }
 
 /** {@inheritdoc} */
-void console_value_describe(FILE *stream, const struct console_item *item, const char *refused_text) {
+void console_value_describe(FILE *stream, const struct console_item *item, enum console_value_status status) {
   switch (item->kind) {
     case CONSOLE_ITEM_NUMBER:
-      describe_number(stream, item, refused_text);
+      describe_number(stream, item, status);
       break;
     case CONSOLE_ITEM_DECIMAL:
-      describe_decimal(stream, item, refused_text);
+      describe_decimal(stream, item, status);
       break;
     case CONSOLE_ITEM_CHOICE:
       describe_choices(stream, item);

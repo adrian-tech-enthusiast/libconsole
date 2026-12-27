@@ -147,7 +147,7 @@ static void write_notes(FILE *stream, const struct console_item *item) {
   }
   if (has_value_note(item)) {
     write_note(stream, &note_count, "");
-    console_value_describe(stream, item, "");
+    console_value_describe(stream, item, CONSOLE_VALUE_READ);
   }
   if (item->needed_item != NULL) {
     write_note(stream, &note_count, "needs --");

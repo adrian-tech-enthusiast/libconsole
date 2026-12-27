@@ -75,16 +75,28 @@ static int check_copies(void) {
   if (console == NULL) {
     return unit_test_report(SUBJECT, 0, "a console is created");
   }
-  int failures = unit_test_report(SUBJECT, 1, "a console is created");
   // What the program does with its texts afterwards doesn't reach the console.
   name[0] = 'X';
   version[0] = 'X';
-  int is_name_kept = (strcmp(console->name, "photos") == 0);
-  failures += unit_test_report(SUBJECT, is_name_kept, "the name is a copy");
-  int is_version_kept = (strcmp(console->version, "1.2.0") == 0);
-  failures += unit_test_report(SUBJECT, is_version_kept, "the version is a copy");
+  int failures = unit_test_text("the name that console_create() copied", console->name, "photos");
+  failures += unit_test_text("the version that console_create() copied", console->version, "1.2.0");
+  console_destroy(console);
+  return failures;
+}
+
+/**
+ * Check where a new console writes.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_streams(void) {
+  struct console *console = console_create("photos", "1.2.0");
+  if (console == NULL) {
+    return unit_test_report(SUBJECT, 0, "a console is created");
+  }
   int are_streams_right = console->output == stdout && console->error_output == stderr;
-  failures += unit_test_report(SUBJECT, are_streams_right, "it writes to stdout and stderr");
+  int failures = unit_test_report(SUBJECT, are_streams_right, "it writes to stdout and stderr");
   int is_screen_right = console->screen.stream.stream == stderr && console->screen.is_on == 0;
   failures += unit_test_report(SUBJECT, is_screen_right, "it shows messages on stderr, and only during a run");
   console_destroy(console);
@@ -95,41 +107,37 @@ static int check_copies(void) {
  * Check that a text that is missing is a mistake, which every run reports: also after more
  * was described, for the help and for the version.
  *
+ * @param const struct mistake_case *line
+ *   The texts.
+ *
  * @return int
  *   The number of checks that failed.
  */
-static int check_mistakes(void) {
+static int check_mistake(const struct mistake_case *line) {
   const char *const lines[][2] = {{"show", NULL}, {"--help", NULL}, {"--version", NULL}, {NULL}};
-  int failures = 0;
+  const struct expected_run expected = {.exit_code = CONSOLE_FAILURE, .error = line->error};
   struct capture capture;
-  start_capture(&capture);
-  for (size_t i = 0; i < sizeof(mistake_cases) / sizeof(mistake_cases[0]); i++) {
-    struct console *console = console_create(mistake_cases[i].name, mistake_cases[i].version);
-    int is_right = (console != NULL);
-    // The run reports a command that can't be added.
-    (void)console_add_command(console, "show", "does nothing", NULL, NULL);
-    for (size_t j = 0; j < sizeof(lines) / sizeof(lines[0]); j++) {
-      int exit_code = run_captured(&capture, console, lines[j]);
-      int has_error = has_only_error(&capture, mistake_cases[i].error);
-      is_right = is_right != 0 && exit_code == CONSOLE_FAILURE && has_error != 0;
-    }
-    failures += unit_test_report(SUBJECT, is_right, mistake_cases[i].description);
-    console_destroy(console);
+  struct console *console = console_create(line->name, line->version);
+  start_capture(&capture, SUBJECT, console);
+  // The run reports a command that can't be added.
+  (void)console_add_command(console, "show", "does nothing", NULL, NULL);
+  int right_count = 0;
+  for (size_t i = 0; i < sizeof(lines) / sizeof(lines[0]); i++) {
+    right_count += run_and_compare(&capture, lines[i], &expected);
   }
   end_capture(&capture);
-  return failures;
+  return unit_test_report(SUBJECT, console != NULL && right_count == 4, line->description);
 }
 
 /** {@inheritdoc} */
 int run_console_unit_tests(void) {
   int failures = check_copies();
-  failures += check_mistakes();
+  failures += check_streams();
+  for (size_t i = 0; i < sizeof(mistake_cases) / sizeof(mistake_cases[0]); i++) {
+    failures += check_mistake(&mistake_cases[i]);
+  }
   // This returns only when NULL is taken for nothing to free.
   console_destroy(NULL);
   failures += unit_test_report(SUBJECT, 1, "destroying NULL does nothing");
-  if (failures > 0) {
-    printf("%d checks of console_create() failed.\n", failures);
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

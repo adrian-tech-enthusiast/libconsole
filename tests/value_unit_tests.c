@@ -290,91 +290,93 @@ static int see_decimal(struct console *console, const struct console_input *inpu
  * can start it.
  *
  * @param struct capture *capture
- *   The capture.
- * @param struct console *console
- *   The console, whose command "read" has the option "value".
+ *   The capture of a console whose command "read" has the option "value".
  * @param const char *text
  *   The value.
  * @param const char *need
  *   What the option needs, when it refuses the value; otherwise empty.
- * @param const struct seen_number *seen
- *   What the command got.
- * @param const char *value_usage
+ * @param const char *usage
  *   The usage line that follows when the value is refused.
  *
  * @return int
  *   1 when the value was taken or refused as expected; otherwise 0.
  */
-static int run_value(struct capture *capture, struct console *console, const char *text, const char *need, const struct seen_number *seen, const char *value_usage) {
+static int run_value(struct capture *capture, const char *text, const char *need, const char *usage) {
   char option[64];
-  char error[192] = "";
-  const char *usage = "";
-  snprintf(option, sizeof(option), "--value=%s", text);
-  if (need[0] != '\0') {
-    snprintf(error, sizeof(error), "--value needs %s, not '%s'.", need, text);
-    usage = value_usage;
-  }
+  (void)snprintf(option, sizeof(option), "--value=%s", text); // Every text of the tables fits.
   const char *const arguments[] = {"read", option, NULL};
-  int exit_code = run_captured(capture, console, arguments);
-  int is_error_right = has_error_and_usage(capture, error, usage);
-  int is_taken = exit_code == CONSOLE_SUCCESS && seen->run_count == 1;
-  int is_refused = exit_code == CONSOLE_INVALID && seen->run_count == 0;
-  return is_error_right != 0 && ((need[0] == '\0') ? is_taken : is_refused);
+  struct expected_run expected = {.exit_code = CONSOLE_SUCCESS};
+  if (need[0] == '\0') {
+    return run_and_compare(capture, arguments, &expected);
+  }
+  char error[192];
+  (void)snprintf(error, sizeof(error), "--value needs %s, not '%s'.", need, text); // A cut text isn't what comes out.
+  expected = (struct expected_run){.exit_code = CONSOLE_INVALID, .error = error, .usage = usage};
+  return run_and_compare(capture, arguments, &expected);
 }
 
 /**
- * Check the whole numbers.
+ * Check a whole number.
+ *
+ * @param const struct number_case *line
+ *   The number.
  *
  * @return int
  *   The number of checks that failed.
  */
-static int check_numbers(void) {
-  int failures = 0;
+static int check_number(const struct number_case *line) {
+  struct seen_number seen = {0};
   struct capture capture;
-  start_capture(&capture);
-  size_t case_count = sizeof(number_cases) / sizeof(number_cases[0]);
-  for (size_t i = 0; i < case_count; i++) {
-    const struct number_case *line = &number_cases[i];
-    struct seen_number seen = {0};
-    struct console *console = console_create("photos", "1.2.0");
-    struct console_command *command = console_add_command(console, "read", "reads a number", see_number, &seen);
-    console_add_number_option(command, &(struct console_option){.name = "value", .value_name = "n", .description = "a number", .use = CONSOLE_REQUIRED}, line->minimum, line->maximum);
-    int is_right = run_value(&capture, console, line->text, line->need, &seen, "photos read --value <n> [options]");
-    console_destroy(console);
-    char name[128];
-    snprintf(name, sizeof(name), "'%s' from %" PRIu64 " to %" PRIu64, line->text, line->minimum, line->maximum);
-    failures += unit_test_report(SUBJECT, is_right != 0 && seen.number == line->number, name);
-  }
+  struct console *console = console_create("photos", "1.2.0");
+  start_capture(&capture, SUBJECT, console);
+  struct console_command *command = console_add_command(console, "read", "reads a number", see_number, &seen);
+  console_add_number_option(command, &(struct console_option){.name = "value", .value_name = "n", .description = "a number", .use = CONSOLE_REQUIRED}, line->minimum, line->maximum);
+  int is_ended_right = run_value(&capture, line->text, line->need, "photos read --value <n> [options]");
   end_capture(&capture);
-  return failures;
+  int expected_run_count = (line->need[0] == '\0') ? 1 : 0;
+  int is_seen_right = seen.run_count == expected_run_count && seen.number == line->number;
+  char name[128];
+  (void)snprintf(name, sizeof(name), "'%s' from %" PRIu64 " to %" PRIu64, line->text, line->minimum, line->maximum);
+  return unit_test_report(SUBJECT, is_ended_right != 0 && is_seen_right != 0, name);
 }
 
 /**
- * Check the decimal numbers.
+ * Check a decimal number: the command gets the same one to the last digit, because nothing
+ * is rounded on the way.
+ *
+ * @param const struct decimal_case *line
+ *   The number.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_decimal(const struct decimal_case *line) {
+  struct seen_number seen = {0};
+  struct capture capture;
+  struct console *console = console_create("photos", "1.2.0");
+  start_capture(&capture, SUBJECT, console);
+  struct console_command *command = console_add_command(console, "read", "reads a number", see_decimal, &seen);
+  console_add_decimal_option(command, &(struct console_option){.name = "value", .value_name = "x", .description = "a number", .use = CONSOLE_REQUIRED}, line->minimum, line->maximum);
+  int is_ended_right = run_value(&capture, line->text, line->need, "photos read --value <x> [options]");
+  end_capture(&capture);
+  int expected_run_count = (line->need[0] == '\0') ? 1 : 0;
+  int is_seen_right = seen.run_count == expected_run_count && seen.decimal <= line->number && seen.decimal >= line->number;
+  char name[128];
+  (void)snprintf(name, sizeof(name), "'%s' from %g to %g", line->text, line->minimum, line->maximum);
+  return unit_test_report(SUBJECT, is_ended_right != 0 && is_seen_right != 0, name);
+}
+
+/**
+ * Check every decimal number.
  *
  * @return int
  *   The number of checks that failed.
  */
 static int check_decimals(void) {
   int failures = 0;
-  struct capture capture;
-  start_capture(&capture);
-  size_t case_count = sizeof(decimal_cases) / sizeof(decimal_cases[0]);
-  for (size_t i = 0; i < case_count; i++) {
-    const struct decimal_case *line = &decimal_cases[i];
-    struct seen_number seen = {0};
-    struct console *console = console_create("photos", "1.2.0");
-    struct console_command *command = console_add_command(console, "read", "reads a number", see_decimal, &seen);
-    console_add_decimal_option(command, &(struct console_option){.name = "value", .value_name = "x", .description = "a number", .use = CONSOLE_REQUIRED}, line->minimum, line->maximum);
-    int is_right = run_value(&capture, console, line->text, line->need, &seen, "photos read --value <x> [options]");
-    console_destroy(console);
-    char name[128];
-    snprintf(name, sizeof(name), "'%s' from %g to %g", line->text, line->minimum, line->maximum);
-    // The same number to the last digit: nothing is rounded on the way.
-    int is_number_right = seen.decimal <= line->number && seen.decimal >= line->number;
-    failures += unit_test_report(SUBJECT, is_right != 0 && is_number_right != 0, name);
+  for (size_t i = 0; i < sizeof(decimal_cases) / sizeof(decimal_cases[0]); i++) {
+    failures += check_decimal(&decimal_cases[i]);
   }
-  end_capture(&capture);
   return failures;
 }
 
@@ -400,13 +402,12 @@ static int check_language(const char *language) {
 
 /** {@inheritdoc} */
 int run_value_unit_tests(void) {
-  int failures = check_numbers();
+  int failures = 0;
+  for (size_t i = 0; i < sizeof(number_cases) / sizeof(number_cases[0]); i++) {
+    failures += check_number(&number_cases[i]);
+  }
   failures += check_decimals();
   failures += check_language("es_ES.utf8");
   failures += check_language("ps_AF.utf8");
-  if (failures > 0) {
-    printf("%d checks of the numbers failed.\n", failures);
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

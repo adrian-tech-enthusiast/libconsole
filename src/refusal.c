@@ -85,7 +85,7 @@ static void write_unknown(FILE *stream, const struct console_refusal *refusal, c
 static void write_wrong_value(FILE *stream, const struct console_refusal *refusal) {
   write_name(stream, refusal->item);
   fputs(" needs ", stream);
-  console_value_describe(stream, refusal->item, refusal->text);
+  console_value_describe(stream, refusal->item, refusal->value_status);
   // A text is refused only when it is empty, so there is nothing to quote.
   if (refusal->item->kind != CONSOLE_ITEM_TEXT) {
     fputs(", not ", stream);

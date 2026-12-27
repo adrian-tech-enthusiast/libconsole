@@ -143,8 +143,8 @@ struct console_option {
   const char *description;
 
   /**
-   * How many times it is given. When an option that isn't repeated is given again, the
-   * last one counts.
+   * How many times it is given; CONSOLE_OPTIONAL when it is left out here. When an option
+   * that isn't repeated is given again, the last one counts.
    *
    * @var enum console_use use.
    */
@@ -172,7 +172,7 @@ struct console_argument {
   const char *description;
 
   /**
-   * How many times it is given.
+   * How many times it is given; CONSOLE_OPTIONAL when it is left out here.
    *
    * @var enum console_use use.
    */

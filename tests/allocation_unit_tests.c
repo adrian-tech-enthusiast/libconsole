@@ -3,44 +3,52 @@
  * @brief Test what the library does when there is no memory.
  */
 
+#include <locale.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <test.h>
 #include "../include/console.h"
-#include "../src/output.h"
 #include "../src/structs.h"
 #include "allocation_unit_tests.h"
 #include "capture.h"
 #include "sample_program.h"
+#include "test_memory.h"
 
 /**
- * The room for what is said about one job.
+ * The function that most of these tests check.
+ */
+#define SUBJECT "console_run()"
+
+/**
+ * What stderr gets when there is no memory left.
+ */
+#define NO_MEMORY "Error: there is no memory left.\n"
+
+/**
+ * The room for the name of a check.
  */
 #define MAX_NAME_LENGTH 128
 
 /**
- * The rows of the table that is printed.
+ * The rows of the table that is printed: with its cells it has more elements than a new
+ * list has room for.
  */
 #define TABLE_ROW_COUNT 9
 
 /**
- * How a job can end.
+ * What the table prints.
  */
-enum job_result {
-  JOB_DONE,
-  JOB_REFUSED,
-  JOB_WRONG
-};
+#define TABLE_TEXT "A  B\n-  -\n1\n1\n1\n1\n1\n1\n1\n1\n1\n"
 
 /**
- * One job that allocates.
+ * One job that asks for memory.
  */
 struct allocating_job {
 
   /**
-   * The function that allocates.
+   * The function that asks.
    *
    * @var const char *subject.
    */
@@ -54,12 +62,12 @@ struct allocating_job {
   const char *name;
 
   /**
-   * Does the job, and frees everything. JOB_REFUSED says that memory was missing
-   * and that the library reported it as its header says.
+   * Does the job, and frees everything. ALLOCATOR_JOB_FAILED says that memory was missing,
+   * and that the library reported it as its header says. It takes no context.
    *
-   * @var enum job_result (*run)(void).
+   * @var allocator_job run.
    */
-  enum job_result (*run)(void);
+  allocator_job run;
 
   /**
    * How often the job asks for memory.
@@ -67,202 +75,272 @@ struct allocating_job {
    * @var size_t call_count.
    */
   size_t call_count;
+
+  /**
+   * The language that the program has during the job, as setlocale() takes it.
+   *
+   * @var const char *language.
+   */
+  const char *language;
 };
+
+/**
+ * Tell how a job ended by what it wrote.
+ *
+ * @param const struct capture *capture
+ *   What it wrote.
+ * @param const char *results
+ *   What stdout has to have when there was enough memory.
+ *
+ * @return enum allocator_job_result
+ *   ALLOCATOR_JOB_FAILED for no result and one error that says so.
+ */
+static enum allocator_job_result find_job_result(const struct capture *capture, const char *results) {
+  if (strcmp(capture->results, results) == 0 && capture->errors[0] == '\0') {
+    return ALLOCATOR_JOB_DONE;
+  }
+  int is_reported = capture->results[0] == '\0' && strcmp(capture->errors, NO_MEMORY) == 0;
+  return (is_reported != 0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+}
 
 /**
  * Create a console, and compare its two texts with the right ones.
  *
- * @return enum job_result
+ * @param void *context
+ *   Not used.
+ *
+ * @return enum allocator_job_result
  *   How the job ended.
  */
-static enum job_result create_console(void) {
+static enum allocator_job_result create_console(void *context) {
+  (void)context;
   struct console *console = console_create("photos", "1.2.0");
   if (console == NULL) {
-    return JOB_REFUSED;
+    return ALLOCATOR_JOB_FAILED;
   }
-  int is_name_right = (strcmp(console->name, "photos") == 0);
-  int is_version_right = (strcmp(console->version, "1.2.0") == 0);
+  int is_right = strcmp(console->name, "photos") == 0 && strcmp(console->version, "1.2.0") == 0;
   console_destroy(console);
-  return (is_name_right != 0 && is_version_right != 0) ? JOB_DONE : JOB_WRONG;
+  return (is_right != 0) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
 }
 
 /**
- * Describe the sample program, and run one of its commands. A description that
- * lacks memory keeps that as its mistake, and the run reports it.
+ * Describe the sample program, and run one of its commands with a decimal number. A
+ * description that lacks memory keeps that as its mistake, and the run reports it.
  *
- * @return enum job_result
+ * @param void *context
+ *   Not used.
+ *
+ * @return enum allocator_job_result
  *   How the job ended.
  */
-static enum job_result describe_and_run(void) {
-  const char *const arguments[] = {"list", "here", "--depth", "2", NULL};
+static enum allocator_job_result describe_and_run(void *context) {
+  (void)context;
+  const char *const arguments[] = {"list", "here", "--scale", "0.5", NULL};
   struct sample_record record;
   struct console *console = create_sample_program(&record);
   if (console == NULL) {
-    return JOB_REFUSED;
+    return ALLOCATOR_JOB_FAILED;
   }
   struct capture capture;
-  start_capture(&capture);
-  int exit_code = run_captured(&capture, console, arguments);
-  enum job_result result = JOB_WRONG;
-  if (exit_code == CONSOLE_SUCCESS && record.run_count == 1) {
-    result = JOB_DONE;
-  } else if (exit_code == CONSOLE_FAILURE && record.run_count == 0) {
-    int is_error_right = has_only_error(&capture, "there is no memory left.");
-    result = (is_error_right != 0) ? JOB_REFUSED : JOB_WRONG;
-  } else {
-    // Any other end is wrong.
-  }
-  console_destroy(console);
+  start_capture(&capture, SUBJECT, console);
+  int exit_code = run_captured(&capture, arguments);
+  enum allocator_job_result result = find_job_result(&capture, "");
   end_capture(&capture);
-  return result;
+  // The command ran when there was enough memory, and only then.
+  int is_done = result == ALLOCATOR_JOB_DONE && exit_code == CONSOLE_SUCCESS && record.run_count == 1;
+  int is_failed = result == ALLOCATOR_JOB_FAILED && exit_code == CONSOLE_FAILURE && record.run_count == 0;
+  return (is_done != 0 || is_failed != 0) ? result : ALLOCATOR_JOB_WRONG;
 }
 
 /**
- * Create, fill, print and free a table of two columns, with more cells than a new
- * list has room for.
+ * Print a table of two columns, whose second one is empty.
  *
- * @return enum job_result
- *   How the job ended.
+ * @param struct console *console
+ *   The console.
  */
-static enum job_result print_table(void) {
+static void print_rows(struct console *console) {
   const char *const header[] = {"A", "B"};
-  char expected[MAX_CAPTURE_LENGTH] = "A  B\n-  -\n";
-  struct console *console = console_create("photos", "1.2.0");
-  if (console == NULL) {
-    return JOB_REFUSED;
-  }
-  struct capture capture;
-  start_capture(&capture);
-  console_set_streams(console, capture.output, capture.error_output);
   struct console_table *table = console_table_create(console, header, 2);
   for (size_t i = 0; i < TABLE_ROW_COUNT; i++) {
     console_table_add(table, "1", 1);
     console_table_add(table, "", 0);
-    append_text(expected, sizeof(expected), "1\n");
   }
   console_table_print(table);
   console_table_destroy(table);
-  // It printed the whole table, or nothing of it and one error.
-  size_t length = strlen(expected);
-  int is_printed = unit_test_stream_holds(capture.output, expected, length);
-  int is_silent = unit_test_stream_holds(capture.error_output, "", 0);
-  int is_empty = unit_test_stream_holds(capture.output, "", 0);
-  int is_reported = unit_test_stream_holds(capture.error_output, "Error: there is no memory left.\n", 32);
-  console_destroy(console);
-  end_capture(&capture);
-  if (is_printed != 0 && is_silent != 0) {
-    return JOB_DONE;
+}
+
+/**
+ * Create, fill, print and free a table. It prints the whole table, or nothing of it and
+ * one error.
+ *
+ * @param void *context
+ *   Not used.
+ *
+ * @return enum allocator_job_result
+ *   How the job ended.
+ */
+static enum allocator_job_result print_table(void *context) {
+  (void)context;
+  struct console *console = console_create("photos", "1.2.0");
+  if (console == NULL) {
+    return ALLOCATOR_JOB_FAILED;
   }
-  return (is_empty != 0 && is_reported != 0) ? JOB_REFUSED : JOB_WRONG;
+  struct capture capture;
+  start_capture(&capture, "console_table_print()", console);
+  print_rows(console);
+  int status = read_capture(&capture);
+  enum allocator_job_result result = find_job_result(&capture, TABLE_TEXT);
+  end_capture(&capture);
+  return (status == 0) ? result : ALLOCATOR_JOB_WRONG;
+}
+
+/**
+ * Check that a job gives its result, and count its requests for memory.
+ *
+ * @param const struct allocating_job *job
+ *   The job.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_whole_job(const struct allocating_job *job) {
+  const struct allocator_counter *counter = test_memory_counter();
+  size_t earlier_call_count = allocator_counter_calls(counter);
+  enum allocator_job_result result = job->run(NULL);
+  size_t call_count = allocator_counter_calls(counter) - earlier_call_count;
+  char name[MAX_NAME_LENGTH];
+  (void)snprintf(name, sizeof(name), "%s: %zu requests for memory of %zu", job->name, call_count, job->call_count);
+  return unit_test_report(job->subject, result == ALLOCATOR_JOB_DONE && call_count == job->call_count, name);
+}
+
+/**
+ * Check that a job reports each request that fails alone.
+ *
+ * @param const struct allocating_job *job
+ *   The job.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_single_failures(const struct allocating_job *job) {
+  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter_report report = allocator_counter_fail_each(counter, job->run, NULL, job->call_count + 1);
+  char name[MAX_NAME_LENGTH];
+  (void)snprintf(name, sizeof(name), "%s: each request fails alone (%zu wrong, the first is %zu)", job->name, report.wrong_count, report.first_wrong);
+  return unit_test_report(job->subject, report.wrong_count == 0 && report.failed_count == job->call_count, name);
+}
+
+/**
+ * Check that a job reports each request that fails together with all after it, and leaves
+ * no block.
+ *
+ * @param const struct allocating_job *job
+ *   The job.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_last_failures(const struct allocating_job *job) {
+  struct allocator_counter *counter = test_memory_counter();
+  size_t block_count = allocator_counter_blocks(counter);
+  size_t wrong_count = 0;
+  for (size_t request = 1; request <= job->call_count; request++) {
+    allocator_counter_fail_from(counter, request);
+    enum allocator_job_result result = job->run(NULL);
+    allocator_counter_fail_none(counter);
+    wrong_count += result != ALLOCATOR_JOB_FAILED || allocator_counter_blocks(counter) != block_count;
+  }
+  char name[MAX_NAME_LENGTH];
+  (void)snprintf(name, sizeof(name), "%s: each request fails with all after it (%zu wrong)", job->name, wrong_count);
+  return unit_test_report(job->subject, wrong_count == 0, name);
+}
+
+/**
+ * Do one job in its language, with enough memory and with too little.
+ *
+ * @param const struct allocating_job *job
+ *   The job.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_job(const struct allocating_job *job) {
+  if (setlocale(LC_ALL, job->language) == NULL) {
+    return unit_test_report(job->subject, 0, "the language isn't on this machine");
+  }
+  int failures = check_whole_job(job);
+  failures += check_single_failures(job);
+  failures += check_last_failures(job);
+  (void)setlocale(LC_ALL, "C"); // Every machine has this one.
+  return failures;
 }
 
 /**
  * Check that a console works again after a run that had no memory.
  *
- * @param struct allocator_counter *counter
- *   The counter that is set as the allocator.
- *
  * @return int
  *   The number of checks that failed.
  */
-static int check_run_after_failure(struct allocator_counter *counter) {
+static int check_run_after_failure(void) {
   const char *const arguments[] = {"list", "here", NULL};
-  struct capture capture;
+  struct allocator_counter *counter = test_memory_counter();
   struct sample_record record;
-  start_capture(&capture);
+  struct capture capture;
   struct console *console = create_sample_program(&record);
+  start_capture(&capture, SUBJECT, console);
   allocator_counter_fail_from(counter, 1);
-  int failed_code = run_captured(&capture, console, arguments);
+  int failed_code = run_captured(&capture, arguments);
   allocator_counter_fail_none(counter);
-  int exit_code = run_captured(&capture, console, arguments);
-  console_destroy(console);
+  int exit_code = run_captured(&capture, arguments);
   end_capture(&capture);
   int is_right = failed_code == CONSOLE_FAILURE && exit_code == CONSOLE_SUCCESS && record.run_count == 1;
-  return unit_test_report("console_run()", is_right, "a run after one without memory");
+  return unit_test_report(SUBJECT, is_right, "a run after one without memory");
 }
 
 /**
  * Check that the help and the refusal of a command need no memory.
  *
- * @param struct allocator_counter *counter
- *   The counter that is set as the allocator.
- *
  * @return int
  *   The number of checks that failed.
  */
-static int check_help_without_memory(struct allocator_counter *counter) {
+static int check_help_without_memory(void) {
   const char *const help_arguments[] = {"--help", NULL};
   const char *const command_arguments[] = {"resize", "--width", "x", "--help", NULL};
   const char *const wrong_arguments[] = {"rezise", NULL};
-  struct capture capture;
+  const struct expected_run refusal = {.exit_code = CONSOLE_INVALID, .error = "unknown command 'rezise'. Did you mean 'resize'?", .usage = SAMPLE_USAGE};
+  struct allocator_counter *counter = test_memory_counter();
   struct sample_record record;
-  start_capture(&capture);
+  struct capture capture;
   struct console *console = create_sample_program(&record);
+  start_capture(&capture, SUBJECT, console);
   allocator_counter_fail_from(counter, 1);
-  int help_code = run_captured(&capture, console, help_arguments);
-  int command_code = run_captured(&capture, console, command_arguments);
-  int wrong_code = run_captured(&capture, console, wrong_arguments);
+  int help_code = run_captured(&capture, help_arguments);
+  int command_code = run_captured(&capture, command_arguments);
+  int is_refused = run_and_compare(&capture, wrong_arguments, &refusal);
   allocator_counter_fail_none(counter);
-  int is_refused = has_error_and_usage(&capture, "unknown command 'rezise'. Did you mean 'resize'?", SAMPLE_USAGE);
-  console_destroy(console);
   end_capture(&capture);
-  int is_right = help_code == CONSOLE_SUCCESS && command_code == CONSOLE_SUCCESS && wrong_code == CONSOLE_INVALID;
-  return unit_test_report("console_run()", is_right != 0 && is_refused != 0, "the help and an unknown command need no memory");
-}
-
-/**
- * Do one job with enough memory, and then with each of its allocations failing.
- *
- * @param const struct allocating_job *job
- *   The job.
- * @param struct allocator_counter *counter
- *   The counter that is set as the allocator. It has no block now.
- *
- * @return int
- *   The number of checks that failed: 0 or 1.
- */
-static int check_job(const struct allocating_job *job, struct allocator_counter *counter) {
-  size_t earlier_call_count = allocator_counter_calls(counter);
-  enum job_result result = job->run();
-  size_t call_count = allocator_counter_calls(counter) - earlier_call_count;
-  int is_as_expected = result == JOB_DONE && call_count == job->call_count;
-  for (size_t i = 1; i <= call_count; i++) {
-    allocator_counter_fail_once(counter, i);
-    enum job_result result_of_one = job->run();
-    allocator_counter_fail_from(counter, i);
-    enum job_result result_of_all = job->run();
-    allocator_counter_fail_none(counter);
-    size_t block_count = allocator_counter_blocks(counter);
-    if (result_of_one != JOB_REFUSED || result_of_all != JOB_REFUSED || block_count != 0) {
-      printf("  Allocation %zu fails: results %d and %d, and %zu blocks are left.\n", i, (int)result_of_one, (int)result_of_all, block_count);
-      is_as_expected = 0;
-    }
-  }
-  char name[MAX_NAME_LENGTH];
-  snprintf(name, sizeof(name), "%s, %zu allocations of %zu, and each one failed in turn", job->name, call_count, job->call_count);
-  return unit_test_report(job->subject, is_as_expected, name);
+  int is_helped = help_code == CONSOLE_SUCCESS && command_code == CONSOLE_SUCCESS;
+  return unit_test_report(SUBJECT, is_helped != 0 && is_refused != 0, "the help and an unknown command need no memory");
 }
 
 /** {@inheritdoc} */
-int run_allocation_unit_tests(struct allocator_counter *counter) {
-  // A console takes three blocks: itself, and a copy of each of its texts. The
-  // program has 81 with its commands and options, and its run takes three more. The
-  // table takes itself, the widths, a copy of each of its 20 cells, and its list
-  // twice, because a new list has room for 16.
-  const struct allocating_job jobs[] = {
-    {"console_create()", "a console", create_console, 3},
-    {"console_run()", "a program is described and run", describe_and_run, 84},
-    {"console_table_print()", "a table is made and printed", print_table, 27}
+int run_allocation_unit_tests(void) {
+  // A console takes three blocks: itself, and a copy of each of its texts. The program has
+  // 81 with its commands and options, and its run takes three more. In Spanish, each
+  // decimal number is copied to change its point into a comma: here the default of an
+  // option, and the value in the command line. The table takes itself, the widths, a copy
+  // of each of its 20 cells, and its list twice, because a new list has room for 16.
+  static const struct allocating_job jobs[] = {
+    {"console_create()", "a console", create_console, 3, "C"},
+    {SUBJECT, "a program is described and run", describe_and_run, 84, "C"},
+    {SUBJECT, "a program is described and run in Spanish", describe_and_run, 86, "es_ES.utf8"},
+    {"console_table_print()", "a table is made and printed", print_table, 27, "C"}
   };
   int failures = 0;
   for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); i++) {
-    failures += check_job(&jobs[i], counter);
+    failures += check_job(&jobs[i]);
   }
-  failures += check_run_after_failure(counter);
-  failures += check_help_without_memory(counter);
-  if (failures > 0) {
-    printf("%d checks without memory failed.\n", failures);
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  failures += check_run_after_failure();
+  failures += check_help_without_memory();
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
