@@ -16,7 +16,7 @@
  * @return int
  *   1 when it is NULL or empty; otherwise 0.
  */
-int console_is_missing(const char *text);
+int console_internal_is_missing(const char *text);
 
 /**
  * Put one space in the place of each control character of a text, also of one with two
@@ -25,7 +25,7 @@ int console_is_missing(const char *text);
  * @param char *text
  *   The text. It gets shorter when a control character has two bytes.
  */
-void console_replace_controls(char *text);
+void console_internal_replace_controls(char *text);
 
 /**
  * Tell whether the first bytes of a text are another text, with nothing after it.
@@ -40,7 +40,7 @@ void console_replace_controls(char *text);
  * @return int
  *   1 when they are; otherwise 0.
  */
-int console_is_text(const char *text, size_t length, const char *expected);
+int console_internal_is_text(const char *text, size_t length, const char *expected);
 
 /**
  * Count the characters of a text in UTF-8.
@@ -52,7 +52,7 @@ int console_is_text(const char *text, size_t length, const char *expected);
  *   The number of characters. A byte that isn't UTF-8 counts as one, or as a part of
  *   the character before it.
  */
-size_t console_count_characters(const char *text);
+size_t console_internal_count_characters(const char *text);
 
 /**
  * Tell whether an argument of the command line looks like an option.
@@ -64,6 +64,6 @@ size_t console_count_characters(const char *text);
  *   1 when it begins with a hyphen. 0 for a hyphen alone: many programs take it for
  *   stdin (POSIX, section 12.2, guideline 13).
  */
-int console_is_option(const char *argument);
+int console_internal_is_option(const char *argument);
 
 #endif // TEXT_H

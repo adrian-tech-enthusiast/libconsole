@@ -4,7 +4,8 @@
  */
 
 #include <string.h>
-#include "describe.h"
+#include "command.h"
+#include "console_fields.h"
 #include "form.h"
 #include "help.h"
 #include "output.h"
@@ -54,7 +55,7 @@ static const struct library_option library_options[] = {
  */
 static void write_line_part(FILE *stream, const char *text) {
   size_t length = strlen(text);
-  console_write_text(stream, text, length);
+  console_internal_write_text(stream, text, length);
 }
 
 /**
@@ -67,8 +68,8 @@ static void write_line_part(FILE *stream, const char *text) {
  *   The form, with three dots after an argument that is repeated.
  */
 static struct console_form make_listed_form(const struct console_item *item) {
-  struct console_form form = console_form_of_item(item);
-  int is_repeated = console_is_repeated(item->use);
+  struct console_form form = console_internal_form_of_item(item);
+  int is_repeated = console_internal_is_repeated(item->use);
   if (item->role == CONSOLE_ROLE_ARGUMENT && is_repeated != 0) {
     // An argument leaves its last two parts empty.
     form.parts[CONSOLE_FORM_SIZE - 1] = "...";
@@ -88,9 +89,9 @@ static struct console_form make_listed_form(const struct console_item *item) {
  */
 static void write_first_column(FILE *stream, const struct console_form *form, size_t width) {
   fputs("  ", stream);
-  console_form_write(stream, form);
-  size_t form_width = console_form_width(form);
-  console_write_repeated(stream, ' ', width - form_width + CONSOLE_COLUMN_GAP);
+  console_internal_form_write(stream, form);
+  size_t form_width = console_internal_form_width(form);
+  console_internal_write_repeated(stream, ' ', width - form_width + CONSOLE_COLUMN_GAP);
 }
 
 /**
@@ -135,19 +136,19 @@ static int has_value_note(const struct console_item *item) {
 static void write_notes(FILE *stream, const struct console_item *item) {
   // Five notes, each with its question. They count together, so they stay together.
   size_t note_count = 0;
-  if (console_is_required(item->use)) {
+  if (console_internal_is_required(item->use)) {
     write_note(stream, &note_count, "required");
   }
   if (item->default_text != NULL) {
     write_note(stream, &note_count, "default: ");
     write_line_part(stream, item->default_text);
   }
-  if (console_is_repeated(item->use)) {
+  if (console_internal_is_repeated(item->use)) {
     write_note(stream, &note_count, "repeatable");
   }
   if (has_value_note(item)) {
     write_note(stream, &note_count, "");
-    console_value_describe(stream, item, CONSOLE_VALUE_READ);
+    console_internal_value_describe(stream, item, CONSOLE_VALUE_READ);
   }
   if (item->needed_item != NULL) {
     write_note(stream, &note_count, "needs --");
@@ -229,10 +230,10 @@ static void write_items(FILE *stream, const struct console_command *command, enu
 static void write_required_options(FILE *stream, const struct console_command *command) {
   for (size_t i = 0; i < command->items.count; i++) {
     const struct console_item *item = command->items.elements[i];
-    if (item->role == CONSOLE_ROLE_OPTION && console_is_required(item->use)) {
-      struct console_form form = console_form_of_item(item);
+    if (item->role == CONSOLE_ROLE_OPTION && console_internal_is_required(item->use)) {
+      struct console_form form = console_internal_form_of_item(item);
       fputc(' ', stream);
-      console_form_write(stream, &form);
+      console_internal_form_write(stream, &form);
     }
   }
 }
@@ -250,17 +251,17 @@ static void write_usage_arguments(FILE *stream, const struct console_command *co
   for (size_t i = 0; i < command->items.count; i++) {
     const struct console_item *item = command->items.elements[i];
     if (item->role == CONSOLE_ROLE_ARGUMENT) {
-      int is_required = console_is_required(item->use);
+      int is_required = console_internal_is_required(item->use);
       struct console_form form = make_listed_form(item);
       fputs((is_required != 0) ? " " : " [", stream);
-      console_form_write(stream, &form);
+      console_internal_form_write(stream, &form);
       fputs((is_required != 0) ? "" : "]", stream);
     }
   }
 }
 
 /** {@inheritdoc} */
-void console_help_write_usage(FILE *stream, const struct console *console, const struct console_command *command) {
+void console_internal_help_write_usage(FILE *stream, const struct console *console, const struct console_command *command) {
   fputs("Usage: ", stream);
   write_line_part(stream, console->name);
   if (command == NULL) {
@@ -327,8 +328,8 @@ static void write_exit_codes(FILE *stream) {
 }
 
 /** {@inheritdoc} */
-void console_help_write_program(FILE *stream, const struct console *console) {
-  console_help_write_usage(stream, console, NULL);
+void console_internal_help_write_program(FILE *stream, const struct console *console) {
+  console_internal_help_write_usage(stream, console, NULL);
   write_commands(stream, console);
   fputc('\n', stream);
   write_line_part(stream, console->name);
@@ -350,12 +351,12 @@ void console_help_write_program(FILE *stream, const struct console *console) {
 static size_t find_form_width(const struct console_command *command) {
   size_t width = 0;
   for (size_t i = 0; i < LIBRARY_OPTION_COUNT; i++) {
-    size_t form_width = console_form_width(&library_options[i].form);
+    size_t form_width = console_internal_form_width(&library_options[i].form);
     width = (form_width > width) ? form_width : width;
   }
   for (size_t i = 0; i < command->items.count; i++) {
     struct console_form form = make_listed_form(command->items.elements[i]);
-    size_t form_width = console_form_width(&form);
+    size_t form_width = console_internal_form_width(&form);
     width = (form_width > width) ? form_width : width;
   }
   return width;
@@ -378,9 +379,9 @@ static void write_library_options(FILE *stream, size_t width) {
 }
 
 /** {@inheritdoc} */
-void console_help_write_command(FILE *stream, const struct console_command *command) {
+void console_internal_help_write_command(FILE *stream, const struct console_command *command) {
   size_t width = find_form_width(command);
-  console_help_write_usage(stream, command->console, command);
+  console_internal_help_write_usage(stream, command->console, command);
   fputc('\n', stream);
   write_line_part(stream, command->description);
   fputc('\n', stream);
@@ -396,7 +397,7 @@ void console_help_write_command(FILE *stream, const struct console_command *comm
 }
 
 /** {@inheritdoc} */
-void console_help_write_version(FILE *stream, const struct console *console) {
+void console_internal_help_write_version(FILE *stream, const struct console *console) {
   write_line_part(stream, console->name);
   fputc(' ', stream);
   write_line_part(stream, console->version);

@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <test.h>
-#include "../src/describe.h"
+#include "../src/command.h"
 #include "capture.h"
 #include "help_unit_tests.h"
 #include "sample_program.h"
@@ -430,7 +430,7 @@ static int check_added_option(void) {
     end_capture(&capture);
     return unit_test_report(SUBJECT, 0, "one option more needs a program");
   }
-  struct console_command *resize = console_find_command(console, "resize");
+  struct console_command *resize = console_internal_find_command(console, "resize");
   console_add_text_option(resize, &(struct console_option){.name = "title", .value_name = "text", .description = "a title for each copy"});
   int failures = check_run(&capture, arguments, &expected, "one option more is one line more");
   end_capture(&capture);
@@ -443,7 +443,7 @@ static int check_added_option(void) {
  * @return struct console*
  *   The program.
  */
-static struct console *create_unclean_program(void) {
+static struct console* create_unclean_program(void) {
   char program_name[] = "my\nphotos";
   char version[] = "1.2\r";
   char command_name[] = "show";

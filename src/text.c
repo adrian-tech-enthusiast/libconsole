@@ -18,12 +18,12 @@
 #define NEXT_BYTE_KIND 0x80
 
 /** {@inheritdoc} */
-int console_is_missing(const char *text) {
+int console_internal_is_missing(const char *text) {
   return text == NULL || text[0] == '\0';
 }
 
 /** {@inheritdoc} */
-void console_replace_controls(char *text) {
+void console_internal_replace_controls(char *text) {
   size_t length = 0;
   size_t place = 0;
   while (text[place] != '\0') {
@@ -36,12 +36,12 @@ void console_replace_controls(char *text) {
 }
 
 /** {@inheritdoc} */
-int console_is_text(const char *text, size_t length, const char *expected) {
+int console_internal_is_text(const char *text, size_t length, const char *expected) {
   return strncmp(expected, text, length) == 0 && expected[length] == '\0';
 }
 
 /** {@inheritdoc} */
-size_t console_count_characters(const char *text) {
+size_t console_internal_count_characters(const char *text) {
   size_t count = 0;
   for (size_t i = 0; text[i] != '\0'; i++) {
     // Every character has one byte of another kind: its first one.
@@ -53,6 +53,6 @@ size_t console_count_characters(const char *text) {
 }
 
 /** {@inheritdoc} */
-int console_is_option(const char *argument) {
+int console_internal_is_option(const char *argument) {
   return argument[0] == '-' && argument[1] != '\0';
 }

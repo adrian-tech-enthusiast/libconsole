@@ -75,7 +75,7 @@ struct sample_record {
  *   The program, which console_destroy() frees; NULL when there is no memory
  *   left for the console itself.
  */
-struct console *create_sample_program(struct sample_record *record);
+struct console* create_sample_program(struct sample_record *record);
 
 /**
  * Create the console of the program "photos 1.2.0", which describes nothing yet.
@@ -83,7 +83,7 @@ struct console *create_sample_program(struct sample_record *record);
  * @return struct console*
  *   The console, which console_destroy() frees; NULL when there is no memory left.
  */
-struct console *create_photos_console(void);
+struct console* create_photos_console(void);
 
 /**
  * Do nothing but count the run, as the command of a test.
@@ -109,6 +109,6 @@ int count_run(struct console *console, const struct console_input *input, void *
  * @return const char*
  *   One of the texts above: the command's when the first argument names one.
  */
-const char *find_sample_usage(const char *name);
+const char* find_sample_usage(const char *name);
 
 #endif // SAMPLE_PROGRAM_H

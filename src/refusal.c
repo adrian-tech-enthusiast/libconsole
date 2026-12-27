@@ -1,6 +1,7 @@
 /**
  * @file refusal.c
- * @brief Say why a command line is refused.
+ * @brief Say what the user did wrong, so that the command line is refused. What the program did
+ *   wrong is in mistake.c.
  */
 
 #include "form.h"
@@ -18,7 +19,7 @@
  */
 static void write_quoted(FILE *stream, const struct console_refusal *refusal) {
   fputc('\'', stream);
-  console_write_text(stream, refusal->text, refusal->text_length);
+  console_internal_write_text(stream, refusal->text, refusal->text_length);
   fputc('\'', stream);
 }
 
@@ -49,8 +50,8 @@ static void write_name(FILE *stream, const struct console_item *item) {
  *   The option or argument.
  */
 static void write_form(FILE *stream, const struct console_item *item) {
-  struct console_form form = console_form_of_item(item);
-  console_form_write(stream, &form);
+  struct console_form form = console_internal_form_of_item(item);
+  console_internal_form_write(stream, &form);
 }
 
 /**
@@ -85,7 +86,7 @@ static void write_unknown(FILE *stream, const struct console_refusal *refusal, c
 static void write_wrong_value(FILE *stream, const struct console_refusal *refusal) {
   write_name(stream, refusal->item);
   fputs(" needs ", stream);
-  console_value_describe(stream, refusal->item, refusal->value_status);
+  console_internal_value_describe(stream, refusal->item, refusal->value_status);
   // A text is refused only when it is empty, so there is nothing to quote.
   if (refusal->item->kind != CONSOLE_ITEM_TEXT) {
     fputs(", not ", stream);
@@ -148,7 +149,7 @@ static void write_missing_value(FILE *stream, const struct console_item *option)
  *   The refusal.
  */
 static void write_flag_value(FILE *stream, const struct console_refusal *refusal) {
-  console_write_text(stream, refusal->text, refusal->text_length);
+  console_internal_write_text(stream, refusal->text, refusal->text_length);
   fputs(" takes no value.", stream);
 }
 
@@ -181,7 +182,7 @@ static void write_need(FILE *stream, const struct console_item *option) {
 }
 
 /** {@inheritdoc} */
-void console_refusal_write(FILE *stream, const struct console_refusal *refusal) {
+void console_internal_refusal_write(FILE *stream, const struct console_refusal *refusal) {
   // One line for each kind. A longer case has a function of its own above.
   switch (refusal->kind) {
     case CONSOLE_REFUSAL_UNKNOWN_COMMAND:

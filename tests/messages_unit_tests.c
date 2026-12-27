@@ -8,8 +8,8 @@
 #include <string.h>
 #include <logger.h>
 #include <test.h>
+#include "../src/console_fields.h"
 #include "../src/output.h"
-#include "../src/structs.h"
 #include "capture.h"
 #include "messages_unit_tests.h"
 #include "sample_program.h"
@@ -328,7 +328,7 @@ static int run_outer(struct console *console, const struct console_input *input,
  * @return struct console*
  *   The program, which console_destroy() frees.
  */
-static struct console *create_program(struct message_record *record) {
+static struct console* create_program(struct message_record *record) {
   struct console *console = create_photos_console();
   struct console_command *talk = console_add_command(console, "talk", "sends messages", run_talk, record);
   console_add_argument(talk, &(struct console_argument){.name = "word", .description = "a word", .use = CONSOLE_OPTIONAL});
@@ -569,11 +569,11 @@ static int check_outside_command(void) {
 static int check_screen_off(void) {
   struct console *console = create_photos_console();
   if (console == NULL) {
-    return unit_test_report("console_screen_set()", 0, "a console for the screen");
+    return unit_test_report("console_internal_screen_set()", 0, "a console for the screen");
   }
-  int status = console_screen_set(&console->screen, 0, LOGGER_NOTICE);
+  int status = console_internal_screen_set(&console->screen, 0, LOGGER_NOTICE);
   console_destroy(console);
-  return unit_test_report("console_screen_set()", status == 0, "a screen that is off is turned off");
+  return unit_test_report("console_internal_screen_set()", status == 0, "a screen that is off is turned off");
 }
 
 /**

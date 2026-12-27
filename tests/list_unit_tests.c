@@ -34,7 +34,7 @@ static int numbers[ELEMENT_COUNT];
 static int fill_list(struct console_list *list) {
   int status = 0;
   for (size_t i = 0; i < ELEMENT_COUNT; i++) {
-    status |= console_list_add(list, &numbers[i]);
+    status |= console_internal_list_add(list, &numbers[i]);
   }
   int is_right = status == 0 && list->count == ELEMENT_COUNT && list->capacity >= list->count;
   for (size_t i = 0; i < list->count; i++) {
@@ -51,18 +51,18 @@ static int fill_list(struct console_list *list) {
  */
 static int check_list(void) {
   struct console_list list;
-  console_list_init(&list);
+  console_internal_list_init(&list);
   int is_right = fill_list(&list);
-  int failures = unit_test_report("console_list_add()", is_right, "a list that grows");
+  int failures = unit_test_report("console_internal_list_add()", is_right, "a list that grows");
 
   size_t capacity = list.capacity;
   list.count = capacity;
   struct allocator_counter *counter = allocator_counter_of_program();
   allocator_counter_fail_from(counter, 1);
-  int status = console_list_add(&list, numbers);
+  int status = console_internal_list_add(&list, numbers);
   allocator_counter_fail_none(counter);
   int is_kept = list.count == capacity && list.capacity == capacity && list.elements[0] == &numbers[0];
-  failures += unit_test_report("console_list_add()", status == 1 && is_kept != 0, "a list that can't grow");
+  failures += unit_test_report("console_internal_list_add()", status == 1 && is_kept != 0, "a list that can't grow");
   allocator_free(list.elements);
   return failures;
 }
@@ -76,15 +76,15 @@ static int check_list(void) {
 static int check_largest_list(void) {
   const struct allocator_counter *counter = allocator_counter_of_program();
   struct console_list list;
-  console_list_init(&list);
+  console_internal_list_init(&list);
   // Twice this number of pointers is more than SIZE_MAX bytes.
   list.capacity = (SIZE_MAX / sizeof(void *) / 2) + 1;
   list.count = list.capacity;
   size_t earlier_call_count = allocator_counter_calls(counter);
-  int status = console_list_add(&list, numbers);
+  int status = console_internal_list_add(&list, numbers);
   size_t call_count = allocator_counter_calls(counter) - earlier_call_count;
   int is_kept = list.elements == NULL && list.count == list.capacity;
-  return unit_test_report("console_list_add()", status == 1 && call_count == 0 && is_kept != 0, "twice the room is above SIZE_MAX");
+  return unit_test_report("console_internal_list_add()", status == 1 && call_count == 0 && is_kept != 0, "twice the room is above SIZE_MAX");
 }
 
 /** {@inheritdoc} */

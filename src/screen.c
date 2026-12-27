@@ -6,14 +6,14 @@
 #include "screen.h"
 
 /** {@inheritdoc} */
-void console_screen_init(struct console_screen *screen) {
+void console_internal_screen_init(struct console_screen *screen) {
   screen->stream = (struct logger_stream){.stream = stderr, .form = LOGGER_SHORT, .write_time = NULL};
   screen->destination = logger_stream_destination(&screen->stream, LOGGER_NOTICE);
   screen->is_on = 0;
 }
 
 /** {@inheritdoc} */
-int console_screen_set(struct console_screen *screen, int is_on, enum logger_level lowest_level) {
+int console_internal_screen_set(struct console_screen *screen, int is_on, enum logger_level lowest_level) {
   // The logger reads the destination as long as it has it, so it can't change then.
   if (screen->is_on != 0 && logger_remove_destination(&screen->destination) != 0) {
     return 1;

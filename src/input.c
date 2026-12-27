@@ -4,41 +4,10 @@
  */
 
 #include <string.h>
-#include "describe.h"
-#include "output.h"
-#include "parse.h"
-#include "structs.h"
-
-/**
- * Report that a command asked for something it doesn't have. The run then ends
- * in CONSOLE_FAILURE.
- *
- * @param const struct console_input *input
- *   The input.
- * @param const char *name
- *   The name it asked for.
- * @param const char *text
- *   What is wrong with it, after the name.
- */
-static void report_wrong_question(const struct console_input *input, const char *name, const char *text) {
-  // A mistake that is longer than its room is cut.
-  char mistake[CONSOLE_MISTAKE_SIZE];
-  (void)snprintf(mistake, sizeof(mistake), "the command '%s': it asked for '%s'%s", input->command->name, name, text);
-  console_fail_command(input->command->console, mistake);
-}
-
-/**
- * Report that a command asked for a value and gave no name. The run then ends in
- * CONSOLE_FAILURE.
- *
- * @param const struct console_input *input
- *   The input.
- */
-static void report_missing_name(const struct console_input *input) {
-  char mistake[CONSOLE_MISTAKE_SIZE];
-  (void)snprintf(mistake, sizeof(mistake), "the command '%s': it asked for a value without a name.", input->command->name);
-  console_fail_command(input->command->console, mistake);
-}
+#include <allocator.h>
+#include "command.h"
+#include "input.h"
+#include "mistake.h"
 
 /**
  * Find the option or argument that a command asks for.
@@ -51,18 +20,18 @@ static void report_missing_name(const struct console_input *input) {
  * @return const struct console_item*
  *   The option or argument; NULL when there is none, which is reported.
  */
-static const struct console_item *find_item(const struct console_input *input, const char *name) {
+static const struct console_item* find_item(const struct console_input *input, const char *name) {
   if (input == NULL) {
     return NULL;
   }
   if (name == NULL) {
-    report_missing_name(input);
+    console_internal_report_missing_name(input->command);
     return NULL;
   }
   size_t length = strlen(name);
-  const struct console_item *item = console_find_item(input->command, name, length);
+  const struct console_item *item = console_internal_find_item(input->command, name, length);
   if (item == NULL) {
-    report_wrong_question(input, name, ", which isn't described.");
+    console_internal_report_wrong_question(input->command, name, ", which isn't described.");
   }
   return item;
 }
@@ -81,14 +50,14 @@ static const struct console_item *find_item(const struct console_input *input, c
  *   The option or argument; NULL when there is none of this kind, which is
  *   reported.
  */
-static const struct console_item *find_item_of_kind(const struct console_input *input, const char *name, enum console_item_kind kind) {
+static const struct console_item* find_item_of_kind(const struct console_input *input, const char *name, enum console_item_kind kind) {
   const struct console_item *item = find_item(input, name);
   if (item == NULL) {
     return NULL;
   }
   enum console_item_kind item_kind = (item->kind == CONSOLE_ITEM_CHOICE) ? CONSOLE_ITEM_TEXT : item->kind;
   if (item_kind != kind) {
-    report_wrong_question(input, name, " as another kind of value.");
+    console_internal_report_wrong_question(input->command, name, " as another kind of value.");
     return NULL;
   }
   return item;
@@ -108,12 +77,12 @@ static const struct console_item *find_item_of_kind(const struct console_input *
  *   The value. Its text is NULL when there is neither. NULL after a wrong
  *   question.
  */
-static const struct console_value *find_last_value(const struct console_input *input, const char *name, enum console_item_kind kind) {
+static const struct console_value* find_last_value(const struct console_input *input, const char *name, enum console_item_kind kind) {
   const struct console_item *item = find_item_of_kind(input, name, kind);
   if (item == NULL) {
     return NULL;
   }
-  size_t count = console_count_values(input, item);
+  size_t count = console_internal_count_values(input, item);
   if (count == 0) {
     return &item->default_value;
   }
@@ -135,16 +104,29 @@ static const struct console_value *find_last_value(const struct console_input *i
  * @return const struct console_value*
  *   The value; NULL when there are not that many, or after a wrong question.
  */
-static const struct console_value *find_value_at(const struct console_input *input, const char *name, enum console_item_kind kind, size_t index) {
+static const struct console_value* find_value_at(const struct console_input *input, const char *name, enum console_item_kind kind, size_t index) {
   const struct console_item *item = find_item_of_kind(input, name, kind);
   if (item == NULL) {
     return NULL;
   }
-  size_t count = console_count_values(input, item);
+  size_t count = console_internal_count_values(input, item);
   if (index >= count) {
     return NULL;
   }
   return &input->values[input->starts[item->index] + index];
+}
+
+/** {@inheritdoc} */
+size_t console_internal_count_values(const struct console_input *input, const struct console_item *item) {
+  return input->starts[item->index + 1] - input->starts[item->index];
+}
+
+/** {@inheritdoc} */
+void console_internal_input_clear(struct console_input *input) {
+  allocator_free(input->values);
+  allocator_free(input->starts);
+  input->values = NULL;
+  input->starts = NULL;
 }
 
 /** {@inheritdoc} */
@@ -153,11 +135,11 @@ size_t console_input_count(const struct console_input *input, const char *name) 
   if (item == NULL) {
     return 0;
   }
-  return console_count_values(input, item);
+  return console_internal_count_values(input, item);
 }
 
 /** {@inheritdoc} */
-const char *console_input_text(const struct console_input *input, const char *name) {
+const char* console_input_text(const struct console_input *input, const char *name) {
   const struct console_value *value = find_last_value(input, name, CONSOLE_ITEM_TEXT);
   return (value == NULL) ? NULL : value->text;
 }
@@ -175,7 +157,7 @@ double console_input_decimal(const struct console_input *input, const char *name
 }
 
 /** {@inheritdoc} */
-const char *console_input_text_at(const struct console_input *input, const char *name, size_t index) {
+const char* console_input_text_at(const struct console_input *input, const char *name, size_t index) {
   const struct console_value *value = find_value_at(input, name, CONSOLE_ITEM_TEXT, index);
   return (value == NULL) ? NULL : value->text;
 }

@@ -1,12 +1,13 @@
 /**
  * @file refusal.h
- * @brief Say why a command line is refused.
+ * @brief What the user did wrong, so that the command line is refused. What the program did wrong
+ *   is in mistake.h.
  */
 #ifndef REFUSAL_H
 #define REFUSAL_H
 
 #include <stdio.h>
-#include "structs.h"
+#include "command.h"
 #include "value.h"
 
 /**
@@ -123,6 +124,6 @@ struct console_refusal {
  * @param const struct console_refusal *refusal
  *   The refusal.
  */
-void console_refusal_write(FILE *stream, const struct console_refusal *refusal);
+void console_internal_refusal_write(FILE *stream, const struct console_refusal *refusal);
 
 #endif // REFUSAL_H

@@ -319,13 +319,13 @@ static void add_list(struct console *console, struct sample_record *record) {
 }
 
 /** {@inheritdoc} */
-struct console *create_photos_console(void) {
+struct console* create_photos_console(void) {
   static const struct console_program program = {.name = "photos", .version = "1.2.0"};
   return console_create(&program);
 }
 
 /** {@inheritdoc} */
-struct console *create_sample_program(struct sample_record *record) {
+struct console* create_sample_program(struct sample_record *record) {
   *record = (struct sample_record){.exit_code = CONSOLE_SUCCESS};
   struct console *console = create_photos_console();
   add_resize(console, record);
@@ -345,7 +345,7 @@ int count_run(struct console *console, const struct console_input *input, void *
 }
 
 /** {@inheritdoc} */
-const char *find_sample_usage(const char *name) {
+const char* find_sample_usage(const char *name) {
   if (strcmp(name, "resize") == 0) {
     return SAMPLE_RESIZE_USAGE;
   }

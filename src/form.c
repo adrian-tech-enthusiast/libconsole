@@ -7,7 +7,7 @@
 #include "form.h"
 
 /** {@inheritdoc} */
-struct console_form console_form_of_item(const struct console_item *item) {
+struct console_form console_internal_form_of_item(const struct console_item *item) {
   if (item->role == CONSOLE_ROLE_ARGUMENT) {
     struct console_form argument = {{"<", item->name, ">", "", ""}};
     return argument;
@@ -21,7 +21,7 @@ struct console_form console_form_of_item(const struct console_item *item) {
 }
 
 /** {@inheritdoc} */
-size_t console_form_width(const struct console_form *form) {
+size_t console_internal_form_width(const struct console_form *form) {
   size_t width = 0;
   for (size_t i = 0; i < CONSOLE_FORM_SIZE; i++) {
     width += strlen(form->parts[i]);
@@ -30,7 +30,7 @@ size_t console_form_width(const struct console_form *form) {
 }
 
 /** {@inheritdoc} */
-void console_form_write(FILE *stream, const struct console_form *form) {
+void console_internal_form_write(FILE *stream, const struct console_form *form) {
   // No control character can stand in a name or in the word for a value: the description
   // refuses it. So the parts go out as they are.
   for (size_t i = 0; i < CONSOLE_FORM_SIZE; i++) {

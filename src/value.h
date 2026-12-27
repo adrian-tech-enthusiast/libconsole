@@ -6,7 +6,7 @@
 #define VALUE_H
 
 #include <stdio.h>
-#include "structs.h"
+#include "command.h"
 
 /**
  * What came of reading a value. Only one that the item takes is 0.
@@ -52,7 +52,7 @@ enum console_value_status {
  * @return enum console_value_status
  *   CONSOLE_VALUE_READ, which is 0, on success; otherwise the reason why not.
  */
-enum console_value_status console_value_read(const struct console_item *item, const char *text, struct console_value *value);
+enum console_value_status console_internal_value_read(const struct console_item *item, const char *text, struct console_value *value);
 
 /**
  * Write what a value must be, such as "a whole number from 1 to 20000".
@@ -65,6 +65,6 @@ enum console_value_status console_value_read(const struct console_item *item, co
  *   Why a value was refused; CONSOLE_VALUE_READ when none was. When it was too large or
  *   too small for its type, the text says so.
  */
-void console_value_describe(FILE *stream, const struct console_item *item, enum console_value_status status);
+void console_internal_value_describe(FILE *stream, const struct console_item *item, enum console_value_status status);
 
 #endif // VALUE_H

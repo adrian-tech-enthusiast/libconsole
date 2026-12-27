@@ -179,7 +179,7 @@ static int run_print(struct console *console, const struct console_input *input,
  * @return struct console*
  *   The program, which console_destroy() frees.
  */
-static struct console *create_program(struct print_order *order) {
+static struct console* create_program(struct print_order *order) {
   struct console *console = create_photos_console();
   // The run reports a command that can't be added.
   (void)console_add_command(console, "print", "prints a line", run_print, order);

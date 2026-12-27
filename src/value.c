@@ -165,6 +165,32 @@ static void write_limits(FILE *stream, const char *minimum, const char *maximum)
 }
 
 /**
+ * Write a whole number into a text, which fits every one.
+ *
+ * @param uint64_t number
+ *   The number.
+ * @param char *text
+ *   Receives its digits; NUMBER_TEXT_SIZE bytes fit.
+ */
+static void write_whole_number(uint64_t number, char *text) {
+  // It fits: the largest one has 20 digits.
+  (void)snprintf(text, NUMBER_TEXT_SIZE, "%" PRIu64, number);
+}
+
+/**
+ * Write a decimal number into a text, which fits every one, also an infinite one.
+ *
+ * @param double number
+ *   The number.
+ * @param char *text
+ *   Receives it; ST_DOUBLE_TEXT_SIZE bytes fit.
+ */
+static void write_decimal_number(double number, char *text) {
+  // It refuses only a text without this room.
+  (void)st_write_short_double(number, text, ST_DOUBLE_TEXT_SIZE);
+}
+
+/**
  * Write what a whole number must be.
  *
  * @param FILE *stream
@@ -177,8 +203,8 @@ static void write_limits(FILE *stream, const char *minimum, const char *maximum)
 static void describe_number(FILE *stream, const struct console_item *item, enum console_value_status status) {
   char minimum[NUMBER_TEXT_SIZE];
   char maximum[NUMBER_TEXT_SIZE];
-  (void)snprintf(minimum, sizeof(minimum), "%" PRIu64, item->minimum_number);
-  (void)snprintf(maximum, sizeof(maximum), "%" PRIu64, item->maximum_number);
+  write_whole_number(item->minimum_number, minimum);
+  write_whole_number(item->maximum_number, maximum);
   // Somebody who wrote a number that is larger than any has to see the largest one.
   int has_maximum = item->maximum_number < UINT64_MAX || status == CONSOLE_VALUE_TOO_LARGE;
   const char *shown_minimum = (item->minimum_number > 0) ? minimum : NULL;
@@ -199,11 +225,11 @@ static void describe_number(FILE *stream, const struct console_item *item, enum 
  *   Why a value was refused; CONSOLE_VALUE_READ when none was.
  */
 static void describe_decimal(FILE *stream, const struct console_item *item, enum console_value_status status) {
-  // Every number fits, also an infinite one, which is no limit.
   char minimum[ST_DOUBLE_TEXT_SIZE];
   char maximum[ST_DOUBLE_TEXT_SIZE];
-  (void)st_write_short_double(item->minimum_decimal, minimum, sizeof(minimum));
-  (void)st_write_short_double(item->maximum_decimal, maximum, sizeof(maximum));
+  write_decimal_number(item->minimum_decimal, minimum);
+  write_decimal_number(item->maximum_decimal, maximum);
+  // An infinite number is no limit.
   const char *shown_minimum = isfinite(item->minimum_decimal) ? minimum : NULL;
   const char *shown_maximum = isfinite(item->maximum_decimal) ? maximum : NULL;
   fputs("a number", stream);
@@ -230,12 +256,12 @@ static void describe_choices(FILE *stream, const struct console_item *item) {
     const char *separator = (i > 0) ? ", " : "";
     size_t length = strlen(item->choices[i]);
     fputs(separator, stream);
-    console_write_text(stream, item->choices[i], length);
+    console_internal_write_text(stream, item->choices[i], length);
   }
 }
 
 /** {@inheritdoc} */
-enum console_value_status console_value_read(const struct console_item *item, const char *text, struct console_value *value) {
+enum console_value_status console_internal_value_read(const struct console_item *item, const char *text, struct console_value *value) {
   *value = (struct console_value){.item = item, .text = text};
   switch (item->kind) {
     case CONSOLE_ITEM_NUMBER:
@@ -252,7 +278,7 @@ enum console_value_status console_value_read(const struct console_item *item, co
 }
 
 /** {@inheritdoc} */
-void console_value_describe(FILE *stream, const struct console_item *item, enum console_value_status status) {
+void console_internal_value_describe(FILE *stream, const struct console_item *item, enum console_value_status status) {
   switch (item->kind) {
     case CONSOLE_ITEM_NUMBER:
       describe_number(stream, item, status);

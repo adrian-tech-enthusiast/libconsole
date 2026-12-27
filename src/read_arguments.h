@@ -1,0 +1,113 @@
+/**
+ * @file read_arguments.h
+ * @brief Read what follows a command's name, one argument after another.
+ */
+#ifndef READ_ARGUMENTS_H
+#define READ_ARGUMENTS_H
+
+#include <stddef.h>
+#include <logger.h>
+#include "command.h"
+#include "refusal.h"
+
+/**
+ * A command line while it is read.
+ */
+struct console_parser {
+
+  /**
+   * The command.
+   *
+   * @var const struct console_command *command.
+   */
+  const struct console_command *command;
+
+  /**
+   * What follows the command's name.
+   *
+   * @var char *const *arguments.
+   */
+  char *const *arguments;
+
+  /**
+   * The number of arguments.
+   *
+   * @var size_t argument_count.
+   */
+  size_t argument_count;
+
+  /**
+   * The next argument to read.
+   *
+   * @var size_t position.
+   */
+  size_t position;
+
+  /**
+   * 1 behind "--": what follows are arguments, whatever they look like (POSIX, section
+   * 12.2, guideline 10). Otherwise 0.
+   *
+   * @var int are_options_over.
+   */
+  int are_options_over;
+
+  /**
+   * The values so far, in the order they were given. There is room for one from
+   * each argument.
+   *
+   * @var struct console_value *values.
+   */
+  struct console_value *values;
+
+  /**
+   * The number of values so far.
+   *
+   * @var size_t value_count.
+   */
+  size_t value_count;
+
+  /**
+   * The place in the command's list from which the next argument without a name is
+   * searched.
+   *
+   * @var size_t next_item.
+   */
+  size_t next_item;
+
+  /**
+   * The reason when the command line is refused.
+   *
+   * @var struct console_refusal *refusal.
+   */
+  struct console_refusal *refusal;
+
+  /**
+   * The least important message to show, by the last --quiet or --verbose so far.
+   *
+   * @var enum logger_level lowest_level.
+   */
+  enum logger_level lowest_level;
+
+  /**
+   * 1 when a value couldn't be read because there is no memory left: the command line
+   * isn't refused then. Otherwise 0.
+   *
+   * @var int is_memory_missing.
+   */
+  int is_memory_missing;
+};
+
+/**
+ * Read every argument that follows a command's name: each one becomes a value, or the
+ * command line is refused. What the command needs and didn't get is seen only afterwards, in
+ * parse.c.
+ *
+ * @param struct console_parser *parser
+ *   The parser, at its first argument and with its room for values.
+ *
+ * @return int
+ *   0 on success; 1 when one is refused, or there is no memory left to read it.
+ */
+int console_internal_read_arguments(struct console_parser *parser);
+
+#endif // READ_ARGUMENTS_H

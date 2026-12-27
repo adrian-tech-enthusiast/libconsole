@@ -8,7 +8,7 @@
 #include <string.h>
 #include <test.h>
 #include "../include/console.h"
-#include "../src/structs.h"
+#include "../src/console_fields.h"
 #include "capture.h"
 #include "console_unit_tests.h"
 #include "sample_program.h"

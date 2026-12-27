@@ -216,7 +216,7 @@ static int work(struct console *console, const struct console_input *input, void
  * @return struct console*
  *   The program.
  */
-static struct console *create_work_program(struct work_record *record) {
+static struct console* create_work_program(struct work_record *record) {
   struct console *console = create_photos_console();
   record->command = console_add_command(console, "work", "describes something", work, record);
   console_add_text_option(record->command, &(struct console_option){.name = "size", .value_name = "text", .description = "a text", .default_value = "small"});

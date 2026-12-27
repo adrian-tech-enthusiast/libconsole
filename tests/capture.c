@@ -57,7 +57,7 @@ static int has_streams(const struct capture *capture) {
  */
 static void connect_streams(struct capture *capture) {
   if (capture->console != NULL && has_streams(capture)) {
-    console_set_streams(capture->console, capture->destination, capture->error_output);
+    console_internal_set_streams(capture->console, capture->destination, capture->error_output);
   }
 }
 

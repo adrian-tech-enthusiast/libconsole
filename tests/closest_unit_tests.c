@@ -14,7 +14,7 @@
 /**
  * The function that these tests check.
  */
-#define SUBJECT "console_closest_compare()"
+#define SUBJECT "console_internal_closest_compare()"
 
 /**
  * The most names of one case.
@@ -159,9 +159,9 @@ static int check_cases(void) {
     const struct closest_case *line = &closest_cases[i];
     struct console_closest closest;
     size_t length = strlen(line->text);
-    console_closest_start(&closest, line->text, length);
+    console_internal_closest_start(&closest, line->text, length);
     for (size_t j = 0; j < MAX_NAME_COUNT && line->names[j] != NULL; j++) {
-      console_closest_compare(&closest, line->names[j]);
+      console_internal_closest_compare(&closest, line->names[j]);
     }
     const char *found = (closest.name == NULL) ? "" : closest.name;
     const char *expected = (line->expected == NULL) ? "" : line->expected;
@@ -181,8 +181,8 @@ static int check_cases(void) {
  */
 static int check_length(void) {
   struct console_closest closest;
-  console_closest_start(&closest, "--widht=large", 7);
-  console_closest_compare(&closest, "width");
+  console_internal_closest_start(&closest, "--widht=large", 7);
+  console_internal_closest_compare(&closest, "width");
   int is_found = closest.name != NULL && strcmp(closest.name, "width") == 0;
   return unit_test_report(SUBJECT, is_found, "what follows the equals sign doesn't count");
 }
@@ -198,9 +198,9 @@ static int check_long_text(void) {
   memset(text, 'a', LONG_TEXT_LENGTH);
   text[LONG_TEXT_LENGTH] = '\0';
   struct console_closest closest;
-  console_closest_start(&closest, text, LONG_TEXT_LENGTH);
-  console_closest_compare(&closest, "a");
-  console_closest_compare(&closest, LONGEST_NAME);
+  console_internal_closest_start(&closest, text, LONG_TEXT_LENGTH);
+  console_internal_closest_compare(&closest, "a");
+  console_internal_closest_compare(&closest, LONGEST_NAME);
   return unit_test_report(SUBJECT, (closest.name == NULL), "100,000 letters");
 }
 

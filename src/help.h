@@ -7,7 +7,7 @@
 #define HELP_H
 
 #include <stdio.h>
-#include "structs.h"
+#include "../include/console.h"
 
 /**
  * Write how to use a command, or the program, in one line.
@@ -19,7 +19,7 @@
  * @param const struct console_command *command
  *   The command; NULL for the program.
  */
-void console_help_write_usage(FILE *stream, const struct console *console, const struct console_command *command);
+void console_internal_help_write_usage(FILE *stream, const struct console *console, const struct console_command *command);
 
 /**
  * Write the help of the program: its commands, and how it ends.
@@ -29,7 +29,7 @@ void console_help_write_usage(FILE *stream, const struct console *console, const
  * @param const struct console *console
  *   The console.
  */
-void console_help_write_program(FILE *stream, const struct console *console);
+void console_internal_help_write_program(FILE *stream, const struct console *console);
 
 /**
  * Write the help of a command: its options and arguments.
@@ -39,7 +39,7 @@ void console_help_write_program(FILE *stream, const struct console *console);
  * @param const struct console_command *command
  *   The command.
  */
-void console_help_write_command(FILE *stream, const struct console_command *command);
+void console_internal_help_write_command(FILE *stream, const struct console_command *command);
 
 /**
  * Write the program's name and version in one line.
@@ -49,6 +49,6 @@ void console_help_write_command(FILE *stream, const struct console_command *comm
  * @param const struct console *console
  *   The console.
  */
-void console_help_write_version(FILE *stream, const struct console *console);
+void console_internal_help_write_version(FILE *stream, const struct console *console);
 
 #endif // HELP_H
