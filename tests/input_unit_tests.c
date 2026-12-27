@@ -10,6 +10,7 @@
 #include <test.h>
 #include "capture.h"
 #include "input_unit_tests.h"
+#include "sample_program.h"
 
 /**
  * The functions that these tests check.
@@ -329,7 +330,7 @@ static int run_question(struct console *console, const struct console_input *inp
 static void describe_given_items(struct console_command *show) {
   console_add_number_option(show, &(struct console_option){.name = "width", .value_name = "n", .description = "a number", .use = CONSOLE_REPEATED}, 0, 9);
   console_add_decimal_option(show, &(struct console_option){.name = "scale", .value_name = "x", .description = "a number", .use = CONSOLE_REPEATED}, 0, 9);
-  console_add_flag(show, "force", "a flag");
+  console_add_flag(show, &(struct console_option){.name = "force", .description = "a flag"});
   console_add_argument(show, &(struct console_argument){.name = "photo", .description = "a text", .use = CONSOLE_REQUIRED});
 }
 
@@ -342,18 +343,11 @@ static void describe_given_items(struct console_command *show) {
 static void describe_defaults(struct console_command *show) {
   const char *const words[] = {"jpeg", "png"};
   const char *const orders[] = {"name", "size"};
-  console_add_number_option(show, &(struct console_option){.name = "height", .value_name = "n", .description = "a number"}, 0, 9);
-  console_set_default(show, "height", "3");
-  // The last default counts.
-  console_set_default(show, "height", "4");
-  console_add_decimal_option(show, &(struct console_option){.name = "shift", .value_name = "x", .description = "a number"}, -1, 1);
-  console_set_default(show, "shift", "-0.25");
-  console_add_text_option(show, &(struct console_option){.name = "title", .value_name = "text", .description = "a text"});
-  console_set_default(show, "title", "sea");
-  console_add_choice_option(show, &(struct console_option){.name = "format", .value_name = "name", .description = "a word"}, words, 2);
-  console_set_default(show, "format", "png");
-  console_add_choice_argument(show, &(struct console_argument){.name = "order", .description = "a word"}, orders, 2);
-  console_set_default(show, "order", "size");
+  console_add_number_option(show, &(struct console_option){.name = "height", .value_name = "n", .description = "a number", .default_value = "4"}, 0, 9);
+  console_add_decimal_option(show, &(struct console_option){.name = "shift", .value_name = "x", .description = "a number", .default_value = "-0.25"}, -1, 1);
+  console_add_text_option(show, &(struct console_option){.name = "title", .value_name = "text", .description = "a text", .default_value = "sea"});
+  console_add_choice_option(show, &(struct console_option){.name = "format", .value_name = "name", .description = "a word", .default_value = "png"}, words, 2);
+  console_add_choice_argument(show, &(struct console_argument){.name = "order", .description = "a word", .default_value = "size"}, orders, 2);
 }
 
 /**
@@ -366,7 +360,7 @@ static void describe_missing_items(struct console_command *show) {
   console_add_number_option(show, &(struct console_option){.name = "depth", .value_name = "n", .description = "a number"}, 0, 9);
   console_add_decimal_option(show, &(struct console_option){.name = "speed", .value_name = "x", .description = "a number"}, 0, 9);
   console_add_text_option(show, &(struct console_option){.name = "word", .value_name = "text", .description = "a text"});
-  console_add_flag(show, "fast", "a flag");
+  console_add_flag(show, &(struct console_option){.name = "fast", .description = "a flag"});
 }
 
 /**
@@ -379,7 +373,7 @@ static void describe_missing_items(struct console_command *show) {
  *   The program.
  */
 static struct console *create_question_program(struct question_record *record) {
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   struct console_command *show = console_add_command(console, "show", "asks a question", run_question, record);
   describe_given_items(show);
   describe_defaults(show);

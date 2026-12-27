@@ -12,6 +12,7 @@
 #include <string.h>
 #include <test.h>
 #include "capture.h"
+#include "sample_program.h"
 #include "value_unit_tests.h"
 
 /**
@@ -327,7 +328,7 @@ static int run_value(struct capture *capture, const char *text, const char *need
 static int check_number(const struct number_case *line) {
   struct seen_number seen = {0};
   struct capture capture;
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   start_capture(&capture, SUBJECT, console);
   struct console_command *command = console_add_command(console, "read", "reads a number", see_number, &seen);
   console_add_number_option(command, &(struct console_option){.name = "value", .value_name = "n", .description = "a number", .use = CONSOLE_REQUIRED}, line->minimum, line->maximum);
@@ -353,7 +354,7 @@ static int check_number(const struct number_case *line) {
 static int check_decimal(const struct decimal_case *line) {
   struct seen_number seen = {0};
   struct capture capture;
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   start_capture(&capture, SUBJECT, console);
   struct console_command *command = console_add_command(console, "read", "reads a number", see_decimal, &seen);
   console_add_decimal_option(command, &(struct console_option){.name = "value", .value_name = "x", .description = "a number", .use = CONSOLE_REQUIRED}, line->minimum, line->maximum);

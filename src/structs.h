@@ -253,7 +253,15 @@ struct console_item {
   struct console_value default_value;
 
   /**
-   * The option it needs; NULL for none.
+   * The name of the option it needs; NULL for none.
+   *
+   * @var char *needed_name.
+   */
+  char *needed_name;
+
+  /**
+   * That option. Each run looks for it before it begins, so until then it is NULL, as for
+   * an option that needs none.
    *
    * @var const struct console_item *needed_item.
    */

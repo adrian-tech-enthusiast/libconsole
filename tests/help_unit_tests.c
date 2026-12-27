@@ -216,8 +216,10 @@ static const struct answer_case answer_cases[] = {
   {{"help", "help"}, PROGRAM_HELP},
   {{"help", "--help"}, PROGRAM_HELP},
   {{"--help", "resize", "--zebra"}, PROGRAM_HELP},
+  {{"--help", "rezise"}, PROGRAM_HELP},
   {{"--version"}, "photos 1.2.0\n"},
   {{"--version", "resize", "--zebra"}, "photos 1.2.0\n"},
+  {{"--version", "rezise"}, "photos 1.2.0\n"},
   {{"resize", "--help"}, RESIZE_HELP},
   {{"help", "resize"}, RESIZE_HELP},
   {{"resize", "--help", "--width", "5", "a.jpg"}, RESIZE_HELP},
@@ -328,10 +330,10 @@ static void describe_repeated_argument(struct console_command *show) {
  *   The command.
  */
 static void describe_required_options(struct console_command *show) {
-  console_add_flag(show, "all", "shows all");
+  console_add_flag(show, &(struct console_option){.name = "all", .description = "shows all"});
   console_add_text_option(show, &(struct console_option){.name = "tag", .value_name = "t", .description = "a tag", .use = CONSOLE_AT_LEAST_ONCE});
   console_add_argument(show, &(struct console_argument){.name = "from", .description = "the start", .use = CONSOLE_REQUIRED});
-  console_add_flag(show, "fast", "is fast");
+  console_add_flag(show, &(struct console_option){.name = "fast", .description = "is fast"});
   console_add_decimal_option(show, &(struct console_option){.name = "size", .value_name = "x", .description = "a size", .use = CONSOLE_REQUIRED}, -HUGE_VAL, 0.1);
   console_add_argument(show, &(struct console_argument){.name = "to", .description = "the end", .use = CONSOLE_OPTIONAL});
 }
@@ -345,15 +347,10 @@ static void describe_required_options(struct console_command *show) {
 static void describe_notes(struct console_command *show) {
   const char *const words[] = {"jpeg"};
   console_add_choice_option(show, &(struct console_option){.name = "kind", .value_name = "k", .description = "a kind", .use = CONSOLE_OPTIONAL}, words, 1);
-  console_add_text_option(show, &(struct console_option){.name = "tag", .value_name = "t", .description = "a tag", .use = CONSOLE_OPTIONAL});
-  console_set_default(show, "tag", "old");
-  console_set_default(show, "tag", "new");
-  console_add_text_option(show, &(struct console_option){.name = "word", .value_name = "w", .description = "a word", .use = CONSOLE_OPTIONAL});
-  console_set_need(show, "word", "kind");
-  console_add_flag(show, "fast", "is fast");
-  console_set_need(show, "fast", "tag");
-  console_add_number_option(show, &(struct console_option){.name = "size", .value_name = "n", .description = "a size", .use = CONSOLE_REQUIRED}, 0, UINT64_MAX);
-  console_set_need(show, "size", "word");
+  console_add_text_option(show, &(struct console_option){.name = "tag", .value_name = "t", .description = "a tag", .default_value = "new"});
+  console_add_text_option(show, &(struct console_option){.name = "word", .value_name = "w", .description = "a word", .needs = "kind"});
+  console_add_flag(show, &(struct console_option){.name = "fast", .description = "is fast", .needs = "tag"});
+  console_add_number_option(show, &(struct console_option){.name = "size", .value_name = "n", .description = "a size", .use = CONSOLE_REQUIRED, .needs = "word"}, 0, UINT64_MAX);
   console_add_decimal_option(show, &(struct console_option){.name = "part", .value_name = "x", .description = "a part", .use = CONSOLE_AT_LEAST_ONCE}, 0.1234567, 1e22);
 }
 
@@ -377,8 +374,7 @@ static void describe_letters(struct console_command *show) {
  */
 static void describe_control_characters(struct console_command *show) {
   const char *const words[] = {"jp\neg", "png"};
-  console_add_choice_option(show, &(struct console_option){.name = "kind", .value_name = "k", .description = "a\xC2\x9Bkind", .use = CONSOLE_OPTIONAL}, words, 2);
-  console_set_default(show, "kind", "jp\neg");
+  console_add_choice_option(show, &(struct console_option){.name = "kind", .value_name = "k", .description = "a\xC2\x9Bkind", .default_value = "jp\neg"}, words, 2);
 }
 
 /**
@@ -405,7 +401,7 @@ static const struct form_case form_cases[] = {
 static int check_form(const struct form_case *line) {
   const char *const arguments[] = {"show", "--help", NULL};
   struct capture capture;
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   start_capture(&capture, SUBJECT, console);
   struct console_command *show = console_add_command(console, "show", "does nothing", count_run, NULL);
   line->describe(show);
@@ -452,7 +448,8 @@ static struct console *create_unclean_program(void) {
   char version[] = "1.2\r";
   char command_name[] = "show";
   char description[] = "does\nnothing";
-  struct console *console = console_create(program_name, version);
+  const struct console_program program = {.name = program_name, .version = version};
+  struct console *console = console_create(&program);
   // The run reports a command that can't be added.
   (void)console_add_command(console, command_name, description, count_run, NULL);
   memset(program_name, 'X', sizeof(program_name) - 1);

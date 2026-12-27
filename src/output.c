@@ -70,9 +70,15 @@ void console_report_mistake(struct console *console, const char *mistake) {
 }
 
 /** {@inheritdoc} */
-const char *console_find_text_problem(const char *text, int length) {
-  if (text == NULL) {
-    return "that is NULL";
+const char *console_find_text_problem(const char *text) {
+  return (text == NULL) ? "that is NULL" : NULL;
+}
+
+/** {@inheritdoc} */
+const char *console_find_formatted_problem(const char *text, int length) {
+  const char *problem = console_find_text_problem(text);
+  if (problem != NULL) {
+    return problem;
   }
   if (length < 0) {
     return "that couldn't be written as a text";
@@ -84,21 +90,53 @@ const char *console_find_text_problem(const char *text, int length) {
   return NULL;
 }
 
-/** {@inheritdoc} */
-void console_print(struct console *console, const char *text, int length) {
+/**
+ * Report that a result was refused.
+ *
+ * @param struct console *console
+ *   The console.
+ * @param const char *problem
+ *   What is wrong with the text, such as "that is NULL".
+ */
+static void report_wrong_result(struct console *console, const char *problem) {
+  char mistake[MISTAKE_SIZE];
+  // The longest problem has 34 characters.
+  (void)snprintf(mistake, sizeof(mistake), "printed a result %s.", problem);
+  console_report_mistake(console, mistake);
+}
+
+/**
+ * Print one line of results, or report what is wrong with it.
+ *
+ * @param struct console *console
+ *   The console, or NULL, which does nothing.
+ * @param const char *text
+ *   The line.
+ * @param const char *problem
+ *   What is wrong with it; NULL when it is right.
+ */
+static void print_line(struct console *console, const char *text, const char *problem) {
   if (console == NULL) {
     return;
   }
-  const char *problem = console_find_text_problem(text, length);
   if (problem != NULL) {
-    char mistake[MISTAKE_SIZE];
-    // The longest problem has 34 characters.
-    (void)snprintf(mistake, sizeof(mistake), "printed a result %s.", problem);
-    console_report_mistake(console, mistake);
+    report_wrong_result(console, problem);
     return;
   }
   // The line break is a write of its own, and must not end half a line.
   if (console_can_print(console) && fputs(text, console->output) != EOF) {
     fputc('\n', console->output);
   }
+}
+
+/** {@inheritdoc} */
+void console_print(struct console *console, const char *text) {
+  const char *problem = console_find_text_problem(text);
+  print_line(console, text, problem);
+}
+
+/** {@inheritdoc} */
+void console_print_formatted(struct console *console, const char *text, int length) {
+  const char *problem = console_find_formatted_problem(text, length);
+  print_line(console, text, problem);
 }

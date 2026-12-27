@@ -30,6 +30,11 @@
 #define KEPT_LENGTH 255
 
 /**
+ * The number of lengths in which a default is cut.
+ */
+#define CUT_COUNT 50
+
+/**
  * The most calls that a mistake takes.
  */
 #define MAX_CALL_COUNT 5
@@ -87,17 +92,7 @@ enum call_kind {
   /**
    * console_add_choice_argument().
    */
-  ADD_CHOICE_ARGUMENT,
-
-  /**
-   * console_set_default().
-   */
-  SET_DEFAULT,
-
-  /**
-   * console_set_need().
-   */
-  SET_NEED
+  ADD_CHOICE_ARGUMENT
 };
 
 /**
@@ -120,7 +115,7 @@ struct call {
   const char *name;
 
   /**
-   * The word for the value, the default, or the name that is needed.
+   * The word for the value.
    *
    * @var const char *value.
    */
@@ -139,6 +134,20 @@ struct call {
    * @var enum console_use use.
    */
   enum console_use use;
+
+  /**
+   * The default.
+   *
+   * @var const char *default_value.
+   */
+  const char *default_value;
+
+  /**
+   * The name of the option that it needs.
+   *
+   * @var const char *needs.
+   */
+  const char *needs;
 
   /**
    * The smallest number.
@@ -473,100 +482,123 @@ static const struct mistake_case mistake_cases[] = {
     "the command 'show': 'second' can't follow the argument before it.",
   },
   {
+    "a flag with a word for its value",
+    {{.kind = ADD_FLAG, .name = "fast", .value = "n", .text = "a flag"}},
+    "the command 'resize': 'fast' is a flag, so it can't have a word for its value.",
+  },
+  {
+    "a required flag",
+    {{.kind = ADD_FLAG, .name = "fast", .text = "a flag", .use = CONSOLE_REQUIRED}},
+    "the command 'resize': 'fast' is a flag, so it can't be required or repeated.",
+  },
+  {
+    "a repeated flag",
+    {{.kind = ADD_FLAG, .name = "fast", .text = "a flag", .use = CONSOLE_REPEATED}},
+    "the command 'resize': 'fast' is a flag, so it can't be required or repeated.",
+  },
+  {
     "a default that is refused",
     {
-      {.kind = SET_DEFAULT, .name = "width", .value = "7"},
-      {.kind = SET_DEFAULT, .name = "width", .value = "0"},
+      {.kind = ADD_NUMBER, .name = "height", .value = "n", .text = "a number", .default_value = "1", .minimum = 1, .maximum = 9},
+      {.kind = ADD_NUMBER, .name = "depth", .value = "n", .text = "a number", .default_value = "0", .minimum = 1, .maximum = 9},
     },
-    "the command 'resize': 'width' can't have the default '0'.",
+    "the command 'resize': 'depth' can't have the default '0'.",
+  },
+  {
+    "a default that isn't one of the words",
+    {{.kind = ADD_CHOICE, .name = "format", .value = "name", .text = "a word", .default_value = "gif", .words = words, .word_count = 2}},
+    "the command 'resize': 'format' can't have the default 'gif'.",
+  },
+  {
+    "an argument with a default that isn't one of the words",
+    {
+      {.kind = ADD_COMMAND, .name = "show", .text = "does nothing"},
+      {.kind = ADD_CHOICE_ARGUMENT, .name = "order", .text = "a word", .default_value = "gif", .words = words, .word_count = 2},
+    },
+    "the command 'show': 'order' can't have the default 'gif'.",
   },
   {
     "an empty default",
-    {
-      {.kind = ADD_TEXT, .name = "title", .value = "text", .text = "a text"},
-      {.kind = SET_DEFAULT, .name = "title", .value = ""},
-    },
+    {{.kind = ADD_TEXT, .name = "title", .value = "text", .text = "a text", .default_value = ""}},
     "the command 'resize': 'title' can't have the default ''.",
   },
   {
-    "a default that is NULL",
-    {{.kind = SET_DEFAULT, .name = "width"}},
-    "the command 'resize': 'width' has an empty text.",
-  },
-  {
     "a default for a flag",
-    {{.kind = SET_DEFAULT, .name = "force", .value = "yes"}},
-    "the command 'resize': 'force' can't have a default.",
+    {{.kind = ADD_FLAG, .name = "fast", .text = "a flag", .default_value = "yes"}},
+    "the command 'resize': 'fast' can't have a default.",
   },
   {
     "a default for a repeated option",
-    {{.kind = SET_DEFAULT, .name = "tag", .value = "sea"}},
-    "the command 'resize': 'tag' can't have a default.",
-  },
-  {
-    "a default for a required option",
-    {
-      {.kind = ADD_TEXT, .name = "title", .value = "text", .text = "a text", .use = CONSOLE_REQUIRED},
-      {.kind = SET_DEFAULT, .name = "title", .value = "sea"},
-    },
+    {{.kind = ADD_TEXT, .name = "title", .value = "text", .text = "a text", .use = CONSOLE_REPEATED, .default_value = "sea"}},
     "the command 'resize': 'title' can't have a default.",
   },
   {
-    "a default for an unknown name",
-    {{.kind = SET_DEFAULT, .name = "widht", .value = "7"}},
-    "the command 'resize': 'widht' isn't described.",
+    "a default for a required option",
+    {{.kind = ADD_TEXT, .name = "title", .value = "text", .text = "a text", .use = CONSOLE_REQUIRED, .default_value = "sea"}},
+    "the command 'resize': 'title' can't have a default.",
   },
   {
-    "a default without a name",
-    {{.kind = SET_DEFAULT, .value = "7"}},
-    "the command 'resize': an option or argument has no name.",
+    "a default for a required argument",
+    {
+      {.kind = ADD_COMMAND, .name = "show", .text = "does nothing"},
+      {.kind = ADD_ARGUMENT, .name = "folder", .text = "a text", .use = CONSOLE_REQUIRED, .default_value = "sea"},
+    },
+    "the command 'show': 'folder' can't have a default.",
   },
   {
     "an option that needs itself",
-    {{.kind = SET_NEED, .name = "tag", .value = "tag"}},
-    "the command 'resize': 'tag' can't need 'tag'.",
+    {{.kind = ADD_TEXT, .name = "title", .value = "text", .text = "a text", .needs = "title"}},
+    "the command 'resize': 'title' can't need 'title'.",
   },
   {
     "an option that needs an argument",
-    {{.kind = SET_NEED, .name = "tag", .value = "photo"}},
-    "the command 'resize': 'tag' can't need 'photo'.",
-  },
-  {
-    "an argument that needs an option",
-    {{.kind = SET_NEED, .name = "photo", .value = "tag"}},
-    "the command 'resize': 'photo' can't need 'tag'.",
-  },
-  {
-    "an option that needs two others",
-    {
-      {.kind = SET_NEED, .name = "tag", .value = "force"},
-      {.kind = SET_NEED, .name = "tag", .value = "width"},
-    },
-    "the command 'resize': 'tag' can't need 'width'.",
+    {{.kind = ADD_TEXT, .name = "title", .value = "text", .text = "a text", .needs = "photo"}},
+    "the command 'resize': 'title' can't need 'photo'.",
   },
   {
     "a need for an unknown name",
-    {{.kind = SET_NEED, .name = "tag", .value = "forec"}},
+    {{.kind = ADD_FLAG, .name = "fast", .text = "a flag", .needs = "forec"}},
     "the command 'resize': 'forec' isn't described.",
   },
   {
-    "a need of an unknown name",
-    {{.kind = SET_NEED, .name = "gat", .value = "force"}},
-    "the command 'resize': 'gat' isn't described.",
+    "a need for an empty name",
+    {{.kind = ADD_FLAG, .name = "fast", .text = "a flag", .needs = ""}},
+    "the command 'resize': '' isn't described.",
   },
   {
-    "a need without a name",
-    {{.kind = SET_NEED, .name = "tag"}},
-    "the command 'resize': an option or argument has no name.",
+    "a need for an option of another command",
+    {
+      {.kind = ADD_COMMAND, .name = "show", .text = "does nothing"},
+      {.kind = ADD_FLAG, .name = "fast", .text = "a flag", .needs = "width"},
+    },
+    "the command 'show': 'width' isn't described.",
+  },
+  {
+    "the first of three wrong needs",
+    {
+      {.kind = ADD_FLAG, .name = "fast", .text = "a flag", .needs = "one"},
+      {.kind = ADD_FLAG, .name = "slow", .text = "a flag", .needs = "two"},
+      {.kind = ADD_COMMAND, .name = "show", .text = "does nothing"},
+      {.kind = ADD_FLAG, .name = "all", .text = "a flag", .needs = "three"},
+    },
+    "the command 'resize': 'one' isn't described.",
+  },
+  {
+    "a wrong need, and another mistake after it",
+    {
+      {.kind = ADD_FLAG, .name = "fast", .text = "a flag", .needs = "forec"},
+      {.kind = ADD_FLAG, .name = "Slow", .text = "a flag"},
+    },
+    "the command 'resize': 'Slow' can't be a name.",
   },
   {
     "the first of three mistakes",
     {
-      {.kind = SET_DEFAULT, .name = "force", .value = "yes"},
-      {.kind = ADD_FLAG, .name = "Fast", .text = "a flag"},
+      {.kind = ADD_FLAG, .name = "fast", .text = "a flag", .default_value = "yes"},
+      {.kind = ADD_FLAG, .name = "Slow", .text = "a flag"},
       {.kind = ADD_COMMAND},
     },
-    "the command 'resize': 'force' can't have a default.",
+    "the command 'resize': 'fast' can't have a default.",
   },
 };
 
@@ -594,8 +626,8 @@ static const char *const other_arguments[] = {"other", NULL};
  *   The command that the next call goes to: the new one, or the same as before.
  */
 static struct console_command *make_call(struct console *console, struct console_command *command, const struct call *call) {
-  const struct console_option option = {.name = call->name, .value_name = call->value, .description = call->text, .use = call->use};
-  const struct console_argument argument = {.name = call->name, .description = call->text, .use = call->use};
+  const struct console_option option = {.name = call->name, .value_name = call->value, .description = call->text, .use = call->use, .default_value = call->default_value, .needs = call->needs};
+  const struct console_argument argument = {.name = call->name, .description = call->text, .use = call->use, .default_value = call->default_value};
   // One case for each function of the library.
   switch (call->kind) {
     case ADD_COMMAND:
@@ -603,7 +635,7 @@ static struct console_command *make_call(struct console *console, struct console
     case ADD_IDLE_COMMAND:
       return console_add_command(console, call->name, call->text, NULL, NULL);
     case ADD_FLAG:
-      console_add_flag(command, call->name, call->text);
+      console_add_flag(command, &option);
       break;
     case ADD_TEXT:
       console_add_text_option(command, &option);
@@ -622,12 +654,6 @@ static struct console_command *make_call(struct console *console, struct console
       break;
     case ADD_CHOICE_ARGUMENT:
       console_add_choice_argument(command, &argument, call->words, call->word_count);
-      break;
-    case SET_DEFAULT:
-      console_set_default(command, call->name, call->value);
-      break;
-    case SET_NEED:
-      console_set_need(command, call->name, call->value);
       break;
     case NO_CALL:
     default:
@@ -648,14 +674,14 @@ static struct console_command *make_call(struct console *console, struct console
  *   The program.
  */
 static struct console *create_program(int *run_count, struct console_command **resize) {
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   // The run reports a command that can't be added.
   (void)console_add_command(console, "other", "does nothing", count_run, run_count);
   *resize = console_add_command(console, "resize", "does nothing", count_run, run_count);
   console_add_argument(*resize, &(struct console_argument){.name = "photo", .description = "the photos", .use = CONSOLE_REPEATED});
   console_add_number_option(*resize, &(struct console_option){.name = "width", .value_name = "n", .description = "a number"}, 1, 9);
   console_add_text_option(*resize, &(struct console_option){.name = "tag", .value_name = "text", .description = "a text", .use = CONSOLE_REPEATED});
-  console_add_flag(*resize, "force", "a flag");
+  console_add_flag(*resize, &(struct console_option){.name = "force", .description = "a flag"});
   return console;
 }
 
@@ -704,7 +730,7 @@ static int check_right_program(void) {
   struct capture capture;
   struct console *console = create_program(&run_count, &resize);
   start_capture(&capture, SUBJECT, console);
-  console_add_flag(resize, LONGEST_NAME, "a flag");
+  console_add_flag(resize, &(struct console_option){.name = LONGEST_NAME, .description = "a flag"});
   int is_right = run_and_compare(&capture, arguments, &success);
   end_capture(&capture);
   return unit_test_report(SUBJECT, is_right != 0 && run_count == 1, "a name of 63 characters");
@@ -720,7 +746,7 @@ static int check_required_arguments(void) {
   const char *const arguments[] = {"move", "here", "there", NULL};
   int run_count = 0;
   struct capture capture;
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   start_capture(&capture, SUBJECT, console);
   struct console_command *move = console_add_command(console, "move", "does nothing", count_run, &run_count);
   console_add_argument(move, &(struct console_argument){.name = "from", .description = "a text", .use = CONSOLE_REQUIRED});
@@ -742,7 +768,7 @@ static int check_missing_use(void) {
   const char *const full_arguments[] = {"show", "--day", "x", "a", NULL};
   int run_count = 0;
   struct capture capture;
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   start_capture(&capture, SUBJECT, console);
   struct console_command *show = console_add_command(console, "show", "does nothing", count_run, &run_count);
   console_add_text_option(show, &(struct console_option){.name = "day", .value_name = "date", .description = "a day"});
@@ -765,12 +791,11 @@ static int check_later_need(void) {
   const char *const together[] = {"show", "--first", "--second", NULL};
   const struct expected_run refusal = {.exit_code = CONSOLE_INVALID, .error = "--first needs --second.", .usage = "photos show [options]"};
   struct capture capture;
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   start_capture(&capture, SUBJECT, console);
   struct console_command *show = console_add_command(console, "show", "does nothing", count_run, NULL);
-  console_add_flag(show, "first", "a flag");
-  console_add_flag(show, "second", "a flag");
-  console_set_need(show, "first", "second");
+  console_add_flag(show, &(struct console_option){.name = "first", .description = "a flag", .needs = "second"});
+  console_add_flag(show, &(struct console_option){.name = "second", .description = "a flag"});
   int failures = check_run(&capture, alone, &refusal, "the first option needs a later one");
   failures += check_run(&capture, together, &success, "the first option and the one it needs");
   end_capture(&capture);
@@ -797,7 +822,7 @@ static int check_cut_mistake(const char *option_name, const char *error, const c
   struct capture capture;
   struct console *console = create_program(&run_count, &resize);
   start_capture(&capture, SUBJECT, console);
-  console_add_flag(resize, option_name, "a flag");
+  console_add_flag(resize, &(struct console_option){.name = option_name, .description = "a flag"});
   int failures = check_run(&capture, other_arguments, &expected, name);
   end_capture(&capture);
   return failures;
@@ -849,7 +874,7 @@ static int check_value_name(const char *value_name) {
  * @param struct console_command *command
  *   The command.
  * @param int kind
- *   Which of the six functions takes it, from 0.
+ *   Which of the seven functions takes it, from 0.
  */
 static void add_nothing(struct console_command *command, int kind) {
   switch (kind) {
@@ -867,6 +892,9 @@ static void add_nothing(struct console_command *command, int kind) {
       break;
     case 4:
       console_add_argument(command, NULL);
+      break;
+    case 5:
+      console_add_flag(command, NULL);
       break;
     default:
       console_add_choice_argument(command, NULL, words, 2);
@@ -893,10 +921,64 @@ static int check_cut_letter(void) {
 }
 
 /**
+ * Tell whether a default that is refused, and that is longer than the room for the mistake,
+ * is cut behind a whole letter.
+ *
+ * @param const char *option_name
+ *   The name of the option, which stands in front of the default.
+ * @param const char *value
+ *   The default: only letters of two bytes, and more than there is room for.
+ *
+ * @return int
+ *   1 when it is; otherwise 0.
+ */
+static int is_default_cut_right(const char *option_name, const char *value) {
+  char error[KEPT_LENGTH + 1] = "the command 'resize': '";
+  append_text(error, sizeof(error), option_name);
+  append_text(error, sizeof(error), "' can't have the default '");
+  size_t room = KEPT_LENGTH - strlen(error);
+  append_text(error, sizeof(error), value);
+  // The last byte is the first half of a letter when the room is odd.
+  error[KEPT_LENGTH - (room % 2)] = '\0';
+  const struct expected_run expected = {.exit_code = CONSOLE_FAILURE, .error = error};
+  int run_count = 0;
+  struct console_command *resize = NULL;
+  struct capture capture;
+  struct console *console = create_program(&run_count, &resize);
+  start_capture(&capture, SUBJECT, console);
+  console_add_number_option(resize, &(struct console_option){.name = option_name, .value_name = "n", .description = "a number", .default_value = value}, 0, 9);
+  int is_right = run_and_compare(&capture, other_arguments, &expected);
+  end_capture(&capture);
+  return is_right;
+}
+
+/**
+ * Check that a default which is cut keeps whole letters, wherever its room ends. Each name
+ * is one letter longer than the one before it, so the room is one byte shorter.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_cut_defaults(void) {
+  char value[2 * KEPT_LENGTH] = "";
+  for (size_t i = 0; i < sizeof(value) - 2; i += 2) {
+    memcpy(&value[i], "\xC3\xA9", 3);
+  }
+  char option_name[CUT_COUNT + 1] = "";
+  size_t right_count = 0;
+  for (size_t i = 0; i < CUT_COUNT; i++) {
+    append_text(option_name, sizeof(option_name), "x");
+    int is_right = is_default_cut_right(option_name, value);
+    right_count += (is_right != 0);
+  }
+  return unit_test_report(SUBJECT, right_count == CUT_COUNT, "a default that is cut keeps whole letters, in 50 lengths");
+}
+
+/**
  * Check that a description which is NULL is an option or argument without a name.
  *
  * @param int kind
- *   Which of the six functions takes it, as for add_nothing().
+ *   Which of the seven functions takes it, as for add_nothing().
  *
  * @return int
  *   The number of checks that failed.
@@ -952,15 +1034,17 @@ static struct console *create_changed_program(int *is_default_right) {
   char name[] = "format";
   char first_word[] = "jpeg";
   char default_word[] = "png";
+  char needed_name[] = "format";
   const char *list[] = {first_word, "png"};
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   struct console_command *show = console_add_command(console, command_name, "does nothing", compare_format, is_default_right);
-  console_add_choice_option(show, &(struct console_option){.name = name, .value_name = "name", .description = "a word"}, list, 2);
-  console_set_default(show, name, default_word);
+  console_add_choice_option(show, &(struct console_option){.name = name, .value_name = "name", .description = "a word", .default_value = default_word}, list, 2);
+  console_add_flag(show, &(struct console_option){.name = "fast", .description = "a flag", .needs = needed_name});
   command_name[0] = 'X';
   name[0] = 'X';
   first_word[0] = 'X';
   default_word[0] = 'X';
+  needed_name[0] = 'X';
   list[1] = NULL;
   return console;
 }
@@ -975,7 +1059,9 @@ static struct console *create_changed_program(int *is_default_right) {
 static int check_copies(void) {
   const char *const wrong_arguments[] = {"show", "--format", "gif", NULL};
   const char *const default_arguments[] = {"show", NULL};
+  const char *const lonely_arguments[] = {"show", "--fast", NULL};
   const struct expected_run refusal = {.exit_code = CONSOLE_INVALID, .error = "--format needs one of jpeg, png, not 'gif'.", .usage = "photos show [options]"};
+  const struct expected_run need = {.exit_code = CONSOLE_INVALID, .error = "--fast needs --format <name>.", .usage = "photos show [options]"};
   int is_default_right = 0;
   struct capture capture;
   struct console *console = create_changed_program(&is_default_right);
@@ -983,6 +1069,7 @@ static int check_copies(void) {
   int failures = check_run(&capture, wrong_arguments, &refusal, "the texts are copies");
   int is_right = run_and_compare(&capture, default_arguments, &success);
   failures += unit_test_report(SUBJECT, is_right != 0 && is_default_right != 0, "the default is a copy");
+  failures += check_run(&capture, lonely_arguments, &need, "the name that is needed is a copy");
   end_capture(&capture);
   return failures;
 }
@@ -995,15 +1082,13 @@ static int check_copies(void) {
  */
 static int check_null(void) {
   struct console_command *command = console_add_command(NULL, "show", "does nothing", count_run, NULL);
-  console_add_flag(NULL, "fast", "a flag");
+  console_add_flag(NULL, &(struct console_option){.name = "fast", .description = "a flag"});
   console_add_text_option(NULL, &(struct console_option){.name = "title", .value_name = "text", .description = "a text"});
   console_add_number_option(NULL, &(struct console_option){.name = "width", .value_name = "n", .description = "a number"}, 0, 9);
   console_add_decimal_option(NULL, &(struct console_option){.name = "scale", .value_name = "x", .description = "a number"}, 0, 9);
   console_add_choice_option(NULL, &(struct console_option){.name = "format", .value_name = "name", .description = "a word"}, words, 2);
   console_add_argument(NULL, &(struct console_argument){.name = "photo", .description = "a text"});
   console_add_choice_argument(NULL, &(struct console_argument){.name = "order", .description = "a word"}, words, 2);
-  console_set_default(NULL, "width", "5");
-  console_set_need(NULL, "width", "scale");
   // This is reached only when none of them used the NULL.
   return unit_test_report(SUBJECT, command == NULL, "each takes NULL for a command");
 }
@@ -1020,12 +1105,13 @@ int run_describe_unit_tests(void) {
   for (size_t i = 0; i < sizeof(value_names) / sizeof(value_names[0]); i++) {
     failures += check_value_name(value_names[i]);
   }
-  for (int kind = 0; kind < 6; kind++) {
+  for (int kind = 0; kind < 7; kind++) {
     failures += check_missing_description(kind);
   }
   failures += check_right_program();
   failures += check_long_mistake();
   failures += check_cut_letter();
+  failures += check_cut_defaults();
   failures += check_copies();
   failures += check_null();
   failures += check_required_arguments();

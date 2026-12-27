@@ -85,6 +85,20 @@ struct item_description {
   enum console_use use;
 
   /**
+   * Its value when the user gives none; NULL for none.
+   *
+   * @var const char *default_value.
+   */
+  const char *default_value;
+
+  /**
+   * The name of the option that it needs; NULL for none.
+   *
+   * @var const char *needed_name.
+   */
+  const char *needed_name;
+
+  /**
    * The smallest whole number.
    *
    * @var uint64_t minimum_number.
@@ -182,23 +196,23 @@ static void drop_half_letter(struct console *console) {
 }
 
 /**
- * Keep a mistake in the description of a command. Like the two below, it writes the whole
- * text at once, so that nothing follows a name that had no room.
+ * Keep a mistake in the description of a command. Nothing is cut here: the command's name
+ * was checked before, and the mistake is a short text of the library.
  *
  * @param struct console *console
  *   The console, which has no mistake yet.
  * @param const char *command_name
- *   The command's name, as the program gave it.
+ *   The command's name, which is right.
  * @param const char *text
  *   The mistake.
  */
 static void keep_mistake(struct console *console, const char *command_name, const char *text) {
   (void)snprintf(console->mistake, sizeof(console->mistake), "the command '%s': %s", command_name, text);
-  drop_half_letter(console);
 }
 
 /**
- * Keep a mistake about one name of a command.
+ * Keep a mistake about one name of a command. Like the one below, it writes the whole text
+ * at once, so that nothing follows a name that had no room.
  *
  * @param struct console *console
  *   The console, which has no mistake yet.
@@ -292,32 +306,8 @@ static void destroy_item(struct console_item *item) {
   allocator_free(item->value_name);
   allocator_free(item->description);
   allocator_free(item->default_text);
+  allocator_free(item->needed_name);
   allocator_free(item);
-}
-
-/**
- * Find an option or argument that must be described already, and keep a mistake
- * when it isn't.
- *
- * @param const struct console_command *command
- *   The command, whose console has no mistake yet.
- * @param const char *name
- *   The name, or NULL.
- *
- * @return struct console_item*
- *   The option or argument; NULL after a mistake.
- */
-static struct console_item *find_described_item(const struct console_command *command, const char *name) {
-  if (name == NULL) {
-    keep_mistake(command->console, command->name, NAME_IS_MISSING);
-    return NULL;
-  }
-  size_t length = strlen(name);
-  struct console_item *item = console_find_item(command, name, length);
-  if (item == NULL) {
-    keep_name_mistake(command->console, command->name, name, "isn't described.");
-  }
-  return item;
 }
 
 /**
@@ -518,6 +508,23 @@ static int is_known_use(enum console_use use) {
 }
 
 /**
+ * Tell whether an option or argument may have the default that it has. Only one that takes
+ * a value and is optional can have one.
+ *
+ * @param const struct item_description *description
+ *   The option or argument.
+ *
+ * @return int
+ *   1 when it may, or has none; otherwise 0.
+ */
+static int is_default_allowed(const struct item_description *description) {
+  if (description->default_value == NULL) {
+    return 1;
+  }
+  return description->kind != CONSOLE_ITEM_FLAG && description->use == CONSOLE_OPTIONAL;
+}
+
+/**
  * Find what is wrong with the texts of a new option or argument.
  *
  * @param const struct console_command *command
@@ -566,7 +573,54 @@ static const char *find_value_mistake(const struct console_command *command, con
   if (!is_in_order(command, description)) {
     return "can't follow the argument before it.";
   }
+  if (!is_default_allowed(description)) {
+    return "can't have a default.";
+  }
   return NULL;
+}
+
+/**
+ * Find what a flag has that belongs to an option with a value.
+ *
+ * @param const struct item_description *description
+ *   The option or argument.
+ *
+ * @return const char*
+ *   The mistake, to be read behind the name; NULL when there is none, or it is no flag.
+ */
+static const char *find_flag_mistake(const struct item_description *description) {
+  if (description->kind != CONSOLE_ITEM_FLAG) {
+    return NULL;
+  }
+  if (description->value_name != NULL) {
+    return "is a flag, so it can't have a word for its value.";
+  }
+  if (description->use != CONSOLE_OPTIONAL) {
+    return "is a flag, so it can't be required or repeated.";
+  }
+  return NULL;
+}
+
+/**
+ * Find what is wrong with a new option or argument, but for the word for its value.
+ *
+ * @param const struct console_command *command
+ *   The command.
+ * @param const struct item_description *description
+ *   The option or argument, which has a name.
+ *
+ * @return const char*
+ *   The mistake, to be read behind the name; NULL when there is none.
+ */
+static const char *find_item_mistake(const struct console_command *command, const struct item_description *description) {
+  const char *mistake = find_text_mistake(command, description);
+  if (mistake == NULL) {
+    mistake = find_value_mistake(command, description);
+  }
+  if (mistake == NULL) {
+    mistake = find_flag_mistake(description);
+  }
+  return mistake;
 }
 
 /**
@@ -589,10 +643,7 @@ static int check_item(const struct console_command *command, const struct item_d
     keep_taken_name(command->console, command->name, description->name);
     return 1;
   }
-  const char *mistake = find_text_mistake(command, description);
-  if (mistake == NULL) {
-    mistake = find_value_mistake(command, description);
-  }
+  const char *mistake = find_item_mistake(command, description);
   if (mistake != NULL) {
     keep_name_mistake(command->console, command->name, description->name, mistake);
     return 1;
@@ -602,6 +653,25 @@ static int check_item(const struct console_command *command, const struct item_d
     return 1;
   }
   return 0;
+}
+
+/**
+ * Copy a text that may be missing.
+ *
+ * @param const char *text
+ *   The text, or NULL.
+ * @param char **copy
+ *   Receives the copy. It stays as it is when there is no text.
+ *
+ * @return int
+ *   0 on success, also without a text; 1 when there is no memory left.
+ */
+static int copy_text(const char *text, char **copy) {
+  if (text == NULL) {
+    return 0;
+  }
+  *copy = st_copy_string(text);
+  return (*copy == NULL) ? 1 : 0;
 }
 
 /**
@@ -617,16 +687,12 @@ static int check_item(const struct console_command *command, const struct item_d
  *   that could be made.
  */
 static int copy_texts(struct console_item *item, const struct item_description *description) {
-  item->name = st_copy_string(description->name);
-  item->description = st_copy_string(description->text);
-  if (item->name == NULL || item->description == NULL) {
-    return 1;
-  }
-  if (!has_value_name(description)) {
-    return 0;
-  }
-  item->value_name = st_copy_string(description->value_name);
-  return (item->value_name == NULL) ? 1 : 0;
+  int missing_count = copy_text(description->name, &item->name);
+  missing_count += copy_text(description->text, &item->description);
+  missing_count += copy_text(description->value_name, &item->value_name);
+  missing_count += copy_text(description->default_value, &item->default_text);
+  missing_count += copy_text(description->needed_name, &item->needed_name);
+  return (missing_count > 0) ? 1 : 0;
 }
 
 /**
@@ -695,6 +761,34 @@ static struct console_item *make_item(const struct item_description *description
 }
 
 /**
+ * Read the default of a new option or argument as a value of the user is read, or keep the
+ * mistake in it.
+ *
+ * @param const struct console_command *command
+ *   The command, whose console has no mistake yet.
+ * @param struct console_item *item
+ *   The option or argument, which may have a default.
+ *
+ * @return int
+ *   0 when it is right, or there is none; 1 after a mistake.
+ */
+static int read_default(const struct console_command *command, struct console_item *item) {
+  if (item->default_text == NULL) {
+    return 0;
+  }
+  enum console_value_status status = console_value_read(item, item->default_text, &item->default_value);
+  if (status == CONSOLE_VALUE_READ) {
+    return 0;
+  }
+  if (status == CONSOLE_VALUE_NO_MEMORY) {
+    keep_program_mistake(command->console, CONSOLE_NO_MEMORY);
+    return 1;
+  }
+  keep_pair_mistake(command, item->name, "can't have the default", item->default_text);
+  return 1;
+}
+
+/**
  * Add an option or argument to a command, or keep the mistake in it.
  *
  * @param struct console_command *command
@@ -712,6 +806,10 @@ static void add_item(struct console_command *command, const struct item_descript
   struct console_item *item = make_item(description, command->items.count);
   if (item == NULL) {
     keep_program_mistake(command->console, CONSOLE_NO_MEMORY);
+    return;
+  }
+  if (read_default(command, item) != 0) {
+    destroy_item(item);
     return;
   }
   if (console_list_add(&command->items, item) != 0) {
@@ -892,7 +990,66 @@ struct console_command *console_add_command(struct console *console, const char 
 }
 
 /**
- * Take what a program says about an option with a value.
+ * Connect an option with the one that it needs, or keep the mistake in its need.
+ *
+ * @param const struct console_command *command
+ *   The command, whose console has no mistake yet.
+ * @param struct console_item *item
+ *   The option, or an argument, which needs nothing.
+ *
+ * @return int
+ *   0 when it is right, or needs nothing; 1 after a mistake.
+ */
+static int connect_need(const struct console_command *command, struct console_item *item) {
+  if (item->needed_name == NULL) {
+    return 0;
+  }
+  size_t length = strlen(item->needed_name);
+  const struct console_item *needed_item = console_find_item(command, item->needed_name, length);
+  if (needed_item == NULL) {
+    keep_name_mistake(command->console, command->name, item->needed_name, "isn't described.");
+    return 1;
+  }
+  if (needed_item == item || needed_item->role == CONSOLE_ROLE_ARGUMENT) {
+    keep_pair_mistake(command, item->name, "can't need", item->needed_name);
+    return 1;
+  }
+  item->needed_item = needed_item;
+  return 0;
+}
+
+/**
+ * Connect the options of one command with those that they need, up to the first mistake.
+ *
+ * @param const struct console_command *command
+ *   The command, whose console has no mistake yet.
+ *
+ * @return int
+ *   0 when all of them are right; 1 after a mistake.
+ */
+static int connect_command(const struct console_command *command) {
+  for (size_t i = 0; i < command->items.count; i++) {
+    if (connect_need(command, command->items.elements[i]) != 0) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+/** {@inheritdoc} */
+void console_connect_needs(struct console *console) {
+  if (console->mistake[0] != '\0') {
+    return;
+  }
+  for (size_t i = 0; i < console->commands.count; i++) {
+    if (connect_command(console->commands.elements[i]) != 0) {
+      return;
+    }
+  }
+}
+
+/**
+ * Take what a program says about an option.
  *
  * @param enum console_item_kind kind
  *   What it takes.
@@ -909,6 +1066,8 @@ static struct item_description describe_option(enum console_item_kind kind, cons
     description.value_name = option->value_name;
     description.text = option->description;
     description.use = option->use;
+    description.default_value = option->default_value;
+    description.needed_name = option->needs;
   }
   return description;
 }
@@ -930,14 +1089,15 @@ static struct item_description describe_argument(enum console_item_kind kind, co
     description.name = argument->name;
     description.text = argument->description;
     description.use = argument->use;
+    description.default_value = argument->default_value;
   }
   return description;
 }
 
 /** {@inheritdoc} */
-void console_add_flag(struct console_command *command, const char *name, const char *description) {
-  const struct item_description flag = {.role = CONSOLE_ROLE_OPTION, .kind = CONSOLE_ITEM_FLAG, .name = name, .text = description, .use = CONSOLE_OPTIONAL};
-  add_item(command, &flag);
+void console_add_flag(struct console_command *command, const struct console_option *flag) {
+  const struct item_description description = describe_option(CONSOLE_ITEM_FLAG, flag);
+  add_item(command, &description);
 }
 
 /** {@inheritdoc} */
@@ -982,110 +1142,4 @@ void console_add_choice_argument(struct console_command *command, const struct c
   description.choices = choices;
   description.choice_count = choice_count;
   add_item(command, &description);
-}
-
-/**
- * Find out why an option or argument can't have a default at all.
- *
- * @param const struct console_item *item
- *   The option or argument.
- * @param const char *value
- *   The default, or NULL.
- *
- * @return const char*
- *   The mistake, to be read behind the name; NULL when there is none.
- */
-static const char *find_default_mistake(const struct console_item *item, const char *value) {
-  if (item->kind == CONSOLE_ITEM_FLAG || item->use != CONSOLE_OPTIONAL) {
-    return "can't have a default.";
-  }
-  return (value == NULL) ? TEXT_IS_EMPTY : NULL;
-}
-
-/**
- * Give an option or argument its default, or keep the mistake in it.
- *
- * @param const struct console_command *command
- *   The command, whose console has no mistake yet.
- * @param struct console_item *item
- *   The option or argument, which can have a default.
- * @param const char *value
- *   The default.
- */
-static void keep_default(const struct console_command *command, struct console_item *item, const char *value) {
-  struct console_value checked_value;
-  enum console_value_status status = console_value_read(item, value, &checked_value);
-  if (status == CONSOLE_VALUE_NO_MEMORY) {
-    keep_program_mistake(command->console, CONSOLE_NO_MEMORY);
-    return;
-  }
-  if (status != CONSOLE_VALUE_READ) {
-    keep_pair_mistake(command, item->name, "can't have the default", value);
-    return;
-  }
-  char *text = st_copy_string(value);
-  if (text == NULL) {
-    keep_program_mistake(command->console, CONSOLE_NO_MEMORY);
-    return;
-  }
-  allocator_free(item->default_text);
-  item->default_text = text;
-  item->default_value = checked_value;
-  item->default_value.text = text;
-}
-
-/** {@inheritdoc} */
-void console_set_default(struct console_command *command, const char *name, const char *value) {
-  if (command == NULL || check_describing(command->console) != 0) {
-    return;
-  }
-  struct console_item *item = find_described_item(command, name);
-  if (item == NULL) {
-    return;
-  }
-  const char *mistake = find_default_mistake(item, value);
-  if (mistake != NULL) {
-    keep_name_mistake(command->console, command->name, name, mistake);
-    return;
-  }
-  keep_default(command, item, value);
-}
-
-/**
- * Tell whether an option can need another one.
- *
- * @param const struct console_item *item
- *   The option.
- * @param const struct console_item *needed_item
- *   The other one.
- *
- * @return int
- *   1 when both are options, they are different, and the first one needs none yet;
- *   otherwise 0.
- */
-static int can_need(const struct console_item *item, const struct console_item *needed_item) {
-  if (item->role == CONSOLE_ROLE_ARGUMENT || needed_item->role == CONSOLE_ROLE_ARGUMENT) {
-    return 0;
-  }
-  return item != needed_item && item->needed_item == NULL;
-}
-
-/** {@inheritdoc} */
-void console_set_need(struct console_command *command, const char *name, const char *needed_name) {
-  if (command == NULL || check_describing(command->console) != 0) {
-    return;
-  }
-  struct console_item *item = find_described_item(command, name);
-  if (item == NULL) {
-    return;
-  }
-  const struct console_item *needed_item = find_described_item(command, needed_name);
-  if (needed_item == NULL) {
-    return;
-  }
-  if (!can_need(item, needed_item)) {
-    keep_pair_mistake(command, name, "can't need", needed_name);
-    return;
-  }
-  item->needed_item = needed_item;
 }

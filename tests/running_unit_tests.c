@@ -9,6 +9,7 @@
 #include <test.h>
 #include "capture.h"
 #include "running_unit_tests.h"
+#include "sample_program.h"
 
 /**
  * The function that these tests check.
@@ -21,9 +22,9 @@
 #define LATE_ERROR "Error: the command 'work': it described something while it ran.\n"
 
 /**
- * The same for five things.
+ * The same for four things.
  */
-#define FIVE_LATE_ERRORS LATE_ERROR LATE_ERROR LATE_ERROR LATE_ERROR LATE_ERROR
+#define FOUR_LATE_ERRORS LATE_ERROR LATE_ERROR LATE_ERROR LATE_ERROR
 
 /**
  * What the command "work" does, and what it saw.
@@ -172,15 +173,13 @@ static const char *const work_arguments[] = {"work", NULL};
 static int describe_everything(struct console *console, struct console_command *command) {
   const char *const words[] = {"jpeg", "png"};
   const struct console_command *new_command = console_add_command(console, "new", "does nothing", NULL, NULL);
-  console_add_flag(command, "extra", "a flag");
+  console_add_flag(command, &(struct console_option){.name = "extra", .description = "a flag"});
   console_add_text_option(command, &(struct console_option){.name = "title", .value_name = "text", .description = "a text", .use = CONSOLE_OPTIONAL});
   console_add_number_option(command, &(struct console_option){.name = "width", .value_name = "n", .description = "a number", .use = CONSOLE_OPTIONAL}, 0, 9);
   console_add_decimal_option(command, &(struct console_option){.name = "scale", .value_name = "x", .description = "a number", .use = CONSOLE_OPTIONAL}, 0, 9);
   console_add_choice_option(command, &(struct console_option){.name = "format", .value_name = "name", .description = "a word", .use = CONSOLE_OPTIONAL}, words, 2);
   console_add_argument(command, &(struct console_argument){.name = "photo", .description = "a text", .use = CONSOLE_OPTIONAL});
   console_add_choice_argument(command, &(struct console_argument){.name = "order", .description = "a word", .use = CONSOLE_OPTIONAL}, words, 2);
-  console_set_default(command, "size", "large");
-  console_set_need(command, "size", "color");
   return new_command != NULL;
 }
 
@@ -218,11 +217,9 @@ static int work(struct console *console, const struct console_input *input, void
  *   The program.
  */
 static struct console *create_work_program(struct work_record *record) {
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   record->command = console_add_command(console, "work", "describes something", work, record);
-  console_add_text_option(record->command, &(struct console_option){.name = "size", .value_name = "text", .description = "a text"});
-  console_add_text_option(record->command, &(struct console_option){.name = "color", .value_name = "text", .description = "a text"});
-  console_set_default(record->command, "size", "small");
+  console_add_text_option(record->command, &(struct console_option){.name = "size", .value_name = "text", .description = "a text", .default_value = "small"});
   return console;
 }
 
@@ -238,10 +235,10 @@ static struct console *create_work_program(struct work_record *record) {
  *   The number of checks that failed.
  */
 static int check_refused_descriptions(struct capture *capture, struct work_record *record) {
-  // One error for each of the ten functions that describe, and then one for the question.
+  // One error for each of the eight functions that describe, and then one for the question.
   const struct expected_run expected = {
     .exit_code = CONSOLE_FAILURE,
-    .errors = FIVE_LATE_ERRORS FIVE_LATE_ERRORS,
+    .errors = FOUR_LATE_ERRORS FOUR_LATE_ERRORS,
     .error = "the command 'work': it asked for 'extra', which isn't described."
   };
   record->is_describing = 1;
@@ -275,7 +272,7 @@ static int check_late_descriptions(void) {
   failures += unit_test_report(SUBJECT, is_right != 0 && record.is_text_kept != 0, "the next run is right, with the same default");
   failures += check_run(&capture, extra_arguments, &no_option, "the option was not added");
   failures += check_run(&capture, new_arguments, &no_command, "the command was not added");
-  console_add_flag(record.command, "extra", "a flag");
+  console_add_flag(record.command, &(struct console_option){.name = "extra", .description = "a flag"});
   failures += check_run(&capture, extra_arguments, &success, "an option is added between two runs");
   end_capture(&capture);
   return failures;
@@ -326,7 +323,7 @@ static int run_outer(struct console *console, const struct console_input *input,
   }
   record->inner_exit_code = console_run(console, 2, argv);
   if (record->line->is_outer_describing != 0) {
-    console_add_flag(record->outer_command, "extra", "a flag");
+    console_add_flag(record->outer_command, &(struct console_option){.name = "extra", .description = "a flag"});
   }
   return CONSOLE_SUCCESS;
 }
@@ -345,7 +342,7 @@ static int check_nested_run(const struct nested_case *line) {
   const struct expected_run expected = {.exit_code = line->outer_exit_code, .error = line->error};
   struct nested_record record = {.line = line, .inner_exit_code = -1};
   struct capture capture;
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   start_capture(&capture, SUBJECT, console);
   record.outer_command = console_add_command(console, "outer", "runs the other one", run_outer, &record);
   // The run reports a command that can't be added.
@@ -372,7 +369,7 @@ static int run_free(struct console *console, const struct console_input *input, 
   (void)input;
   (void)context;
   console_destroy(console);
-  console_print(console, "3 photos.", 0);
+  console_print(console, "3 photos.");
   return CONSOLE_SUCCESS;
 }
 
@@ -387,7 +384,7 @@ static int check_early_end(void) {
   const char *const arguments[] = {"free", NULL};
   const struct expected_run expected = {.exit_code = CONSOLE_FAILURE, .results = "3 photos.\n", .error = "the command 'free': it freed its own console."};
   struct capture capture;
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   start_capture(&capture, "console_destroy()", console);
   // The run reports a command that can't be added.
   (void)console_add_command(console, "free", "frees its console", run_free, NULL);

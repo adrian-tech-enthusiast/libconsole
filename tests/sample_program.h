@@ -78,6 +78,14 @@ struct sample_record {
 struct console *create_sample_program(struct sample_record *record);
 
 /**
+ * Create the console of the program "photos 1.2.0", which describes nothing yet.
+ *
+ * @return struct console*
+ *   The console, which console_destroy() frees; NULL when there is no memory left.
+ */
+struct console *create_photos_console(void);
+
+/**
  * Do nothing but count the run, as the command of a test.
  *
  * @param struct console *console

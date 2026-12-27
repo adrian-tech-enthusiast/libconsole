@@ -9,6 +9,7 @@
 #include <test.h>
 #include "capture.h"
 #include "failed_write_unit_tests.h"
+#include "sample_program.h"
 
 /**
  * The function that these tests check.
@@ -62,7 +63,7 @@ struct late_case {
 static int run_print(struct console *console, const struct console_input *input, void *context) {
   (void)input;
   (void)context;
-  console_print(console, LONG_RESULT, 0);
+  console_print(console, LONG_RESULT);
   return CONSOLE_SUCCESS;
 }
 
@@ -84,7 +85,7 @@ static int run_table(struct console *console, const struct console_input *input,
   (void)context;
   const char *const header[] = {"Photo"};
   struct console_table *table = console_table_create(console, header, 1);
-  console_table_add(table, "sea.jpeg", 0);
+  console_table_add(table, "sea.jpeg");
   console_table_print(table);
   console_table_destroy(table);
   return CONSOLE_SUCCESS;
@@ -97,7 +98,7 @@ static int run_table(struct console *console, const struct console_input *input,
  *   The program, which console_destroy() frees.
  */
 static struct console *create_program(void) {
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   // The run reports a command that can't be added.
   (void)console_add_command(console, "print", "prints a line", run_print, NULL);
   (void)console_add_command(console, "table", "prints a table", run_table, NULL);

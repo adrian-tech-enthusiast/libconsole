@@ -16,30 +16,28 @@
  *
  * @param struct console *console
  *   The console, which has no mistake yet.
- * @param const char *name
- *   The name, or NULL.
- * @param const char *version
- *   The version, or NULL.
+ * @param const struct console_program *program
+ *   The program, or NULL, which has no name.
  *
  * @return int
  *   0 on success, also after a mistake. 1 when there is no memory left.
  */
-static int copy_texts(struct console *console, const char *name, const char *version) {
-  if (console_is_missing(name)) {
+static int copy_texts(struct console *console, const struct console_program *program) {
+  if (program == NULL || console_is_missing(program->name)) {
     (void)snprintf(console->mistake, sizeof(console->mistake), "the program has no name.");
     return 0;
   }
-  if (console_is_missing(version)) {
+  if (console_is_missing(program->version)) {
     (void)snprintf(console->mistake, sizeof(console->mistake), "the program has no version.");
     return 0;
   }
-  console->name = st_copy_string(name);
-  console->version = st_copy_string(version);
+  console->name = st_copy_string(program->name);
+  console->version = st_copy_string(program->version);
   return (console->name == NULL || console->version == NULL) ? 1 : 0;
 }
 
 /** {@inheritdoc} */
-struct console *console_create(const char *name, const char *version) {
+struct console *console_create(const struct console_program *program) {
   struct console *console = allocator_allocate(1, sizeof(*console));
   if (console == NULL) {
     return NULL;
@@ -49,7 +47,7 @@ struct console *console_create(const char *name, const char *version) {
   console_list_init(&console->commands);
   console_screen_init(&console->screen);
   console_set_streams(console, stdout, stderr);
-  if (copy_texts(console, name, version) != 0) {
+  if (copy_texts(console, program) != 0) {
     console_destroy(console);
     return NULL;
   }

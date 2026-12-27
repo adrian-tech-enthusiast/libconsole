@@ -429,6 +429,8 @@ static int answer_command(struct console *console, const struct console_command 
  */
 static int answer(struct console *console, char *const *arguments, size_t argument_count) {
   const char *name = arguments[0];
+  // What follows one of these two is ignored (GNU Coding Standards, sections 4.8.1 and
+  // 4.8.2).
   if (strcmp(name, CONSOLE_HELP_OPTION) == 0) {
     return print_help(console, NULL);
   }
@@ -471,6 +473,7 @@ int console_run(struct console *console, int argc, char **argv) {
     fputs("Error: there is no console.\n", stderr);
     return CONSOLE_FAILURE;
   }
+  console_connect_needs(console);
   const char *mistake = find_program_mistake(console);
   if (mistake != NULL) {
     console_write_error(console, mistake);

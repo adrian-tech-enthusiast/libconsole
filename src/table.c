@@ -200,16 +200,37 @@ struct console_table *console_table_create(struct console *console, const char *
   return table;
 }
 
-/** {@inheritdoc} */
-void console_table_add(struct console_table *table, const char *text, int length) {
+/**
+ * Add the next cell, or keep what is wrong with it.
+ *
+ * @param struct console_table *table
+ *   The table, or NULL, which does nothing.
+ * @param const char *text
+ *   The cell.
+ * @param const char *problem
+ *   What is wrong with it; NULL when it is right.
+ */
+static void add_cell(struct console_table *table, const char *text, const char *problem) {
   // Only the first mistake is kept.
   if (table == NULL || table->cell_problem != NULL || table->is_memory_missing != 0) {
     return;
   }
-  table->cell_problem = console_find_text_problem(text, length);
-  if (table->cell_problem == NULL) {
+  table->cell_problem = problem;
+  if (problem == NULL) {
     table->is_memory_missing = add_copy(table, text);
   }
+}
+
+/** {@inheritdoc} */
+void console_table_add(struct console_table *table, const char *text) {
+  const char *problem = console_find_text_problem(text);
+  add_cell(table, text, problem);
+}
+
+/** {@inheritdoc} */
+void console_table_add_formatted(struct console_table *table, const char *text, int length) {
+  const char *problem = console_find_formatted_problem(text, length);
+  add_cell(table, text, problem);
 }
 
 /**

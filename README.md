@@ -25,10 +25,11 @@ long options only.
 - **Errors that say what to do:** one line on stderr, such as
   `Error: --width needs a whole number from 1 to 20000, not 'abc'.`, then how to use the command,
   and exit code 2. After a typing mistake, the closest name is given.
-- **Results on stdout, messages on stderr:** `console_print()` writes a result, and refuses one that
-  was cut off. Messages go through [liblogger](https://github.com/adrian-tech-enthusiast/liblogger),
-  also those of the libraries that your command calls. Every command understands `--quiet`, which
-  shows errors only, and `--verbose`, which shows details too.
+- **Results on stdout, messages on stderr:** `console_print()` and `console_print_formatted()` write
+  a result, and refuse one that was cut off. Messages go through
+  [liblogger](https://github.com/adrian-tech-enthusiast/liblogger), also those of the libraries that
+  your command calls. Every command understands `--quiet`, which shows errors only, and `--verbose`,
+  which shows details too.
 - **Tables:** results in columns that line up, also with letters such as `é`.
 - **One place for mistakes:** the functions that describe return no error. The first mistake in a
   description is kept, and every run of the program reports it, so its first test finds it.
@@ -112,13 +113,18 @@ static int run_resize(struct console *console, const struct console_input *input
     logger_log(LOGGER_INFO, "resize", path);
     int length =
       snprintf(text, sizeof(text), "%s: %" PRIu64 " pixels wide, as %s", path, pixels, type);
-    console_print(console, text, length);
+    console_print_formatted(console, text, length);
   }
   if (pixels < 100) {
     logger_log(LOGGER_WARNING, "resize", "the copies are very small.");
   }
   return CONSOLE_SUCCESS;
 }
+
+static const struct console_program program = {
+  .name = "photos",
+  .version = "1.2.0"
+};
 
 static const struct console_argument photo = {
   .name = "photo",
@@ -137,13 +143,13 @@ static const struct console_option format = {
   .name = "format",
   .value_name = "name",
   .description = "how the copies are stored",
-  .use = CONSOLE_OPTIONAL
+  .default_value = "jpeg"
 };
 
 static const char *const formats[] = {"jpeg", "png", "webp"};
 
 int main(int argc, char **argv) {
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = console_create(&program);
   if (console == NULL) {
     fprintf(stderr, "Error: there is no memory left.\n");
     return CONSOLE_FAILURE;
@@ -153,7 +159,6 @@ int main(int argc, char **argv) {
   console_add_argument(resize, &photo);
   console_add_number_option(resize, &width, 1, 20000);
   console_add_choice_option(resize, &format, formats, 3);
-  console_set_default(resize, "format", "jpeg");
   int exit_code = console_run(console, argc, argv);
   console_destroy(console);
   return exit_code;
@@ -210,6 +215,9 @@ Options of every command:
 `--help` works anywhere after the command, also when something else on the command line is wrong.
 Only after `--` it is an argument like any other.
 
+What follows `photos --help` and `photos --version` is ignored, as sections 4.8.1 and 4.8.2 of the
+GNU Coding Standards ask for. `photos help` is a command, so it refuses a word that it doesn't know.
+
 ### How a command line is read
 
 | What the user writes | What it is |
@@ -225,9 +233,10 @@ given twice, the last one counts, and both are checked.
 
 ### Results and messages
 
-A **result** is what the user asked for. `console_print()` writes it to stdout, as one line. It
-takes a finished text and what `snprintf()` gave for it. So a text that didn't fit is never taken
-for a whole one: an error takes its place, and the program ends in 1.
+A **result** is what the user asked for. `console_print()` writes a finished text to stdout, as one
+line. For a text that you built with `snprintf()`, call `console_print_formatted()` with what
+`snprintf()` gave. So a text that didn't fit is never taken for a whole one: an error takes its
+place, and the program ends in 1.
 
 A **message** tells the user about the work. Send it with `logger_log()` of
 [liblogger](https://github.com/adrian-tech-enthusiast/liblogger), and so does every library that
@@ -240,6 +249,9 @@ your command calls. While a command runs, `console_run()` shows the messages on 
 | `photos resize --verbose` | also info and debug |
 
 - When both are given, the last one counts. The results are printed in any case.
+- When stdout and stderr go into one file, as with `> both.txt 2>&1`, the messages can stand before
+  the results: C writes the results into a file in large pieces, and the messages at once. On a
+  screen, both come in the order in which they were written.
 - For a log file, add the file to liblogger yourself, with `logger_add_destination()`. It gets the
   messages that you choose there, whatever the user writes.
 - Don't add stderr to liblogger yourself: each message of a command would stand there twice.
@@ -264,9 +276,9 @@ static void print_sizes(struct console *console, const struct photo *photos, siz
   struct console_table *table = console_table_create(console, header, 2);
   char text[32];
   for (size_t i = 0; i < photo_count; i++) {
-    console_table_add(table, photos[i].name, 0);
+    console_table_add(table, photos[i].name);
     int length = snprintf(text, sizeof(text), "%.1f MB", photos[i].megabytes);
-    console_table_add(table, text, length);
+    console_table_add_formatted(table, text, length);
   }
   console_table_print(table);
   console_table_destroy(table);
@@ -300,7 +312,10 @@ sea.jpeg   2.1 MB
 
 A command returns `CONSOLE_INVALID` when only it can tell that the values are wrong, such as two
 that don't fit together. It sends the reason as an error, and the library adds how to use the
-command.
+command. It sends the reason for a `CONSOLE_FAILURE` too, because the library adds nothing to that.
+
+A command returns, and doesn't call `exit()`. The end of the run looks whether all results could be
+written, and after an `exit()` nobody does.
 
 A command can run another one with `console_run()`, and gets its exit code. The inner one shows the
 same messages as the outer one, unless its own command line has `--quiet` or `--verbose`. Everything
@@ -332,27 +347,31 @@ Each function is described in [`include/console.h`](include/console.h):
 | `console_add_command()` | describes a command, with the function that does its work |
 | `console_add_flag()`, `console_add_text_option()`, `console_add_number_option()`, `console_add_decimal_option()`, `console_add_choice_option()` | describe an option of a command |
 | `console_add_argument()`, `console_add_choice_argument()` | describe a value without a name |
-| `console_set_default()` | gives an option or an argument a value for when the user gives none |
-| `console_set_need()` | refuses an option when another one isn't given with it |
 | `console_run()` | reads the command line, and runs the command or prints the help |
 | `console_input_count()` | says how many times a flag, an option or an argument was given |
 | `console_input_text()`, `console_input_number()`, `console_input_decimal()` | give a command the last value of an option, or its default |
 | `console_input_text_at()`, `console_input_number_at()`, `console_input_decimal_at()` | give one of the values of a repeated option or argument |
-| `console_print()` | prints one line of results |
+| `console_print()`, `console_print_formatted()` | print one line of results |
 | `console_table_create()`, `console_table_destroy()` | start a table with the names of its columns, and free it |
-| `console_table_add()` | adds the next cell |
+| `console_table_add()`, `console_table_add_formatted()` | add the next cell |
 | `console_table_print()` | prints the table |
 
 ## From version 1 to version 2
 
-An option that takes a value, and an argument, are described by a struct now, so that two texts
-can't change places. The compiler finds each of these calls:
+A program, an option and an argument are described by a struct now, so that two texts can't change
+places. A text from `snprintf()` has functions of its own. The compiler finds each of these calls:
 
 | Version 1 | Version 2 |
 |---|---|
+| `console_create("photos", "1.2.0")` | `console_create(&program)`, with a `struct console_program`: its `.name` and `.version` |
+| `console_add_flag(resize, "force", "replaces copies")` | `console_add_flag(resize, &force)`, with a `struct console_option`: its `.name` and `.description` |
 | `console_add_text_option(resize, "tag", "text", "a word", CONSOLE_REPEATED)` | `console_add_text_option(resize, &tag)`, with a `struct console_option`: its `.name`, `.value_name`, `.description` and `.use` |
 | `console_add_number_option()`, `console_add_decimal_option()`, `console_add_choice_option()` | the same struct, and behind it the limits or the words, as before |
 | `console_add_argument(resize, "photo", "the photos", CONSOLE_REPEATED)`, `console_add_choice_argument()` | `console_add_argument(resize, &photo)`, with a `struct console_argument`: its `.name`, `.description` and `.use` |
+| `console_set_default(resize, "format", "jpeg")` | `.default_value = "jpeg"` in the struct of the option or argument |
+| `console_set_need(resize, "tag-size", "tag")` | `.needs = "tag"` in the struct of `--tag-size` |
+| `console_print(console, text, length)`, `console_table_add(table, text, length)` | `console_print_formatted(console, text, length)`, `console_table_add_formatted(table, text, length)` |
+| `console_print(console, "done.", 0)`, `console_table_add(table, "sea.jpg", 0)` | `console_print(console, "done.")`, `console_table_add(table, "sea.jpg")` |
 
 Here the compiler finds nothing, but the library does something else:
 

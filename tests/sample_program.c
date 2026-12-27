@@ -288,14 +288,11 @@ static void add_resize(struct console *console, struct sample_record *record) {
   struct console_command *resize = console_add_command(console, "resize", "writes smaller copies of photos", run_resize, record);
   console_add_argument(resize, &(struct console_argument){.name = "photo", .description = "the photos to copy", .use = CONSOLE_AT_LEAST_ONCE});
   console_add_number_option(resize, &(struct console_option){.name = "width", .value_name = "n", .description = "the width in pixels", .use = CONSOLE_REQUIRED}, 1, 20000);
-  console_add_decimal_option(resize, &(struct console_option){.name = "quality", .value_name = "x", .description = "how much detail is kept"}, 0, 1);
-  console_set_default(resize, "quality", "0.9");
-  console_add_choice_option(resize, &(struct console_option){.name = "format", .value_name = "name", .description = "how the copies are stored"}, formats, 3);
-  console_set_default(resize, "format", "jpeg");
+  console_add_decimal_option(resize, &(struct console_option){.name = "quality", .value_name = "x", .description = "how much detail is kept", .default_value = "0.9"}, 0, 1);
+  console_add_choice_option(resize, &(struct console_option){.name = "format", .value_name = "name", .description = "how the copies are stored", .default_value = "jpeg"}, formats, 3);
   console_add_text_option(resize, &(struct console_option){.name = "tag", .value_name = "text", .description = "a word to write into each copy", .use = CONSOLE_REPEATED});
-  console_add_number_option(resize, &(struct console_option){.name = "tag-size", .value_name = "n", .description = "the height of the words in pixels"}, 1, UINT64_MAX);
-  console_set_need(resize, "tag-size", "tag");
-  console_add_flag(resize, "force", "replaces copies that are already there");
+  console_add_number_option(resize, &(struct console_option){.name = "tag-size", .value_name = "n", .description = "the height of the words in pixels", .needs = "tag"}, 1, UINT64_MAX);
+  console_add_flag(resize, &(struct console_option){.name = "force", .description = "replaces copies that are already there"});
 }
 
 /**
@@ -314,19 +311,23 @@ static void add_list(struct console *console, struct sample_record *record) {
   console_add_number_option(list, &(struct console_option){.name = "depth", .value_name = "n", .description = "how many folders deep"}, 0, UINT64_MAX);
   console_add_argument(list, &(struct console_argument){.name = "folder", .description = "where the photos are", .use = CONSOLE_REQUIRED});
   console_add_number_option(list, &(struct console_option){.name = "skip", .value_name = "n", .description = "photos with this rating", .use = CONSOLE_REPEATED}, 0, 9);
-  console_add_choice_argument(list, &(struct console_argument){.name = "order", .description = "what comes first"}, orders, 2);
-  console_set_default(list, "order", "name");
+  console_add_choice_argument(list, &(struct console_argument){.name = "order", .description = "what comes first", .default_value = "name"}, orders, 2);
   console_add_decimal_option(list, &(struct console_option){.name = "shift", .value_name = "hours", .description = "added to each time"}, -0.5, HUGE_VAL);
   console_add_decimal_option(list, &(struct console_option){.name = "scale", .value_name = "x", .description = "sizes to show", .use = CONSOLE_REPEATED}, -HUGE_VAL, HUGE_VAL);
-  console_add_choice_option(list, &(struct console_option){.name = "kind", .value_name = "name", .description = "which photos", .use = CONSOLE_REPEATED}, kinds, 3);
-  console_add_flag(list, "all", "also shows hidden photos");
-  console_set_need(list, "kind", "all");
+  console_add_choice_option(list, &(struct console_option){.name = "kind", .value_name = "name", .description = "which photos", .use = CONSOLE_REPEATED, .needs = "all"}, kinds, 3);
+  console_add_flag(list, &(struct console_option){.name = "all", .description = "also shows hidden photos"});
+}
+
+/** {@inheritdoc} */
+struct console *create_photos_console(void) {
+  static const struct console_program program = {.name = "photos", .version = "1.2.0"};
+  return console_create(&program);
 }
 
 /** {@inheritdoc} */
 struct console *create_sample_program(struct sample_record *record) {
   *record = (struct sample_record){.exit_code = CONSOLE_SUCCESS};
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   add_resize(console, record);
   add_list(console, record);
   return console;
