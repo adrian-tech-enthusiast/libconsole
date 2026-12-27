@@ -4,10 +4,39 @@
  */
 
 #include <allocator.h>
+#include <strutils.h>
 #include "describe.h"
 #include "output.h"
 #include "structs.h"
 #include "text.h"
+
+/**
+ * Copy the name and the version of a program. When one is missing, that is kept as the
+ * mistake of the description, and console_run() reports it before it needs one of them.
+ *
+ * @param struct console *console
+ *   The console, which has no mistake yet.
+ * @param const char *name
+ *   The name, or NULL.
+ * @param const char *version
+ *   The version, or NULL.
+ *
+ * @return int
+ *   0 on success, also after a mistake. 1 when there is no memory left.
+ */
+static int copy_texts(struct console *console, const char *name, const char *version) {
+  if (console_is_missing(name)) {
+    (void)snprintf(console->mistake, sizeof(console->mistake), "the program has no name.");
+    return 0;
+  }
+  if (console_is_missing(version)) {
+    (void)snprintf(console->mistake, sizeof(console->mistake), "the program has no version.");
+    return 0;
+  }
+  console->name = st_copy_string(name);
+  console->version = st_copy_string(version);
+  return (console->name == NULL || console->version == NULL) ? 1 : 0;
+}
 
 /** {@inheritdoc} */
 struct console *console_create(const char *name, const char *version) {
@@ -20,9 +49,7 @@ struct console *console_create(const char *name, const char *version) {
   console_list_init(&console->commands);
   console_screen_init(&console->screen);
   console_set_streams(console, stdout, stderr);
-  console->name = console_copy_text(name);
-  console->version = console_copy_text(version);
-  if (console->name == NULL || console->version == NULL) {
+  if (copy_texts(console, name, version) != 0) {
     console_destroy(console);
     return NULL;
   }
@@ -32,6 +59,11 @@ struct console *console_create(const char *name, const char *version) {
 /** {@inheritdoc} */
 void console_destroy(struct console *console) {
   if (console == NULL) {
+    return;
+  }
+  // The run goes on after its command, and still needs the console.
+  if (console->running_command != NULL) {
+    console_report_mistake(console, "freed its own console.");
     return;
   }
   for (size_t i = 0; i < console->commands.count; i++) {

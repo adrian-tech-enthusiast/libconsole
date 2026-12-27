@@ -1,9 +1,13 @@
+/**
+ * @file random_unit_tests.c
+ * @brief Run many random command lines.
+ */
+
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <test.h>
-#include "../src/text.h"
 #include "capture.h"
 #include "random_unit_tests.h"
 #include "sample_program.h"
@@ -77,7 +81,7 @@ static void make_argument(uint32_t *state, char *text) {
   text[0] = '\0';
   for (uint32_t i = 0; i < part_count; i++) {
     uint32_t index = next_random(state, piece_count);
-    console_append_text(text, MAX_RANDOM_LENGTH, pieces[index]);
+    append_text(text, MAX_RANDOM_LENGTH, pieces[index]);
   }
 }
 
@@ -100,9 +104,9 @@ static int is_success_right(const struct capture *capture, int run_count) {
   if (run_count == 0) {
     int is_help = (strncmp(capture->results, "Usage: photos ", 14) == 0);
     int is_version = (strcmp(capture->results, "photos 1.2.0\n") == 0);
-    return (is_help != 0) || (is_version != 0);
+    return is_help != 0 || is_version != 0;
   }
-  return (run_count == 1) && (capture->results[0] == '\0');
+  return run_count == 1 && capture->results[0] == '\0';
 }
 
 /**
@@ -122,12 +126,12 @@ static int is_refusal_right(const struct capture *capture, const char *first_arg
   const char *usage = find_sample_usage(first_argument);
   snprintf(expected_end, sizeof(expected_end), "\nUsage: %s\n", usage);
   size_t line_length = strcspn(capture->errors, "\n");
-  if ((strcmp(capture->errors + line_length, expected_end) != 0) || (capture->results[0] != '\0')) {
+  if (strcmp(capture->errors + line_length, expected_end) != 0 || capture->results[0] != '\0') {
     return 0;
   }
   int has_start = (strncmp(capture->errors, "Error: ", 7) == 0);
   int has_control = (strchr(capture->errors, '\x1B') != NULL);
-  return (has_start != 0) && (has_control == 0);
+  return has_start != 0 && has_control == 0;
 }
 
 /**
@@ -150,7 +154,7 @@ static int is_run_right(const struct capture *capture, const char *first_argumen
   if (exit_code == CONSOLE_SUCCESS) {
     return is_success_right(capture, run_count);
   }
-  if ((exit_code == CONSOLE_INVALID) && (run_count == 0)) {
+  if (exit_code == CONSOLE_INVALID && run_count == 0) {
     return is_refusal_right(capture, first_argument);
   }
   return 0;
@@ -187,15 +191,15 @@ static int check_random_lines(void) {
     record.run_count = 0;
     int exit_code = run_captured(&capture, console, arguments);
     run_count += record.run_count;
-    help_count += (exit_code == CONSOLE_SUCCESS) && (record.run_count == 0);
-    if (is_run_right(&capture, arguments[0], exit_code, record.run_count) == 0) {
+    help_count += (exit_code == CONSOLE_SUCCESS && record.run_count == 0) ? 1 : 0;
+    if (!is_run_right(&capture, arguments[0], exit_code, record.run_count)) {
       wrong_count++;
       printf("Command line %d ended in %d and wrote \"%s\".\n", i, exit_code, capture.errors);
     }
   }
   console_destroy(console);
   end_capture(&capture);
-  int failures = unit_test_report("console_run()", (wrong_count == 0) && (record.has_wrong_value == 0), "100,000 random command lines");
+  int failures = unit_test_report("console_run()", wrong_count == 0 && record.has_wrong_value == 0, "100,000 random command lines");
   // Lines that are all refused would show nothing about the values.
   failures += unit_test_report("console_run()", (run_count > (LINE_COUNT / 100)), "enough of them run a command");
   failures += unit_test_report("console_run()", (help_count > (LINE_COUNT / 100)), "enough of them ask for help");

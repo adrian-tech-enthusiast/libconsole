@@ -1,3 +1,8 @@
+/**
+ * @file value_unit_tests.c
+ * @brief Test which texts are a number, and what an option says about the others.
+ */
+
 #include <float.h>
 #include <inttypes.h>
 #include <locale.h>
@@ -195,7 +200,15 @@ static const struct decimal_case decimal_cases[] = {
   {-0.5, 0.5, "-.5", 0, "a number from -0.5 to 0.5"},
   {-0.5, 0.5, "-", 0, "a number from -0.5 to 0.5"},
   {0, HUGE_VAL, "1e308", 1e308, ""},
-  {0, HUGE_VAL, "1e400", 0, "a number of at least 0"},
+  {0, HUGE_VAL, "1e400", 0, "a number of at least 0 that isn't too large for a double"},
+  {0, 1, "1e999", 0, "a number from 0 to 1 that isn't too large for a double"},
+  {0, HUGE_VAL, "17.5E+0400", 0, "a number of at least 0 that isn't too large for a double"},
+  {0, HUGE_VAL, "1.e400", 0, "a number of at least 0 that isn't too large for a double"},
+  {0, HUGE_VAL, "1e400x", 0, "a number of at least 0"},
+  {0, HUGE_VAL, "1e400.5", 0, "a number of at least 0"},
+  {0, HUGE_VAL, "-1e400", 0, "a number of at least 0"},
+  {0, HUGE_VAL, "1.", 1, ""},
+  {0, HUGE_VAL, "1.7976931348623157e308", DBL_MAX, ""},
   {0, HUGE_VAL, "1e-400", 0, "a number of at least 0 that isn't too small for a double"},
   {0, 1, "1e-400", 0, "a number from 0 to 1 that isn't too small for a double"},
   {0, 1, "9e-400", 0, "a number from 0 to 1 that isn't too small for a double"},
@@ -216,7 +229,7 @@ static const struct decimal_case decimal_cases[] = {
   {0.1, HUGE_VAL, "0.09", 0, "a number of at least 0.1"},
   {-HUGE_VAL, 100, "101", 0, "a number of at most 100"},
   {-HUGE_VAL, 100, "-1e308", -1e308, ""},
-  {-HUGE_VAL, HUGE_VAL, "-1e400", 0, "a number"},
+  {-HUGE_VAL, HUGE_VAL, "-1e400", 0, "a number that isn't too large for a double"},
   {-HUGE_VAL, HUGE_VAL, "-infinity", 0, "a number"},
   {-HUGE_VAL, HUGE_VAL, "-7", -7, ""},
   {-20000, 20000, "x", 0, "a number from -20000 to 20000"},
@@ -304,9 +317,9 @@ static int run_value(struct capture *capture, struct console *console, const cha
   const char *const arguments[] = {"read", option, NULL};
   int exit_code = run_captured(capture, console, arguments);
   int is_error_right = has_error_and_usage(capture, error, usage);
-  int is_taken = (exit_code == CONSOLE_SUCCESS) && (seen->run_count == 1);
-  int is_refused = (exit_code == CONSOLE_INVALID) && (seen->run_count == 0);
-  return (is_error_right != 0) && ((need[0] == '\0') ? is_taken : is_refused);
+  int is_taken = exit_code == CONSOLE_SUCCESS && seen->run_count == 1;
+  int is_refused = exit_code == CONSOLE_INVALID && seen->run_count == 0;
+  return is_error_right != 0 && ((need[0] == '\0') ? is_taken : is_refused);
 }
 
 /**
@@ -325,12 +338,12 @@ static int check_numbers(void) {
     struct seen_number seen = {0};
     struct console *console = console_create("photos", "1.2.0");
     struct console_command *command = console_add_command(console, "read", "reads a number", see_number, &seen);
-    console_add_number_option(command, "value", "n", "a number", CONSOLE_REQUIRED, line->minimum, line->maximum);
+    console_add_number_option(command, &(struct console_option){.name = "value", .value_name = "n", .description = "a number", .use = CONSOLE_REQUIRED}, line->minimum, line->maximum);
     int is_right = run_value(&capture, console, line->text, line->need, &seen, "photos read --value <n> [options]");
     console_destroy(console);
     char name[128];
     snprintf(name, sizeof(name), "'%s' from %" PRIu64 " to %" PRIu64, line->text, line->minimum, line->maximum);
-    failures += unit_test_report(SUBJECT, (is_right != 0) && (seen.number == line->number), name);
+    failures += unit_test_report(SUBJECT, is_right != 0 && seen.number == line->number, name);
   }
   end_capture(&capture);
   return failures;
@@ -352,14 +365,14 @@ static int check_decimals(void) {
     struct seen_number seen = {0};
     struct console *console = console_create("photos", "1.2.0");
     struct console_command *command = console_add_command(console, "read", "reads a number", see_decimal, &seen);
-    console_add_decimal_option(command, "value", "x", "a number", CONSOLE_REQUIRED, line->minimum, line->maximum);
+    console_add_decimal_option(command, &(struct console_option){.name = "value", .value_name = "x", .description = "a number", .use = CONSOLE_REQUIRED}, line->minimum, line->maximum);
     int is_right = run_value(&capture, console, line->text, line->need, &seen, "photos read --value <x> [options]");
     console_destroy(console);
     char name[128];
     snprintf(name, sizeof(name), "'%s' from %g to %g", line->text, line->minimum, line->maximum);
     // The same number to the last digit: nothing is rounded on the way.
-    int is_number_right = (seen.decimal <= line->number) && (seen.decimal >= line->number);
-    failures += unit_test_report(SUBJECT, (is_right != 0) && (is_number_right != 0), name);
+    int is_number_right = seen.decimal <= line->number && seen.decimal >= line->number;
+    failures += unit_test_report(SUBJECT, is_right != 0 && is_number_right != 0, name);
   }
   end_capture(&capture);
   return failures;

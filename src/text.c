@@ -1,6 +1,6 @@
 /**
  * @file text.c
- * @brief Copy, compare and measure a text.
+ * @brief Look at a text, measure it and change it.
  */
 
 #include <string.h>
@@ -18,21 +18,21 @@
 #define NEXT_BYTE_KIND 0x80
 
 /** {@inheritdoc} */
-char *console_copy_text(const char *text) {
-  if (text == NULL || text[0] == '\0') {
-    return NULL;
-  }
-  return st_copy_string(text);
+int console_is_missing(const char *text) {
+  return text == NULL || text[0] == '\0';
 }
 
 /** {@inheritdoc} */
-void console_append_text(char *text, size_t size, const char *addition) {
-  size_t start = strlen(text);
-  size_t room = size - start - 1;
-  size_t addition_length = strlen(addition);
-  size_t length = (addition_length < room) ? addition_length : room;
-  memcpy(text + start, addition, length);
-  text[start + length] = '\0';
+void console_replace_controls(char *text) {
+  size_t length = 0;
+  size_t place = 0;
+  while (text[place] != '\0') {
+    size_t control_length = st_control_length(&text[place]);
+    text[length] = (control_length > 0) ? ' ' : text[place];
+    length++;
+    place += (control_length > 0) ? control_length : 1;
+  }
+  text[length] = '\0';
 }
 
 /** {@inheritdoc} */

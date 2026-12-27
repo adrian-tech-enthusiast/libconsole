@@ -36,6 +36,21 @@ struct console_command *console_find_command(const struct console *console, cons
 struct console_item *console_find_item(const struct console_command *command, const char *name, size_t length);
 
 /**
+ * Find the option of a command that an argument of the command line names.
+ *
+ * @param const struct console_command *command
+ *   The command.
+ * @param const char *text
+ *   The argument, which begins with a hyphen and has another character behind it.
+ * @param size_t length
+ *   The length of the name, with the hyphens.
+ *
+ * @return const struct console_item*
+ *   The option; NULL when the command describes none with this name.
+ */
+const struct console_item *console_find_option(const struct console_command *command, const char *text, size_t length);
+
+/**
  * Tell whether an option or argument must be given.
  *
  * @param enum console_use use

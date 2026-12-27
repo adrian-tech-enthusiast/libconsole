@@ -1,9 +1,15 @@
+/**
+ * @file console_unit_tests.c
+ * @brief Test how a console is made and freed.
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <test.h>
 #include "../include/console.h"
 #include "../src/structs.h"
+#include "capture.h"
 #include "console_unit_tests.h"
 
 /**
@@ -12,9 +18,9 @@
 #define SUBJECT "console_create()"
 
 /**
- * Two texts that console_create() refuses.
+ * A name and a version of which one is missing.
  */
-struct refusal_case {
+struct mistake_case {
 
   /**
    * What is wrong.
@@ -36,17 +42,24 @@ struct refusal_case {
    * @var const char *version.
    */
   const char *version;
+
+  /**
+   * What each run then reports.
+   *
+   * @var const char *error.
+   */
+  const char *error;
 };
 
 /**
- * The texts that are refused.
+ * The texts that are missing.
  */
-static const struct refusal_case refusal_cases[] = {
-  {"the name is NULL", NULL, "1.0.0"},
-  {"the name is empty", "", "1.0.0"},
-  {"the version is NULL", "photos", NULL},
-  {"the version is empty", "photos", ""},
-  {"both are NULL", NULL, NULL},
+static const struct mistake_case mistake_cases[] = {
+  {"the name is NULL", NULL, "1.0.0", "the program has no name."},
+  {"the name is empty", "", "1.0.0", "the program has no name."},
+  {"the version is NULL", "photos", NULL, "the program has no version."},
+  {"the version is empty", "photos", "", "the program has no version."},
+  {"both are missing", NULL, NULL, "the program has no name."},
 };
 
 /**
@@ -70,35 +83,47 @@ static int check_copies(void) {
   failures += unit_test_report(SUBJECT, is_name_kept, "the name is a copy");
   int is_version_kept = (strcmp(console->version, "1.2.0") == 0);
   failures += unit_test_report(SUBJECT, is_version_kept, "the version is a copy");
-  int are_streams_right = (console->output == stdout) && (console->error_output == stderr);
+  int are_streams_right = console->output == stdout && console->error_output == stderr;
   failures += unit_test_report(SUBJECT, are_streams_right, "it writes to stdout and stderr");
-  int is_screen_right = (console->screen.stream.stream == stderr) && (console->screen.is_on == 0);
+  int is_screen_right = console->screen.stream.stream == stderr && console->screen.is_on == 0;
   failures += unit_test_report(SUBJECT, is_screen_right, "it shows messages on stderr, and only during a run");
   console_destroy(console);
   return failures;
 }
 
 /**
- * Check that each text of the table is refused.
+ * Check that a text that is missing is a mistake, which every run reports: also after more
+ * was described, for the help and for the version.
  *
  * @return int
  *   The number of checks that failed.
  */
-static int check_refusals(void) {
+static int check_mistakes(void) {
+  const char *const lines[][2] = {{"show", NULL}, {"--help", NULL}, {"--version", NULL}, {NULL}};
   int failures = 0;
-  size_t case_count = sizeof(refusal_cases) / sizeof(refusal_cases[0]);
-  for (size_t i = 0; i < case_count; i++) {
-    struct console *console = console_create(refusal_cases[i].name, refusal_cases[i].version);
-    failures += unit_test_report(SUBJECT, (console == NULL), refusal_cases[i].description);
+  struct capture capture;
+  start_capture(&capture);
+  for (size_t i = 0; i < sizeof(mistake_cases) / sizeof(mistake_cases[0]); i++) {
+    struct console *console = console_create(mistake_cases[i].name, mistake_cases[i].version);
+    int is_right = (console != NULL);
+    // The run reports a command that can't be added.
+    (void)console_add_command(console, "show", "does nothing", NULL, NULL);
+    for (size_t j = 0; j < sizeof(lines) / sizeof(lines[0]); j++) {
+      int exit_code = run_captured(&capture, console, lines[j]);
+      int has_error = has_only_error(&capture, mistake_cases[i].error);
+      is_right = is_right != 0 && exit_code == CONSOLE_FAILURE && has_error != 0;
+    }
+    failures += unit_test_report(SUBJECT, is_right, mistake_cases[i].description);
     console_destroy(console);
   }
+  end_capture(&capture);
   return failures;
 }
 
 /** {@inheritdoc} */
 int run_console_unit_tests(void) {
   int failures = check_copies();
-  failures += check_refusals();
+  failures += check_mistakes();
   // This returns only when NULL is taken for nothing to free.
   console_destroy(NULL);
   failures += unit_test_report(SUBJECT, 1, "destroying NULL does nothing");

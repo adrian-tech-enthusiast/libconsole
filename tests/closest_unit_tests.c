@@ -1,3 +1,8 @@
+/**
+ * @file closest_unit_tests.c
+ * @brief Test the search for the name that a user probably meant.
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -131,7 +136,7 @@ static int check_cases(void) {
     struct console_closest closest;
     size_t length = strlen(line->text);
     console_closest_start(&closest, line->text, length);
-    for (size_t j = 0; (j < MAX_NAME_COUNT) && (line->names[j] != NULL); j++) {
+    for (size_t j = 0; j < MAX_NAME_COUNT && line->names[j] != NULL; j++) {
       console_closest_compare(&closest, line->names[j]);
     }
     const char *found = (closest.name == NULL) ? "" : closest.name;
@@ -154,7 +159,7 @@ static int check_length(void) {
   struct console_closest closest;
   console_closest_start(&closest, "--widht=large", 7);
   console_closest_compare(&closest, "width");
-  int is_found = (closest.name != NULL) && (strcmp(closest.name, "width") == 0);
+  int is_found = closest.name != NULL && strcmp(closest.name, "width") == 0;
   return unit_test_report(SUBJECT, is_found, "what follows the equals sign doesn't count");
 }
 

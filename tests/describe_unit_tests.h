@@ -1,3 +1,8 @@
+/**
+ * @file describe_unit_tests.h
+ * @brief Test what a program can describe, and each mistake of a description.
+ */
+
 #ifndef DESCRIBE_UNIT_TESTS_H
 #define DESCRIBE_UNIT_TESTS_H
 

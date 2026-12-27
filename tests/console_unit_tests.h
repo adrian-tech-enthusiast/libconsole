@@ -1,3 +1,8 @@
+/**
+ * @file console_unit_tests.h
+ * @brief Test how a console is made and freed.
+ */
+
 #ifndef CONSOLE_UNIT_TESTS_H
 #define CONSOLE_UNIT_TESTS_H
 

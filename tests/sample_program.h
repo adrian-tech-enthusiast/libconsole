@@ -1,3 +1,8 @@
+/**
+ * @file sample_program.h
+ * @brief A program with two commands, for the tests of the command line and of the help.
+ */
+
 #ifndef SAMPLE_PROGRAM_H
 #define SAMPLE_PROGRAM_H
 

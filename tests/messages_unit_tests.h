@@ -1,3 +1,8 @@
+/**
+ * @file messages_unit_tests.h
+ * @brief Test the messages that a run shows on stderr.
+ */
+
 #ifndef MESSAGES_UNIT_TESTS_H
 #define MESSAGES_UNIT_TESTS_H
 

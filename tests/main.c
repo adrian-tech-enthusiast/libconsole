@@ -1,3 +1,8 @@
+/**
+ * @file main.c
+ * @brief Run every test of the library.
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <allocator.h>
@@ -6,6 +11,7 @@
 #include "closest_unit_tests.h"
 #include "console_unit_tests.h"
 #include "describe_unit_tests.h"
+#include "failed_write_unit_tests.h"
 #include "help_unit_tests.h"
 #include "input_unit_tests.h"
 #include "list_unit_tests.h"
@@ -48,6 +54,7 @@ int main(void) {
     run_input_unit_tests,
     run_print_unit_tests,
     run_table_unit_tests,
+    run_failed_write_unit_tests,
     run_messages_unit_tests,
     run_random_unit_tests
   };
@@ -57,7 +64,7 @@ int main(void) {
     if (block_count != 0) {
       printf("[Failed] After test group %zu, %zu blocks are left.\n", i + 1, block_count);
     }
-    if ((status != EXIT_SUCCESS) || (block_count != 0)) {
+    if (status != EXIT_SUCCESS || block_count != 0) {
       return EXIT_FAILURE;
     }
   }

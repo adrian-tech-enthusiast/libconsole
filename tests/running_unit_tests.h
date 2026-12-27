@@ -1,3 +1,8 @@
+/**
+ * @file running_unit_tests.h
+ * @brief Test a command that uses its console while it runs.
+ */
+
 #ifndef RUNNING_UNIT_TESTS_H
 #define RUNNING_UNIT_TESTS_H
 

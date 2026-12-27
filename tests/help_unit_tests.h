@@ -1,3 +1,8 @@
+/**
+ * @file help_unit_tests.h
+ * @brief Test the help, the version and the usage lines.
+ */
+
 #ifndef HELP_UNIT_TESTS_H
 #define HELP_UNIT_TESTS_H
 

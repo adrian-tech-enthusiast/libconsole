@@ -1,3 +1,8 @@
+/**
+ * @file closest_unit_tests.h
+ * @brief Test the search for the name that a user probably meant.
+ */
+
 #ifndef CLOSEST_UNIT_TESTS_H
 #define CLOSEST_UNIT_TESTS_H
 

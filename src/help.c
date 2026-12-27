@@ -69,7 +69,7 @@ static void write_line_part(FILE *stream, const char *text) {
 static struct console_form make_listed_form(const struct console_item *item) {
   struct console_form form = console_form_of_item(item);
   int is_repeated = console_is_repeated(item->use);
-  if (item->is_argument != 0 && is_repeated != 0) {
+  if (item->role == CONSOLE_ROLE_ARGUMENT && is_repeated != 0) {
     // An argument leaves its last two parts empty.
     form.parts[CONSOLE_FORM_SIZE - 1] = "...";
   }
@@ -163,16 +163,16 @@ static void write_notes(FILE *stream, const struct console_item *item) {
  *
  * @param const struct console_command *command
  *   The command.
- * @param int is_argument
- *   1 for the arguments; 0 for the options.
+ * @param enum console_item_role role
+ *   Which of the two.
  *
  * @return int
  *   1 when it has one; otherwise 0.
  */
-static int has_items(const struct console_command *command, int is_argument) {
+static int has_items(const struct console_command *command, enum console_item_role role) {
   for (size_t i = 0; i < command->items.count; i++) {
     const struct console_item *item = command->items.elements[i];
-    if (item->is_argument == is_argument) {
+    if (item->role == role) {
       return 1;
     }
   }
@@ -204,15 +204,15 @@ static void write_item(FILE *stream, const struct console_item *item, size_t wid
  *   Where it goes.
  * @param const struct console_command *command
  *   The command.
- * @param int is_argument
- *   1 for the arguments; 0 for the options.
+ * @param enum console_item_role role
+ *   Which of the two.
  * @param size_t width
  *   The characters of the longest form in the first column.
  */
-static void write_items(FILE *stream, const struct console_command *command, int is_argument, size_t width) {
+static void write_items(FILE *stream, const struct console_command *command, enum console_item_role role, size_t width) {
   for (size_t i = 0; i < command->items.count; i++) {
     const struct console_item *item = command->items.elements[i];
-    if (item->is_argument == is_argument) {
+    if (item->role == role) {
       write_item(stream, item, width);
     }
   }
@@ -229,7 +229,7 @@ static void write_items(FILE *stream, const struct console_command *command, int
 static void write_required_options(FILE *stream, const struct console_command *command) {
   for (size_t i = 0; i < command->items.count; i++) {
     const struct console_item *item = command->items.elements[i];
-    if (item->is_argument == 0 && console_is_required(item->use)) {
+    if (item->role == CONSOLE_ROLE_OPTION && console_is_required(item->use)) {
       struct console_form form = console_form_of_item(item);
       fputc(' ', stream);
       console_form_write(stream, &form);
@@ -249,7 +249,7 @@ static void write_required_options(FILE *stream, const struct console_command *c
 static void write_usage_arguments(FILE *stream, const struct console_command *command) {
   for (size_t i = 0; i < command->items.count; i++) {
     const struct console_item *item = command->items.elements[i];
-    if (item->is_argument != 0) {
+    if (item->role == CONSOLE_ROLE_ARGUMENT) {
       int is_required = console_is_required(item->use);
       struct console_form form = make_listed_form(item);
       fputs((is_required != 0) ? " " : " [", stream);
@@ -384,13 +384,13 @@ void console_help_write_command(FILE *stream, const struct console_command *comm
   fputc('\n', stream);
   write_line_part(stream, command->description);
   fputc('\n', stream);
-  if (has_items(command, 1)) {
+  if (has_items(command, CONSOLE_ROLE_ARGUMENT)) {
     fputs("\nArguments:\n", stream);
-    write_items(stream, command, 1, width);
+    write_items(stream, command, CONSOLE_ROLE_ARGUMENT, width);
   }
-  if (has_items(command, 0)) {
+  if (has_items(command, CONSOLE_ROLE_OPTION)) {
     fputs("\nOptions:\n", stream);
-    write_items(stream, command, 0, width);
+    write_items(stream, command, CONSOLE_ROLE_OPTION, width);
   }
   write_library_options(stream, width);
 }

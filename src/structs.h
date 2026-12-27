@@ -51,6 +51,32 @@
 #define CONSOLE_VERBOSE_OPTION "--" CONSOLE_VERBOSE_NAME
 
 /**
+ * The library's option that stands without a command.
+ */
+#define CONSOLE_VERSION_NAME "version"
+
+/**
+ * That option as the user writes it.
+ */
+#define CONSOLE_VERSION_OPTION "--" CONSOLE_VERSION_NAME
+
+/**
+ * How the user gives a value.
+ */
+enum console_item_role {
+
+  /**
+   * An option: a name with two hyphens stands in front of it.
+   */
+  CONSOLE_ROLE_OPTION,
+
+  /**
+   * An argument: its place says which one it is.
+   */
+  CONSOLE_ROLE_ARGUMENT
+};
+
+/**
  * What an option or an argument takes.
  */
 enum console_item_kind {
@@ -129,11 +155,11 @@ struct console_item {
   enum console_item_kind kind;
 
   /**
-   * 1 for an argument, which has no name in front of it; 0 for an option.
+   * Whether it is an option or an argument.
    *
-   * @var int is_argument.
+   * @var enum console_item_role role.
    */
-  int is_argument;
+  enum console_item_role role;
 
   /**
    * Its place in the command's list, from 0.
@@ -289,14 +315,14 @@ struct console_command {
 struct console {
 
   /**
-   * The program's name.
+   * The program's name; NULL when it is missing, which is a mistake.
    *
    * @var char *name.
    */
   char *name;
 
   /**
-   * The program's version.
+   * The program's version; NULL when it or the name is missing.
    *
    * @var char *version.
    */
