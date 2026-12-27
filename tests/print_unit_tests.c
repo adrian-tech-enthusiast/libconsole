@@ -211,7 +211,9 @@ static int check_text(struct capture *capture, struct print_order *order, const 
   (void)snprintf(results, sizeof(results), "first\n%slast\n", line->results); // A cut text isn't what comes out.
   expected.results = results;
   order->has_neighbors = 1;
-  failures += check_run(capture, print_arguments, &expected, "the same between two good lines");
+  char name[96];
+  (void)snprintf(name, sizeof(name), "%s, between two good lines", line->name); // Every name fits.
+  failures += check_run(capture, print_arguments, &expected, name);
   return failures;
 }
 

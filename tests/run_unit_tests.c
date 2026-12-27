@@ -228,18 +228,21 @@ static const char *const list_arguments[] = {"list", "here", NULL};
  *
  * @param const char *const *arguments
  *   The arguments, with a NULL at the end.
+ * @param const char *ending
+ *   What stands behind them.
  * @param char *name
  *   Receives the text.
  * @param size_t size
  *   The room for it, at least 1.
  */
-static void name_line(const char *const *arguments, char *name, size_t size) {
+static void name_line(const char *const *arguments, const char *ending, char *name, size_t size) {
   name[0] = '\0';
   for (size_t i = 0; arguments[i] != NULL; i++) {
     append_text(name, size, " '");
     append_text(name, size, arguments[i]);
     append_text(name, size, "'");
   }
+  append_text(name, size, ending);
   for (size_t i = 0; name[i] != '\0'; i++) {
     int is_control = name[i] > 0 && name[i] < ' ';
     name[i] = (is_control != 0) ? '?' : name[i];
@@ -255,11 +258,13 @@ static void name_line(const char *const *arguments, char *name, size_t size) {
  *   What the program saw.
  * @param const struct line_case *line
  *   The command line.
+ * @param const char *ending
+ *   What the name of the check says about the run, behind the command line.
  *
  * @return int
  *   The number of checks that failed.
  */
-static int check_line(struct capture *capture, struct sample_record *record, const struct line_case *line) {
+static int check_line(struct capture *capture, struct sample_record *record, const struct line_case *line, const char *ending) {
   int is_refused = (line->error[0] != '\0');
   struct expected_run expected = {.exit_code = CONSOLE_SUCCESS};
   if (is_refused != 0) {
@@ -275,7 +280,7 @@ static int check_line(struct capture *capture, struct sample_record *record, con
     printf("The command ran %d times, and saw \"%s\".\n", record->run_count, record->seen);
   }
   char name[256];
-  name_line(line->arguments, name, sizeof(name));
+  name_line(line->arguments, ending, name, sizeof(name));
   return unit_test_report(SUBJECT, is_ended_right != 0 && is_seen_right != 0, name);
 }
 
@@ -292,8 +297,11 @@ static int check_lines(void) {
   start_capture(&capture, SUBJECT, console);
   size_t case_count = sizeof(line_cases) / sizeof(line_cases[0]);
   int failures = 0;
-  for (size_t i = 0; i < (2 * case_count); i++) {
-    failures += check_line(&capture, &record, &line_cases[i % case_count]);
+  for (size_t i = 0; i < case_count; i++) {
+    failures += check_line(&capture, &record, &line_cases[i], "");
+  }
+  for (size_t i = 0; i < case_count; i++) {
+    failures += check_line(&capture, &record, &line_cases[i], " for the second time");
   }
   failures += unit_test_report(SUBJECT, record.has_wrong_value == 0, "the values of each option agree");
   end_capture(&capture);
@@ -365,8 +373,11 @@ static int check_exit_code(const struct exit_case *line) {
   record.exit_code = line->returned;
   int failures = check_run(&capture, list_arguments, &expected, line->name);
   end_capture(&capture);
-  failures += check_full_disk(line, _IOFBF, "the same when the disk is full at the end");
-  failures += check_full_disk(line, _IONBF, "the same when the disk was full before");
+  char name[96];
+  (void)snprintf(name, sizeof(name), "%s, when the disk is full at the end", line->name); // Every name fits.
+  failures += check_full_disk(line, _IOFBF, name);
+  (void)snprintf(name, sizeof(name), "%s, when the disk was full before", line->name); // Every name fits.
+  failures += check_full_disk(line, _IONBF, name);
   return failures;
 }
 

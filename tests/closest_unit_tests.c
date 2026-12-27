@@ -8,6 +8,7 @@
 #include <string.h>
 #include <test.h>
 #include "../src/closest.h"
+#include "capture.h"
 #include "closest_unit_tests.h"
 
 /**
@@ -26,9 +27,9 @@
 #define LONGEST_NAME "a23456789-123456789-123456789-123456789-123456789-123456789-123"
 
 /**
- * The room for a check's name, with a text and a name of that length in it.
+ * The room for a check's name, with a text and three names of that length in it.
  */
-#define CHECK_NAME_SIZE 160
+#define CHECK_NAME_SIZE 320
 
 /**
  * The letters of the longest text that is typed.
@@ -124,6 +125,29 @@ static const struct closest_case closest_cases[] = {
 };
 
 /**
+ * Write what a case compares, as the name of its check.
+ *
+ * @param const struct closest_case *line
+ *   The case.
+ * @param const char *expected
+ *   The closest name; empty when none is close.
+ * @param char *name
+ *   Receives the text; CHECK_NAME_SIZE bytes fit.
+ */
+static void name_case(const struct closest_case *line, const char *expected, char *name) {
+  const char *start = (line->names[0] == NULL) ? " no names" : "";
+  (void)snprintf(name, CHECK_NAME_SIZE, "'%s' among%s", line->text, start); // Every text fits.
+  for (size_t i = 0; i < MAX_NAME_COUNT && line->names[i] != NULL; i++) {
+    append_text(name, CHECK_NAME_SIZE, " '");
+    append_text(name, CHECK_NAME_SIZE, line->names[i]);
+    append_text(name, CHECK_NAME_SIZE, "'");
+  }
+  append_text(name, CHECK_NAME_SIZE, " gives '");
+  append_text(name, CHECK_NAME_SIZE, expected);
+  append_text(name, CHECK_NAME_SIZE, "'");
+}
+
+/**
  * Check the cases of the table.
  *
  * @return int
@@ -142,7 +166,7 @@ static int check_cases(void) {
     const char *found = (closest.name == NULL) ? "" : closest.name;
     const char *expected = (line->expected == NULL) ? "" : line->expected;
     char name[CHECK_NAME_SIZE];
-    snprintf(name, sizeof(name), "'%s' gives '%s'", line->text, expected);
+    name_case(line, expected, name);
     int is_right = (strcmp(found, expected) == 0);
     failures += unit_test_report(SUBJECT, is_right, name);
   }

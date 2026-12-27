@@ -18,6 +18,17 @@
 #define SUBJECT "console_input_text() and the others"
 
 /**
+ * Asks a command's values one question.
+ *
+ * @param const struct console_input *input
+ *   The values.
+ *
+ * @return int
+ *   1 when the answer was the one for a wrong question, or the question was right; otherwise 0.
+ */
+typedef int (*ask_function)(const struct console_input *input);
+
+/**
  * A question that a command asks, and what the run reports.
  */
 struct question_case {
@@ -30,12 +41,11 @@ struct question_case {
   const char *name;
 
   /**
-   * Asks it, and returns 1 when the answer was the one for a wrong question, or
-   * the question was right; otherwise 0.
+   * Asks it.
    *
-   * @var int (*ask)(const struct console_input *input).
+   * @var ask_function ask.
    */
-  int (*ask)(const struct console_input *input);
+  ask_function ask;
 
   /**
    * The error; empty for a right question.
@@ -53,9 +63,9 @@ struct question_record {
   /**
    * The question.
    *
-   * @var int (*ask)(const struct console_input *input).
+   * @var ask_function ask.
    */
-  int (*ask)(const struct console_input *input);
+  ask_function ask;
 
   /**
    * 1 when the answer was right; otherwise 0.
@@ -408,7 +418,10 @@ static int check_question(struct capture *capture, struct question_record *recor
   record->ask = question->ask;
   record->is_answer_right = 0;
   int is_run_right = run_and_compare(capture, arguments, &expected);
-  return unit_test_report(SUBJECT, is_run_right != 0 && record->is_answer_right != 0, question->name);
+  const char *ending = (record->exit_code == CONSOLE_INVALID) ? ", in a command that refuses its values" : "";
+  char name[128];
+  (void)snprintf(name, sizeof(name), "%s%s", question->name, ending); // Every name fits.
+  return unit_test_report(SUBJECT, is_run_right != 0 && record->is_answer_right != 0, name);
 }
 
 /** {@inheritdoc} */
