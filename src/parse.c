@@ -1,3 +1,8 @@
+/**
+ * @file parse.c
+ * @brief Turn a command line into the values that a command gets.
+ */
+
 #include <string.h>
 #include <allocator.h>
 #include "closest.h"
@@ -40,6 +45,14 @@ struct parser {
   size_t position;
 
   /**
+   * 1 behind "--": what follows are arguments, whatever they look like (POSIX, section
+   * 12.2, guideline 10). Otherwise 0.
+   *
+   * @var int are_options_over.
+   */
+  int are_options_over;
+
+  /**
    * The values so far, in the order they were given. There is room for one from
    * each argument.
    *
@@ -55,8 +68,8 @@ struct parser {
   size_t value_count;
 
   /**
-   * Where the search for the next argument without a name starts in the
-   * command's list.
+   * The place in the command's list from which the next argument without a name is
+   * searched.
    *
    * @var size_t next_item.
    */
@@ -117,9 +130,38 @@ static int refuse(struct parser *parser, enum console_refusal_kind kind, const c
  *   1.
  */
 static int refuse_option(struct parser *parser, enum console_refusal_kind kind, const char *text, size_t length) {
-  refuse(parser, kind, text, NULL);
+  int status = refuse(parser, kind, text, NULL);
   parser->refusal->text_length = length;
-  return 1;
+  return status;
+}
+
+/**
+ * Find the option that the user probably meant, among those of the command and those that
+ * every command has.
+ *
+ * @param const struct console_command *command
+ *   The command.
+ * @param const char *text
+ *   What the user wrote, with the hyphens.
+ * @param size_t length
+ *   The number of its bytes.
+ *
+ * @return const char*
+ *   The name without hyphens; NULL when none is close.
+ */
+static const char *find_closest_option(const struct console_command *command, const char *text, size_t length) {
+  struct console_closest closest;
+  console_closest_start(&closest, text, length);
+  for (size_t i = 0; i < command->items.count; i++) {
+    const struct console_item *item = command->items.elements[i];
+    if (item->is_argument == 0) {
+      console_closest_compare(&closest, item->name);
+    }
+  }
+  console_closest_compare(&closest, CONSOLE_HELP_NAME);
+  console_closest_compare(&closest, CONSOLE_QUIET_NAME);
+  console_closest_compare(&closest, CONSOLE_VERBOSE_NAME);
+  return closest.name;
 }
 
 /**
@@ -137,24 +179,12 @@ static int refuse_option(struct parser *parser, enum console_refusal_kind kind, 
  */
 static int refuse_unknown_option(struct parser *parser, const char *text, size_t length) {
   // Without a value it was answered before the first argument was read.
-  if (console_is_text(text, length, CONSOLE_HELP_OPTION) != 0) {
+  if (console_is_text(text, length, CONSOLE_HELP_OPTION)) {
     return refuse_option(parser, CONSOLE_REFUSAL_FLAG_VALUE, text, length);
   }
-  struct console_closest closest;
-  console_closest_start(&closest, text, length);
-  for (size_t i = 0; i < parser->command->items.count; i++) {
-    const struct console_item *item = parser->command->items.elements[i];
-    if (item->is_argument == 0) {
-      console_closest_compare(&closest, item->name);
-    }
-  }
-  console_closest_compare(&closest, CONSOLE_HELP_NAME);
-  console_closest_compare(&closest, CONSOLE_QUIET_NAME);
-  console_closest_compare(&closest, CONSOLE_VERBOSE_NAME);
-  // Its return is always 1; the refusal is recorded in parser->refusal, and this function returns 1 after adding the closest name.
-  (void)refuse_option(parser, CONSOLE_REFUSAL_UNKNOWN_OPTION, text, length);
-  parser->refusal->closest_name = closest.name;
-  return 1;
+  int status = refuse_option(parser, CONSOLE_REFUSAL_UNKNOWN_OPTION, text, length);
+  parser->refusal->closest_name = find_closest_option(parser->command, text, length);
+  return status;
 }
 
 /**
@@ -174,7 +204,7 @@ static int refuse_unknown_option(struct parser *parser, const char *text, size_t
 static int read_library_option(struct parser *parser, const char *text, size_t length) {
   int is_quiet = console_is_text(text, length, CONSOLE_QUIET_OPTION);
   int is_verbose = console_is_text(text, length, CONSOLE_VERBOSE_OPTION);
-  if ((is_quiet == 0) && (is_verbose == 0)) {
+  if (is_quiet == 0 && is_verbose == 0) {
     return refuse_unknown_option(parser, text, length);
   }
   if (text[length] == '=') {
@@ -207,6 +237,26 @@ static int add_value(struct parser *parser, const struct console_item *item, con
 }
 
 /**
+ * Find the argument that the next text without a name in front of it belongs to.
+ *
+ * @param const struct parser *parser
+ *   The parser.
+ *
+ * @return const struct console_item*
+ *   The argument; NULL when the command takes no more.
+ */
+static const struct console_item *find_next_argument(const struct parser *parser) {
+  const struct console_list *items = &parser->command->items;
+  for (size_t i = parser->next_item; i < items->count; i++) {
+    const struct console_item *item = items->elements[i];
+    if (item->is_argument != 0) {
+      return item;
+    }
+  }
+  return NULL;
+}
+
+/**
  * Read an argument without a name in front of it.
  *
  * @param struct parser *parser
@@ -218,28 +268,44 @@ static int add_value(struct parser *parser, const struct console_item *item, con
  *   0 on success; 1 when it is refused.
  */
 static int read_argument(struct parser *parser, const char *text) {
-  const struct console_list *items = &parser->command->items;
-  const struct console_item *item = NULL;
-  while ((item == NULL) && (parser->next_item < items->count)) {
-    const struct console_item *next_item = items->elements[parser->next_item];
-    if (next_item->is_argument != 0) {
-      item = next_item;
-    } else {
-      parser->next_item++;
-    }
-  }
-  if (item == NULL) {
+  const struct console_item *argument = find_next_argument(parser);
+  if (argument == NULL) {
     return refuse(parser, CONSOLE_REFUSAL_UNEXPECTED_ARGUMENT, text, NULL);
   }
   // One that is repeated takes all the rest.
-  if (console_is_repeated(item->use) == 0) {
-    parser->next_item++;
+  if (!console_is_repeated(argument->use)) {
+    parser->next_item = argument->index + 1;
   }
-  return add_value(parser, item, text);
+  return add_value(parser, argument, text);
 }
 
 /**
- * Keep a flag.
+ * Find the option of the command that an argument names.
+ *
+ * @param const struct console_command *command
+ *   The command.
+ * @param const char *text
+ *   The argument, which begins with a hyphen.
+ * @param size_t length
+ *   The length of the name, with the hyphens.
+ *
+ * @return const struct console_item*
+ *   The option; NULL when the command describes none with this name.
+ */
+static const struct console_item *find_option(const struct console_command *command, const char *text, size_t length) {
+  // The name follows two hyphens. One hyphen alone names no option.
+  if (text[1] != '-') {
+    return NULL;
+  }
+  const struct console_item *item = console_find_item(command, text + 2, length - 2);
+  if (item == NULL || item->is_argument != 0) {
+    return NULL;
+  }
+  return item;
+}
+
+/**
+ * Keep a flag, which has no value.
  *
  * @param struct parser *parser
  *   The parser.
@@ -247,14 +313,48 @@ static int read_argument(struct parser *parser, const char *text) {
  *   The flag.
  * @param const char *text
  *   The argument that holds it.
+ * @param size_t length
+ *   The length of its name, with the hyphens.
+ *
+ * @return int
+ *   0 on success; 1 when the user gave it a value.
  */
-static void add_flag(struct parser *parser, const struct console_item *flag, const char *text) {
-  struct console_value *value = &parser->values[parser->value_count];
-  value->item = flag;
-  value->text = text;
-  value->number = 0;
-  value->decimal = 0;
+static int read_flag(struct parser *parser, const struct console_item *flag, const char *text, size_t length) {
+  if (text[length] == '=') {
+    return refuse_option(parser, CONSOLE_REFUSAL_FLAG_VALUE, text, length);
+  }
+  parser->values[parser->value_count] = (struct console_value){.item = flag, .text = text};
   parser->value_count++;
+  return 0;
+}
+
+/**
+ * Take the value of an option: what stands behind its "=", or the next argument.
+ *
+ * @param struct parser *parser
+ *   The parser, whose next argument is the one after the option.
+ * @param const char *text
+ *   The argument that holds the option.
+ * @param size_t length
+ *   The length of its name, with the hyphens.
+ *
+ * @return const char*
+ *   The value; NULL when there is none.
+ */
+static const char *take_value_text(struct parser *parser, const char *text, size_t length) {
+  if (text[length] == '=') {
+    return text + length + 1;
+  }
+  if (parser->position == parser->argument_count) {
+    return NULL;
+  }
+  const char *next_text = parser->arguments[parser->position];
+  // The next option isn't a value: the value was forgotten.
+  if (strncmp(next_text, "--", 2) == 0) {
+    return NULL;
+  }
+  parser->position++;
+  return next_text;
 }
 
 /**
@@ -272,34 +372,40 @@ static void add_flag(struct parser *parser, const struct console_item *flag, con
  */
 static int read_option(struct parser *parser, const char *text) {
   size_t length = strcspn(text, "=");
-  const char *value_text = (text[length] == '=') ? (text + length + 1) : NULL;
-  const struct console_item *item = NULL;
-  // The name follows two hyphens. One hyphen alone names no option.
-  if (text[1] == '-') {
-    item = console_find_item(parser->command, text + 2, length - 2);
-  }
-  if ((item == NULL) || (item->is_argument != 0)) {
+  const struct console_item *option = find_option(parser->command, text, length);
+  if (option == NULL) {
     return read_library_option(parser, text, length);
   }
-  if (item->kind == CONSOLE_ITEM_FLAG) {
-    if (value_text != NULL) {
-      return refuse_option(parser, CONSOLE_REFUSAL_FLAG_VALUE, text, length);
-    }
-    add_flag(parser, item, text);
+  if (option->kind == CONSOLE_ITEM_FLAG) {
+    return read_flag(parser, option, text, length);
+  }
+  const char *value_text = take_value_text(parser, text, length);
+  if (value_text == NULL) {
+    return refuse(parser, CONSOLE_REFUSAL_NO_VALUE, NULL, option);
+  }
+  return add_value(parser, option, value_text);
+}
+
+/**
+ * Read one argument of the command line.
+ *
+ * @param struct parser *parser
+ *   The parser, whose next argument is the one after this.
+ * @param const char *text
+ *   The argument.
+ *
+ * @return int
+ *   0 on success; 1 when it is refused.
+ */
+static int read_one(struct parser *parser, const char *text) {
+  if (parser->are_options_over != 0 || !console_is_option(text)) {
+    return read_argument(parser, text);
+  }
+  if (strcmp(text, "--") == 0) {
+    parser->are_options_over = 1;
     return 0;
   }
-  if ((value_text == NULL) && (parser->position < parser->argument_count)) {
-    const char *next_text = parser->arguments[parser->position];
-    // The next option isn't a value: the value was forgotten.
-    if (strncmp(next_text, "--", 2) != 0) {
-      value_text = next_text;
-      parser->position++;
-    }
-  }
-  if (value_text == NULL) {
-    return refuse(parser, CONSOLE_REFUSAL_NO_VALUE, NULL, item);
-  }
-  return add_value(parser, item, value_text);
+  return read_option(parser, text);
 }
 
 /**
@@ -312,24 +418,41 @@ static int read_option(struct parser *parser, const char *text) {
  *   0 on success; 1 when one is refused.
  */
 static int read_all(struct parser *parser) {
-  int is_option_possible = 1;
-  int status = 0;
-  while ((parser->position < parser->argument_count) && (status == 0)) {
+  while (parser->position < parser->argument_count) {
     const char *text = parser->arguments[parser->position];
     parser->position++;
-    // One hyphen alone is an argument: many programs take it for stdin (POSIX, section
-    // 12.2, guideline 13).
-    int is_option = (is_option_possible != 0) && (text[0] == '-') && (text[1] != '\0');
-    if (is_option == 0) {
-      status = read_argument(parser, text);
-    } else if (strcmp(text, "--") == 0) {
-      // Guideline 10: what follows are arguments.
-      is_option_possible = 0;
-    } else {
-      status = read_option(parser, text);
+    if (read_one(parser, text) != 0) {
+      return 1;
     }
   }
-  return status;
+  return 0;
+}
+
+/**
+ * Copy the values of one option or argument, in the order they were given.
+ *
+ * It looks at every value, also at those of the others. A command line is read once, so
+ * that costs nothing that a user notices, not even with 100,000 files.
+ *
+ * @param const struct parser *parser
+ *   The parser, which has read every argument.
+ * @param size_t item_index
+ *   The place of the option or argument in the command's list.
+ * @param struct console_value *values
+ *   Receives the values.
+ *
+ * @return size_t
+ *   The number of values.
+ */
+static size_t copy_values_of(const struct parser *parser, size_t item_index, struct console_value *values) {
+  size_t count = 0;
+  for (size_t i = 0; i < parser->value_count; i++) {
+    if (parser->values[i].item->index == item_index) {
+      values[count] = parser->values[i];
+      count++;
+    }
+  }
+  return count;
 }
 
 /**
@@ -343,33 +466,21 @@ static int read_all(struct parser *parser) {
  */
 static void group_values(const struct parser *parser, struct console_input *input) {
   size_t item_count = parser->command->items.count;
-  for (size_t i = 0; i <= item_count; i++) {
-    input->starts[i] = 0;
-  }
-  // How many values each item has, one place further than the item.
-  for (size_t i = 0; i < parser->value_count; i++) {
-    input->starts[parser->values[i].item->index + 1]++;
-  }
-  // Where each item's values start: after those of the items before it.
+  size_t value_count = 0;
   for (size_t i = 0; i < item_count; i++) {
-    input->starts[i + 1] += input->starts[i];
+    input->starts[i] = value_count;
+    value_count += copy_values_of(parser, i, &input->values[value_count]);
   }
-  // From the last value to the first, each goes to the end of its group. What
-  // stands in starts[i + 1] is then where the group of item i starts.
-  for (size_t i = parser->value_count; i > 0; i--) {
-    const struct console_value *value = &parser->values[i - 1];
-    input->starts[value->item->index + 1]--;
-    input->values[input->starts[value->item->index + 1]] = *value;
-  }
-  // So each start moves one place back, and the end of the last group follows.
-  for (size_t i = 0; i < item_count; i++) {
-    input->starts[i] = input->starts[i + 1];
-  }
-  input->starts[item_count] = parser->value_count;
+  input->starts[item_count] = value_count;
+}
+
+/** {@inheritdoc} */
+size_t console_count_values(const struct console_input *input, const struct console_item *item) {
+  return input->starts[item->index + 1] - input->starts[item->index];
 }
 
 /**
- * Look for what must be given and isn't.
+ * Check that everything is given that must be.
  *
  * @param struct parser *parser
  *   The parser.
@@ -377,29 +488,102 @@ static void group_values(const struct parser *parser, struct console_input *inpu
  *   The values.
  *
  * @return int
- *   0 when nothing is missing; 1 when the command line is refused.
+ *   0 when it is; 1 when the command line is refused.
  */
-static int check_missing(struct parser *parser, const struct console_input *input) {
+static int check_required(struct parser *parser, const struct console_input *input) {
   const struct console_list *items = &parser->command->items;
   for (size_t i = 0; i < items->count; i++) {
     const struct console_item *item = items->elements[i];
-    int is_required = console_is_required(item->use);
-    int is_given = (input->starts[i + 1] > input->starts[i]);
-    if ((is_required != 0) && (is_given == 0)) {
+    if (console_is_required(item->use) && console_count_values(input, item) == 0) {
       return refuse(parser, CONSOLE_REFUSAL_MISSING, NULL, item);
     }
   }
+  return 0;
+}
+
+/**
+ * Tell whether an option is given without the one it needs.
+ *
+ * @param const struct console_input *input
+ *   The values.
+ * @param const struct console_item *option
+ *   The option.
+ *
+ * @return int
+ *   1 when the other one is missing; otherwise 0.
+ */
+static int is_need_missing(const struct console_input *input, const struct console_item *option) {
+  if (option->needed_item == NULL || console_count_values(input, option) == 0) {
+    return 0;
+  }
+  return console_count_values(input, option->needed_item) == 0;
+}
+
+/**
+ * Check that each option comes with the one it needs.
+ *
+ * @param struct parser *parser
+ *   The parser.
+ * @param const struct console_input *input
+ *   The values.
+ *
+ * @return int
+ *   0 when it does; 1 when the command line is refused.
+ */
+static int check_needs(struct parser *parser, const struct console_input *input) {
+  const struct console_list *items = &parser->command->items;
   for (size_t i = 0; i < items->count; i++) {
     const struct console_item *item = items->elements[i];
-    int is_given = (input->starts[i + 1] > input->starts[i]);
-    if ((item->needed_item != NULL) && (is_given != 0)) {
-      size_t needed_index = item->needed_item->index;
-      if (input->starts[needed_index + 1] == input->starts[needed_index]) {
-        return refuse(parser, CONSOLE_REFUSAL_NEED, NULL, item);
-      }
+    if (is_need_missing(input, item)) {
+      return refuse(parser, CONSOLE_REFUSAL_NEED, NULL, item);
     }
   }
   return 0;
+}
+
+/**
+ * Give a parser and an input the room for every value there can be.
+ *
+ * @param struct parser *parser
+ *   The parser.
+ * @param struct console_input *input
+ *   The input.
+ *
+ * @return int
+ *   0 on success. 1 when there is no memory left; the caller frees what there is.
+ */
+static int allocate_values(struct parser *parser, struct console_input *input) {
+  // One more than there can be, because no block has room for nothing.
+  size_t value_room = parser->argument_count + 1;
+  parser->values = allocator_allocate(value_room, sizeof(*parser->values));
+  input->values = allocator_allocate(value_room, sizeof(*input->values));
+  input->starts = allocator_allocate(parser->command->items.count + 1, sizeof(*input->starts));
+  if (parser->values == NULL || input->values == NULL || input->starts == NULL) {
+    return 1;
+  }
+  return 0;
+}
+
+/**
+ * Read the command line, and check it as a whole.
+ *
+ * @param struct parser *parser
+ *   The parser, at its first argument and with its room for values.
+ * @param struct console_input *input
+ *   Receives the values. Its blocks are allocated.
+ *
+ * @return enum console_parse_result
+ *   What the command line is.
+ */
+static enum console_parse_result parse_arguments(struct parser *parser, struct console_input *input) {
+  if (read_all(parser) != 0) {
+    return CONSOLE_PARSE_REFUSED;
+  }
+  group_values(parser, input);
+  if (check_required(parser, input) != 0 || check_needs(parser, input) != 0) {
+    return CONSOLE_PARSE_REFUSED;
+  }
+  return CONSOLE_PARSE_DONE;
 }
 
 /** {@inheritdoc} */
@@ -407,22 +591,10 @@ enum console_parse_result console_parse(const struct console_command *command, c
   struct parser parser = {.command = command, .arguments = arguments, .argument_count = argument_count, .refusal = refusal};
   // What is shown now: a run inside a run keeps what the outer one shows.
   parser.lowest_level = command->console->screen.destination.lowest_level;
-  // One more than there can be, because no block has room for nothing.
-  size_t value_room = argument_count + 1;
-  parser.values = allocator_allocate(value_room, sizeof(struct console_value));
-  input->command = command;
-  input->values = allocator_allocate(value_room, sizeof(struct console_value));
-  input->starts = allocator_allocate(command->items.count + 1, sizeof(size_t));
-  enum console_parse_result result = CONSOLE_PARSE_DONE;
-  if ((parser.values == NULL) || (input->values == NULL) || (input->starts == NULL)) {
-    result = CONSOLE_PARSE_NO_MEMORY;
-  } else if (read_all(&parser) != 0) {
-    result = CONSOLE_PARSE_REFUSED;
-  } else {
-    group_values(&parser, input);
-    if (check_missing(&parser, input) != 0) {
-      result = CONSOLE_PARSE_REFUSED;
-    }
+  *input = (struct console_input){.command = command};
+  enum console_parse_result result = CONSOLE_PARSE_NO_MEMORY;
+  if (allocate_values(&parser, input) == 0) {
+    result = parse_arguments(&parser, input);
   }
   input->lowest_level = parser.lowest_level;
   allocator_free(parser.values);

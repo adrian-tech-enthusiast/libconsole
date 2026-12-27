@@ -50,6 +50,19 @@ enum console_parse_result {
 enum console_parse_result console_parse(const struct console_command *command, char *const *arguments, size_t argument_count, struct console_input *input, struct console_refusal *refusal);
 
 /**
+ * Count the values of an option or argument. A default isn't one of them.
+ *
+ * @param const struct console_input *input
+ *   The input.
+ * @param const struct console_item *item
+ *   The option or argument, of the same command.
+ *
+ * @return size_t
+ *   How many times it was given.
+ */
+size_t console_count_values(const struct console_input *input, const struct console_item *item);
+
+/**
  * Free the values of an input, but not the input.
  *
  * @param struct console_input *input

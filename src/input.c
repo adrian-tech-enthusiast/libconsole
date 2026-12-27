@@ -1,6 +1,12 @@
+/**
+ * @file input.c
+ * @brief Give a command the values of its command line.
+ */
+
 #include <string.h>
 #include "describe.h"
 #include "output.h"
+#include "parse.h"
 #include "structs.h"
 
 /**
@@ -10,19 +16,27 @@
  * @param const struct console_input *input
  *   The input.
  * @param const char *name
- *   The name it asked for, or NULL.
+ *   The name it asked for.
  * @param const char *text
  *   What is wrong with it, after the name.
  */
 static void report_wrong_question(const struct console_input *input, const char *name, const char *text) {
   // A mistake that is longer than its room is cut.
   char mistake[CONSOLE_MISTAKE_SIZE];
-  const char *command_name = input->command->name;
-  if (name == NULL) {
-    (void)snprintf(mistake, sizeof(mistake), "the command '%s': it asked for a value without a name.", command_name);
-  } else {
-    (void)snprintf(mistake, sizeof(mistake), "the command '%s': it asked for '%s'%s", command_name, name, text);
-  }
+  (void)snprintf(mistake, sizeof(mistake), "the command '%s': it asked for '%s'%s", input->command->name, name, text);
+  console_fail_command(input->command->console, mistake);
+}
+
+/**
+ * Report that a command asked for a value and gave no name. The run then ends in
+ * CONSOLE_FAILURE.
+ *
+ * @param const struct console_input *input
+ *   The input.
+ */
+static void report_missing_name(const struct console_input *input) {
+  char mistake[CONSOLE_MISTAKE_SIZE];
+  (void)snprintf(mistake, sizeof(mistake), "the command '%s': it asked for a value without a name.", input->command->name);
   console_fail_command(input->command->console, mistake);
 }
 
@@ -42,7 +56,7 @@ static const struct console_item *find_item(const struct console_input *input, c
     return NULL;
   }
   if (name == NULL) {
-    report_wrong_question(input, NULL, "");
+    report_missing_name(input);
     return NULL;
   }
   size_t length = strlen(name);
@@ -99,11 +113,11 @@ static const struct console_value *find_last_value(const struct console_input *i
   if (item == NULL) {
     return NULL;
   }
-  size_t end = input->starts[item->index + 1];
-  if (end == input->starts[item->index]) {
+  size_t count = console_count_values(input, item);
+  if (count == 0) {
     return &item->default_value;
   }
-  return &input->values[end - 1];
+  return &input->values[input->starts[item->index] + count - 1];
 }
 
 /**
@@ -126,12 +140,11 @@ static const struct console_value *find_value_at(const struct console_input *inp
   if (item == NULL) {
     return NULL;
   }
-  size_t start = input->starts[item->index];
-  size_t count = input->starts[item->index + 1] - start;
+  size_t count = console_count_values(input, item);
   if (index >= count) {
     return NULL;
   }
-  return &input->values[start + index];
+  return &input->values[input->starts[item->index] + index];
 }
 
 /** {@inheritdoc} */
@@ -140,7 +153,7 @@ size_t console_input_count(const struct console_input *input, const char *name) 
   if (item == NULL) {
     return 0;
   }
-  return input->starts[item->index + 1] - input->starts[item->index];
+  return console_count_values(input, item);
 }
 
 /** {@inheritdoc} */

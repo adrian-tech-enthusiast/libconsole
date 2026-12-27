@@ -1,3 +1,8 @@
+/**
+ * @file console.c
+ * @brief Make a console, and free it with everything that it owns.
+ */
+
 #include <allocator.h>
 #include "describe.h"
 #include "output.h"
@@ -6,19 +11,18 @@
 
 /** {@inheritdoc} */
 struct console *console_create(const char *name, const char *version) {
-  struct console *console = allocator_allocate(1, sizeof(struct console));
+  struct console *console = allocator_allocate(1, sizeof(*console));
   if (console == NULL) {
     return NULL;
   }
-  console->name = console_copy_text(name);
-  console->version = console_copy_text(version);
+  // There is no command, no mistake, and nothing runs.
+  *console = (struct console){.running_command = NULL};
   console_list_init(&console->commands);
-  console->mistake[0] = '\0';
-  console->running_command = NULL;
-  console->has_command_mistake = 0;
   console_screen_init(&console->screen);
   console_set_streams(console, stdout, stderr);
-  if ((console->name == NULL) || (console->version == NULL)) {
+  console->name = console_copy_text(name);
+  console->version = console_copy_text(version);
+  if (console->name == NULL || console->version == NULL) {
     console_destroy(console);
     return NULL;
   }

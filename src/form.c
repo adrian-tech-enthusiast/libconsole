@@ -1,3 +1,8 @@
+/**
+ * @file form.c
+ * @brief How an option or argument is written in a message and in the help.
+ */
+
 #include <string.h>
 #include "form.h"
 #include "output.h"

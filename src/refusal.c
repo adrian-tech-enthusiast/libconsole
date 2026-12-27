@@ -1,3 +1,8 @@
+/**
+ * @file refusal.c
+ * @brief Say why a command line is refused.
+ */
+
 #include "form.h"
 #include "output.h"
 #include "refusal.h"
@@ -89,8 +94,79 @@ static void write_wrong_value(FILE *stream, const struct console_refusal *refusa
   fputc('.', stream);
 }
 
+/**
+ * Write that an argument is one too many.
+ *
+ * @param FILE *stream
+ *   Where it goes.
+ * @param const struct console_refusal *refusal
+ *   The refusal.
+ */
+static void write_unexpected_argument(FILE *stream, const struct console_refusal *refusal) {
+  fputs("unexpected argument ", stream);
+  write_quoted(stream, refusal);
+  fputc('.', stream);
+}
+
+/**
+ * Write that an option has no value after it.
+ *
+ * @param FILE *stream
+ *   Where it goes.
+ * @param const struct console_item *option
+ *   The option.
+ */
+static void write_missing_value(FILE *stream, const struct console_item *option) {
+  write_name(stream, option);
+  fputs(" needs a value: ", stream);
+  write_form(stream, option);
+  fputc('.', stream);
+}
+
+/**
+ * Write that a flag has a value. The flag stands there as the user wrote it.
+ *
+ * @param FILE *stream
+ *   Where it goes.
+ * @param const struct console_refusal *refusal
+ *   The refusal.
+ */
+static void write_flag_value(FILE *stream, const struct console_refusal *refusal) {
+  console_write_text(stream, refusal->text, refusal->text_length);
+  fputs(" takes no value.", stream);
+}
+
+/**
+ * Write that an option or argument is missing.
+ *
+ * @param FILE *stream
+ *   Where it goes.
+ * @param const struct console_item *item
+ *   The option or argument.
+ */
+static void write_missing_item(FILE *stream, const struct console_item *item) {
+  write_form(stream, item);
+  fputs(" is required.", stream);
+}
+
+/**
+ * Write that an option is given without the one it needs.
+ *
+ * @param FILE *stream
+ *   Where it goes.
+ * @param const struct console_item *option
+ *   The option that is given.
+ */
+static void write_need(FILE *stream, const struct console_item *option) {
+  write_name(stream, option);
+  fputs(" needs ", stream);
+  write_form(stream, option->needed_item);
+  fputc('.', stream);
+}
+
 /** {@inheritdoc} */
 void console_refusal_write(FILE *stream, const struct console_refusal *refusal) {
+  // One line for each kind. A longer case has a function of its own above.
   switch (refusal->kind) {
     case CONSOLE_REFUSAL_UNKNOWN_COMMAND:
       write_unknown(stream, refusal, "command", "");
@@ -99,32 +175,22 @@ void console_refusal_write(FILE *stream, const struct console_refusal *refusal) 
       write_unknown(stream, refusal, "option", "--");
       break;
     case CONSOLE_REFUSAL_UNEXPECTED_ARGUMENT:
-      fputs("unexpected argument ", stream);
-      write_quoted(stream, refusal);
-      fputc('.', stream);
+      write_unexpected_argument(stream, refusal);
       break;
     case CONSOLE_REFUSAL_NO_VALUE:
-      write_name(stream, refusal->item);
-      fputs(" needs a value: ", stream);
-      write_form(stream, refusal->item);
-      fputc('.', stream);
+      write_missing_value(stream, refusal->item);
       break;
     case CONSOLE_REFUSAL_FLAG_VALUE:
-      console_write_text(stream, refusal->text, refusal->text_length);
-      fputs(" takes no value.", stream);
+      write_flag_value(stream, refusal);
       break;
     case CONSOLE_REFUSAL_WRONG_VALUE:
       write_wrong_value(stream, refusal);
       break;
     case CONSOLE_REFUSAL_MISSING:
-      write_form(stream, refusal->item);
-      fputs(" is required.", stream);
+      write_missing_item(stream, refusal->item);
       break;
     case CONSOLE_REFUSAL_NEED:
-      write_name(stream, refusal->item);
-      fputs(" needs ", stream);
-      write_form(stream, refusal->item->needed_item);
-      fputc('.', stream);
+      write_need(stream, refusal->item);
       break;
     default:
       fputs("the command line is refused.", stream);

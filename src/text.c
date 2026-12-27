@@ -1,3 +1,8 @@
+/**
+ * @file text.c
+ * @brief Copy, compare and measure a text.
+ */
+
 #include <string.h>
 #include <strutils.h>
 #include "text.h"
@@ -14,7 +19,7 @@
 
 /** {@inheritdoc} */
 char *console_copy_text(const char *text) {
-  if ((text == NULL) || (text[0] == '\0')) {
+  if (text == NULL || text[0] == '\0') {
     return NULL;
   }
   return st_copy_string(text);
@@ -32,7 +37,7 @@ void console_append_text(char *text, size_t size, const char *addition) {
 
 /** {@inheritdoc} */
 int console_is_text(const char *text, size_t length, const char *expected) {
-  return (strncmp(expected, text, length) == 0) && (expected[length] == '\0');
+  return strncmp(expected, text, length) == 0 && expected[length] == '\0';
 }
 
 /** {@inheritdoc} */
@@ -40,7 +45,14 @@ size_t console_count_characters(const char *text) {
   size_t count = 0;
   for (size_t i = 0; text[i] != '\0'; i++) {
     // Every character has one byte of another kind: its first one.
-    count += ((text[i] & BYTE_KIND_MASK) != NEXT_BYTE_KIND);
+    if ((text[i] & BYTE_KIND_MASK) != NEXT_BYTE_KIND) {
+      count++;
+    }
   }
   return count;
+}
+
+/** {@inheritdoc} */
+int console_is_option(const char *argument) {
+  return argument[0] == '-' && argument[1] != '\0';
 }

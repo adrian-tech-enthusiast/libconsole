@@ -1,3 +1,8 @@
+/**
+ * @file describe.c
+ * @brief Take what a program describes: its commands, their options and their arguments.
+ */
+
 #include <math.h>
 #include <string.h>
 #include <allocator.h>
@@ -15,6 +20,16 @@
  * The characters of a name.
  */
 #define NAME_CHARACTERS NAME_LETTERS "0123456789-"
+
+/**
+ * What is wrong when an option or argument has no name.
+ */
+#define NAME_IS_MISSING "an option or argument has no name."
+
+/**
+ * What is wrong with a name whose second text is missing.
+ */
+#define TEXT_IS_EMPTY "has an empty text."
 
 /**
  * What a program says about an option or argument. The texts are the program's.
@@ -121,7 +136,7 @@ static const char *const library_options[] = {CONSOLE_HELP_NAME, CONSOLE_QUIET_N
  *   1 when it is NULL or empty; otherwise 0.
  */
 static int is_missing(const char *text) {
-  return (text == NULL) || (text[0] == '\0');
+  return text == NULL || text[0] == '\0';
 }
 
 /**
@@ -135,7 +150,7 @@ static int is_missing(const char *text) {
  */
 static int is_name(const char *text) {
   size_t length = strspn(text, NAME_CHARACTERS);
-  if ((text[length] != '\0') || (length > CONSOLE_MAX_NAME_LENGTH)) {
+  if (text[length] != '\0' || length > CONSOLE_MAX_NAME_LENGTH) {
     return 0;
   }
   size_t letter_count = strspn(text, NAME_LETTERS);
@@ -229,6 +244,22 @@ static void keep_pair_mistake(const struct console_command *command, const char 
 }
 
 /**
+ * Keep that a command, an option or an argument has a name of the library.
+ *
+ * @param struct console *console
+ *   The console, which has no mistake yet.
+ * @param const char *command_name
+ *   The command's name, as the program gave it.
+ * @param const char *name
+ *   The name that is taken.
+ */
+static void keep_taken_name(struct console *console, const char *command_name, const char *name) {
+  keep_mistake(console, command_name, "the name '");
+  add_to_mistake(console, name);
+  add_to_mistake(console, "' is taken by the library.");
+}
+
+/**
  * Keep that there was no memory left for the description.
  *
  * @param struct console *console
@@ -239,40 +270,22 @@ static void keep_no_memory(struct console *console) {
 }
 
 /**
- * Refuse a description that comes while a command runs, because the values of the
- * run belong to the description it started with. It is a mistake of that command,
- * and is reported at once.
+ * Check that the program can still describe something. While a command runs it can't,
+ * because the values of the run belong to the description it started with.
  *
  * @param struct console *console
  *   The console.
  *
  * @return int
- *   1 when a command runs; otherwise 0.
+ *   0 when it can. 1 while a command runs, which is reported at once as a mistake of that
+ *   command, and after an earlier mistake.
  */
-static int refuse_late_description(struct console *console) {
-  if (console->running_command == NULL) {
-    return 0;
+static int check_describing(struct console *console) {
+  if (console->running_command != NULL) {
+    console_report_mistake(console, "described something while it ran.");
+    return 1;
   }
-  console_report_mistake(console, "described something while it ran.");
-  return 1;
-}
-
-/**
- * Tell whether a command can still be described: it exists, no command runs, and
- * there was no mistake before.
- *
- * @param const struct console_command *command
- *   The command, or NULL.
- *
- * @return int
- *   1 when it can; otherwise 0.
- */
-static int can_describe(const struct console_command *command) {
-  if (command == NULL) {
-    return 0;
-  }
-  int is_late = refuse_late_description(command->console);
-  return (is_late == 0) && (command->console->mistake[0] == '\0');
+  return (console->mistake[0] != '\0') ? 1 : 0;
 }
 
 /**
@@ -307,7 +320,7 @@ static void destroy_item(struct console_item *item) {
  */
 static struct console_item *find_described_item(const struct console_command *command, const char *name) {
   if (name == NULL) {
-    keep_mistake(command->console, command->name, "an option or argument has no name.");
+    keep_mistake(command->console, command->name, NAME_IS_MISSING);
     return NULL;
   }
   size_t length = strlen(name);
@@ -319,56 +332,32 @@ static struct console_item *find_described_item(const struct console_command *co
 }
 
 /**
- * Check the name of a new option or argument, and keep a mistake when it is
- * wrong.
+ * Tell whether the program has described an option or argument with a name already.
  *
  * @param const struct console_command *command
- *   The command, whose console has no mistake yet.
+ *   The command.
  * @param const char *name
- *   The name, or NULL.
+ *   The name.
  *
  * @return int
- *   0 when it is right; 1 after a mistake.
+ *   1 when it has; otherwise 0.
  */
-static int check_item_name(const struct console_command *command, const char *name) {
-  struct console *console = command->console;
-  if (name == NULL) {
-    keep_mistake(console, command->name, "an option or argument has no name.");
-    return 1;
-  }
-  if (is_name(name) == 0) {
-    keep_name_mistake(console, command->name, name, "can't be a name.");
-    return 1;
-  }
-  if (is_library_option(name) != 0) {
-    keep_mistake(console, command->name, "the name '");
-    add_to_mistake(console, name);
-    add_to_mistake(console, "' is taken by the library.");
-    return 1;
-  }
+static int is_described(const struct console_command *command, const char *name) {
   size_t length = strlen(name);
-  if (console_find_item(command, name, length) != NULL) {
-    keep_name_mistake(console, command->name, name, "is described twice.");
-    return 1;
-  }
-  return 0;
+  const struct console_item *item = console_find_item(command, name, length);
+  return item != NULL;
 }
 
 /**
- * Check that a new argument can follow the last one, and keep a mistake when it
- * can't.
+ * Find the last argument of a command.
  *
  * @param const struct console_command *command
- *   The command, whose console has no mistake yet.
- * @param const char *name
- *   The new argument's name.
- * @param enum console_use use
- *   How many times it is given.
+ *   The command.
  *
- * @return int
- *   0 when it can; 1 after a mistake.
+ * @return const struct console_item*
+ *   The argument; NULL when there is none yet.
  */
-static int check_argument_order(const struct console_command *command, const char *name, enum console_use use) {
+static const struct console_item *find_last_argument(const struct console_command *command) {
   const struct console_item *last_argument = NULL;
   for (size_t i = 0; i < command->items.count; i++) {
     const struct console_item *item = command->items.elements[i];
@@ -376,44 +365,74 @@ static int check_argument_order(const struct console_command *command, const cha
       last_argument = item;
     }
   }
-  if (last_argument == NULL) {
-    return 0;
-  }
-  // A repeated one takes all the rest. After one that may be left out, nobody
-  // could tell which of the two was given.
-  int is_last_repeated = console_is_repeated(last_argument->use);
-  int is_required = console_is_required(use);
-  if ((is_last_repeated != 0) || ((is_required != 0) && (last_argument->use == CONSOLE_OPTIONAL))) {
-    keep_name_mistake(command->console, command->name, name, "can't follow the argument before it.");
-    return 1;
-  }
-  return 0;
+  return last_argument;
 }
 
 /**
- * Tell whether a list of words is right: not empty, and each word there, not
- * empty and different.
+ * Tell whether an option or argument can stand behind the ones that are described. Only
+ * an argument can be in the wrong place.
  *
- * @param const char *const *choices
- *   The words, or NULL.
- * @param size_t choice_count
- *   The number of words.
+ * @param const struct console_command *command
+ *   The command.
+ * @param const struct item_description *description
+ *   The new option or argument.
  *
  * @return int
- *   1 when it is right; otherwise 0.
+ *   1 when it can; otherwise 0.
  */
-static int are_choices(const char *const *choices, size_t choice_count) {
-  if ((choices == NULL) || (choice_count == 0)) {
+static int is_in_order(const struct console_command *command, const struct item_description *description) {
+  const struct console_item *last_argument = find_last_argument(command);
+  if (description->is_argument == 0 || last_argument == NULL) {
+    return 1;
+  }
+  // A repeated one takes all the rest.
+  if (console_is_repeated(last_argument->use)) {
     return 0;
   }
-  for (size_t i = 0; i < choice_count; i++) {
-    if (is_missing(choices[i]) != 0) {
+  // After one that may be left out, nobody could tell which of the two was given.
+  return last_argument->use != CONSOLE_OPTIONAL || !console_is_required(description->use);
+}
+
+/**
+ * Tell whether a word is different from all words before it.
+ *
+ * @param const char *const *choices
+ *   The words.
+ * @param size_t index
+ *   The place of the word.
+ *
+ * @return int
+ *   1 when it is; otherwise 0.
+ */
+static int is_new_choice(const char *const *choices, size_t index) {
+  for (size_t i = 0; i < index; i++) {
+    if (strcmp(choices[i], choices[index]) == 0) {
       return 0;
     }
-    for (size_t j = 0; j < i; j++) {
-      if (strcmp(choices[i], choices[j]) == 0) {
-        return 0;
-      }
+  }
+  return 1;
+}
+
+/**
+ * Tell whether the words of a choice are right: there is one, and each is there, not
+ * empty and different.
+ *
+ * @param const struct item_description *description
+ *   The option or argument.
+ *
+ * @return int
+ *   1 when they are, or it is no choice; otherwise 0.
+ */
+static int are_choices(const struct item_description *description) {
+  if (description->kind != CONSOLE_ITEM_CHOICE) {
+    return 1;
+  }
+  if (description->choices == NULL || description->choice_count == 0) {
+    return 0;
+  }
+  for (size_t i = 0; i < description->choice_count; i++) {
+    if (is_missing(description->choices[i]) || !is_new_choice(description->choices, i)) {
+      return 0;
     }
   }
   return 1;
@@ -430,13 +449,13 @@ static int are_choices(const char *const *choices, size_t choice_count) {
  */
 static int are_limits(const struct item_description *description) {
   if (description->kind == CONSOLE_ITEM_NUMBER) {
-    return (description->minimum_number <= description->maximum_number);
+    return description->minimum_number <= description->maximum_number;
   }
   if (description->kind == CONSOLE_ITEM_DECIMAL) {
     // A NAN is neither smaller nor larger than another number. HUGE_VAL is
     // INFINITY as a double, and no number is as large, or as small as -HUGE_VAL.
-    int is_ordered = (description->minimum_decimal <= description->maximum_decimal);
-    return (is_ordered != 0) && (description->minimum_decimal < HUGE_VAL) && (description->maximum_decimal > -HUGE_VAL);
+    int is_ordered = description->minimum_decimal <= description->maximum_decimal;
+    return is_ordered != 0 && description->minimum_decimal < HUGE_VAL && description->maximum_decimal > -HUGE_VAL;
   }
   return 1;
 }
@@ -451,7 +470,56 @@ static int are_limits(const struct item_description *description) {
  *   1 when it has one; 0 for a flag and for an argument.
  */
 static int has_value_name(const struct item_description *description) {
-  return (description->is_argument == 0) && (description->kind != CONSOLE_ITEM_FLAG);
+  return description->is_argument == 0 && description->kind != CONSOLE_ITEM_FLAG;
+}
+
+/**
+ * Tell whether a new option or argument has every text that it needs.
+ *
+ * @param const struct item_description *description
+ *   The option or argument.
+ *
+ * @return int
+ *   1 when it has; otherwise 0.
+ */
+static int has_texts(const struct item_description *description) {
+  if (is_missing(description->text)) {
+    return 0;
+  }
+  return !has_value_name(description) || !is_missing(description->value_name);
+}
+
+/**
+ * Find what is wrong with a new option or argument.
+ *
+ * @param const struct console_command *command
+ *   The command.
+ * @param const struct item_description *description
+ *   The option or argument, which has a name.
+ *
+ * @return const char*
+ *   The mistake, to be read behind the name; NULL when there is none.
+ */
+static const char *find_item_mistake(const struct console_command *command, const struct item_description *description) {
+  if (!is_name(description->name)) {
+    return "can't be a name.";
+  }
+  if (is_described(command, description->name)) {
+    return "is described twice.";
+  }
+  if (!has_texts(description)) {
+    return TEXT_IS_EMPTY;
+  }
+  if (!are_limits(description)) {
+    return "has limits that no number fits.";
+  }
+  if (!are_choices(description)) {
+    return "has a list of words that is empty or wrong.";
+  }
+  if (!is_in_order(command, description)) {
+    return "can't follow the argument before it.";
+  }
+  return NULL;
 }
 
 /**
@@ -466,33 +534,24 @@ static int has_value_name(const struct item_description *description) {
  *   0 when it is right; 1 after a mistake.
  */
 static int check_item(const struct console_command *command, const struct item_description *description) {
-  if (check_item_name(command, description->name) != 0) {
+  if (description->name == NULL) {
+    keep_mistake(command->console, command->name, NAME_IS_MISSING);
     return 1;
   }
-  int is_text_missing = is_missing(description->text);
-  if ((has_value_name(description) != 0) && (is_text_missing == 0)) {
-    is_text_missing = is_missing(description->value_name);
-  }
-  if (is_text_missing != 0) {
-    keep_name_mistake(command->console, command->name, description->name, "has an empty text.");
+  if (is_library_option(description->name)) {
+    keep_taken_name(command->console, command->name, description->name);
     return 1;
   }
-  if (are_limits(description) == 0) {
-    keep_name_mistake(command->console, command->name, description->name, "has limits that no number fits.");
+  const char *mistake = find_item_mistake(command, description);
+  if (mistake != NULL) {
+    keep_name_mistake(command->console, command->name, description->name, mistake);
     return 1;
-  }
-  if ((description->kind == CONSOLE_ITEM_CHOICE) && (are_choices(description->choices, description->choice_count) == 0)) {
-    keep_name_mistake(command->console, command->name, description->name, "has a list of words that is empty or wrong.");
-    return 1;
-  }
-  if (description->is_argument != 0) {
-    return check_argument_order(command, description->name, description->use);
   }
   return 0;
 }
 
 /**
- * Copy the texts and the words of an option or argument.
+ * Copy the texts of an option or argument.
  *
  * @param struct console_item *item
  *   Receives the copies. It has none yet.
@@ -500,25 +559,39 @@ static int check_item(const struct console_command *command, const struct item_d
  *   The option or argument, already checked.
  *
  * @return int
- *   0 on success; 1 when there is no memory left. The item then holds the copies
+ *   0 on success. 1 when there is no memory left; the item then holds the copies
  *   that could be made.
  */
 static int copy_texts(struct console_item *item, const struct item_description *description) {
   item->name = console_copy_text(description->name);
   item->description = console_copy_text(description->text);
-  if ((item->name == NULL) || (item->description == NULL)) {
+  if (item->name == NULL || item->description == NULL) {
     return 1;
   }
-  if (has_value_name(description) != 0) {
-    item->value_name = console_copy_text(description->value_name);
-    if (item->value_name == NULL) {
-      return 1;
-    }
+  if (!has_value_name(description)) {
+    return 0;
   }
+  item->value_name = console_copy_text(description->value_name);
+  return (item->value_name == NULL) ? 1 : 0;
+}
+
+/**
+ * Copy the words of a choice.
+ *
+ * @param struct console_item *item
+ *   Receives the copies. It has none yet.
+ * @param const struct item_description *description
+ *   The option or argument, already checked.
+ *
+ * @return int
+ *   0 on success, also when it has no words. 1 when there is no memory left; the item
+ *   then holds the copies that could be made.
+ */
+static int copy_choices(struct console_item *item, const struct item_description *description) {
   if (description->choice_count == 0) {
     return 0;
   }
-  item->choices = allocator_allocate(description->choice_count, sizeof(char *));
+  item->choices = allocator_allocate(description->choice_count, sizeof(*item->choices));
   if (item->choices == NULL) {
     return 1;
   }
@@ -534,6 +607,40 @@ static int copy_texts(struct console_item *item, const struct item_description *
 }
 
 /**
+ * Make an option or argument with copies of its texts.
+ *
+ * @param const struct item_description *description
+ *   The option or argument, already checked.
+ * @param size_t index
+ *   Its place in the command's list.
+ *
+ * @return struct console_item*
+ *   The option or argument, which destroy_item() frees; NULL when there is no memory
+ *   left.
+ */
+static struct console_item *make_item(const struct item_description *description, size_t index) {
+  struct console_item *item = allocator_allocate(1, sizeof(*item));
+  if (item == NULL) {
+    return NULL;
+  }
+  *item = (struct console_item){
+    .kind = description->kind,
+    .is_argument = description->is_argument,
+    .index = index,
+    .use = description->use,
+    .minimum_number = description->minimum_number,
+    .maximum_number = description->maximum_number,
+    .minimum_decimal = description->minimum_decimal,
+    .maximum_decimal = description->maximum_decimal,
+  };
+  if (copy_texts(item, description) != 0 || copy_choices(item, description) != 0) {
+    destroy_item(item);
+    return NULL;
+  }
+  return item;
+}
+
+/**
  * Add an option or argument to a command, or keep the mistake in it.
  *
  * @param struct console_command *command
@@ -542,35 +649,47 @@ static int copy_texts(struct console_item *item, const struct item_description *
  *   The option or argument.
  */
 static void add_item(struct console_command *command, const struct item_description *description) {
-  if (can_describe(command) == 0) {
+  if (command == NULL || check_describing(command->console) != 0) {
     return;
   }
   if (check_item(command, description) != 0) {
     return;
   }
-  struct console_item *item = allocator_allocate(1, sizeof(struct console_item));
+  struct console_item *item = make_item(description, command->items.count);
   if (item == NULL) {
     keep_no_memory(command->console);
     return;
   }
-  *item = (struct console_item){
-    .kind = description->kind,
-    .is_argument = description->is_argument,
-    .index = command->items.count,
-    .use = description->use,
-    .minimum_number = description->minimum_number,
-    .maximum_number = description->maximum_number,
-    .minimum_decimal = description->minimum_decimal,
-    .maximum_decimal = description->maximum_decimal,
-  };
-  int status = copy_texts(item, description);
-  if (status == 0) {
-    status = console_list_add(&command->items, item);
-  }
-  if (status != 0) {
+  if (console_list_add(&command->items, item) != 0) {
     destroy_item(item);
     keep_no_memory(command->console);
   }
+}
+
+/**
+ * Find what is wrong with a new command.
+ *
+ * @param const struct console *console
+ *   The console.
+ * @param const char *name
+ *   The command's name.
+ * @param const char *description
+ *   What it does.
+ *
+ * @return const char*
+ *   The mistake, to be read behind the name; NULL when there is none.
+ */
+static const char *find_command_mistake(const struct console *console, const char *name, const char *description) {
+  if (!is_name(name)) {
+    return "can't be a name.";
+  }
+  if (console_find_command(console, name) != NULL) {
+    return "is described twice.";
+  }
+  if (is_missing(description)) {
+    return TEXT_IS_EMPTY;
+  }
+  return NULL;
 }
 
 /**
@@ -593,20 +712,13 @@ static int check_command(struct console *console, const char *name, const char *
     add_to_mistake(console, "a command has no name.");
     return 1;
   }
-  if (is_name(name) == 0) {
-    keep_name_mistake(console, name, name, "can't be a name.");
-    return 1;
-  }
   if (strcmp(name, CONSOLE_HELP_NAME) == 0) {
-    keep_mistake(console, name, "the name 'help' is taken by the library.");
+    keep_taken_name(console, name, name);
     return 1;
   }
-  if (console_find_command(console, name) != NULL) {
-    keep_name_mistake(console, name, name, "is described twice.");
-    return 1;
-  }
-  if (is_missing(description) != 0) {
-    keep_name_mistake(console, name, name, "has an empty text.");
+  const char *mistake = find_command_mistake(console, name, description);
+  if (mistake != NULL) {
+    keep_name_mistake(console, name, name, mistake);
     return 1;
   }
   if (run == NULL) {
@@ -614,6 +726,36 @@ static int check_command(struct console *console, const char *name, const char *
     return 1;
   }
   return 0;
+}
+
+/**
+ * Make a command with copies of its texts. It has no function to run yet.
+ *
+ * @param struct console *console
+ *   The console that it belongs to.
+ * @param const char *name
+ *   Its name.
+ * @param const char *description
+ *   What it does.
+ *
+ * @return struct console_command*
+ *   The command, which console_command_destroy() frees; NULL when there is no memory
+ *   left.
+ */
+static struct console_command *make_command(struct console *console, const char *name, const char *description) {
+  struct console_command *command = allocator_allocate(1, sizeof(*command));
+  if (command == NULL) {
+    return NULL;
+  }
+  *command = (struct console_command){.console = console};
+  console_list_init(&command->items);
+  command->name = console_copy_text(name);
+  command->description = console_copy_text(description);
+  if (command->name == NULL || command->description == NULL) {
+    console_command_destroy(command);
+    return NULL;
+  }
+  return command;
 }
 
 /** {@inheritdoc} */
@@ -631,7 +773,7 @@ struct console_command *console_find_command(const struct console *console, cons
 struct console_item *console_find_item(const struct console_command *command, const char *name, size_t length) {
   for (size_t i = 0; i < command->items.count; i++) {
     struct console_item *item = command->items.elements[i];
-    if (console_is_text(name, length, item->name) != 0) {
+    if (console_is_text(name, length, item->name)) {
       return item;
     }
   }
@@ -640,12 +782,12 @@ struct console_item *console_find_item(const struct console_command *command, co
 
 /** {@inheritdoc} */
 int console_is_required(enum console_use use) {
-  return (use == CONSOLE_REQUIRED) || (use == CONSOLE_AT_LEAST_ONCE);
+  return use == CONSOLE_REQUIRED || use == CONSOLE_AT_LEAST_ONCE;
 }
 
 /** {@inheritdoc} */
 int console_is_repeated(enum console_use use) {
-  return (use == CONSOLE_REPEATED) || (use == CONSOLE_AT_LEAST_ONCE);
+  return use == CONSOLE_REPEATED || use == CONSOLE_AT_LEAST_ONCE;
 }
 
 /** {@inheritdoc} */
@@ -661,32 +803,20 @@ void console_command_destroy(struct console_command *command) {
 
 /** {@inheritdoc} */
 struct console_command *console_add_command(struct console *console, const char *name, const char *description, console_command_function run, void *context) {
-  if ((console == NULL) || (console->mistake[0] != '\0')) {
-    return NULL;
-  }
-  int is_late = refuse_late_description(console);
-  if (is_late != 0) {
+  if (console == NULL || check_describing(console) != 0) {
     return NULL;
   }
   if (check_command(console, name, description, run) != 0) {
     return NULL;
   }
-  struct console_command *command = allocator_allocate(1, sizeof(struct console_command));
+  struct console_command *command = make_command(console, name, description);
   if (command == NULL) {
     keep_no_memory(console);
     return NULL;
   }
-  command->console = console;
-  command->name = console_copy_text(name);
-  command->description = console_copy_text(description);
   command->run = run;
   command->context = context;
-  console_list_init(&command->items);
-  int status = ((command->name != NULL) && (command->description != NULL)) ? 0 : 1;
-  if (status == 0) {
-    status = console_list_add(&console->commands, command);
-  }
-  if (status != 0) {
+  if (console_list_add(&console->commands, command) != 0) {
     console_command_destroy(command);
     keep_no_memory(console);
     return NULL;
@@ -744,26 +874,38 @@ void console_add_choice_argument(struct console_command *command, const char *na
   add_item(command, &argument);
 }
 
-/** {@inheritdoc} */
-void console_set_default(struct console_command *command, const char *name, const char *value) {
-  if (can_describe(command) == 0) {
-    return;
+/**
+ * Find out why an option or argument can't have a default at all.
+ *
+ * @param const struct console_item *item
+ *   The option or argument.
+ * @param const char *value
+ *   The default, or NULL.
+ *
+ * @return const char*
+ *   The mistake, to be read behind the name; NULL when there is none.
+ */
+static const char *find_default_mistake(const struct console_item *item, const char *value) {
+  if (item->kind == CONSOLE_ITEM_FLAG || item->use != CONSOLE_OPTIONAL) {
+    return "can't have a default.";
   }
-  struct console_item *item = find_described_item(command, name);
-  if (item == NULL) {
-    return;
-  }
-  if ((item->kind == CONSOLE_ITEM_FLAG) || (item->use != CONSOLE_OPTIONAL)) {
-    keep_name_mistake(command->console, command->name, name, "can't have a default.");
-    return;
-  }
-  if (value == NULL) {
-    keep_name_mistake(command->console, command->name, name, "has an empty text.");
-    return;
-  }
+  return (value == NULL) ? TEXT_IS_EMPTY : NULL;
+}
+
+/**
+ * Give an option or argument its default, or keep the mistake in it.
+ *
+ * @param const struct console_command *command
+ *   The command, whose console has no mistake yet.
+ * @param struct console_item *item
+ *   The option or argument, which can have a default.
+ * @param const char *value
+ *   The default.
+ */
+static void keep_default(const struct console_command *command, struct console_item *item, const char *value) {
   struct console_value checked_value;
   if (console_value_read(item, value, &checked_value) != 0) {
-    keep_pair_mistake(command, name, "can't have the default", value);
+    keep_pair_mistake(command, item->name, "can't have the default", value);
     return;
   }
   char *text = console_copy_text(value);
@@ -778,8 +920,44 @@ void console_set_default(struct console_command *command, const char *name, cons
 }
 
 /** {@inheritdoc} */
+void console_set_default(struct console_command *command, const char *name, const char *value) {
+  if (command == NULL || check_describing(command->console) != 0) {
+    return;
+  }
+  struct console_item *item = find_described_item(command, name);
+  if (item == NULL) {
+    return;
+  }
+  const char *mistake = find_default_mistake(item, value);
+  if (mistake != NULL) {
+    keep_name_mistake(command->console, command->name, name, mistake);
+    return;
+  }
+  keep_default(command, item, value);
+}
+
+/**
+ * Tell whether an option can need another one.
+ *
+ * @param const struct console_item *item
+ *   The option.
+ * @param const struct console_item *needed_item
+ *   The other one.
+ *
+ * @return int
+ *   1 when both are options, they are different, and the first one needs none yet;
+ *   otherwise 0.
+ */
+static int can_need(const struct console_item *item, const struct console_item *needed_item) {
+  if (item->is_argument != 0 || needed_item->is_argument != 0) {
+    return 0;
+  }
+  return item != needed_item && item->needed_item == NULL;
+}
+
+/** {@inheritdoc} */
 void console_set_need(struct console_command *command, const char *name, const char *needed_name) {
-  if (can_describe(command) == 0) {
+  if (command == NULL || check_describing(command->console) != 0) {
     return;
   }
   struct console_item *item = find_described_item(command, name);
@@ -790,8 +968,7 @@ void console_set_need(struct console_command *command, const char *name, const c
   if (needed_item == NULL) {
     return;
   }
-  int is_between_options = (item->is_argument == 0) && (needed_item->is_argument == 0) && (item != needed_item);
-  if ((is_between_options == 0) || (item->needed_item != NULL)) {
+  if (!can_need(item, needed_item)) {
     keep_pair_mistake(command, name, "can't need", needed_name);
     return;
   }
