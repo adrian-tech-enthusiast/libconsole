@@ -19,9 +19,19 @@ enum console_refusal_kind {
   CONSOLE_REFUSAL_UNKNOWN_COMMAND,
 
   /**
-   * It names an option that the command doesn't have.
+   * It names an option that neither the command nor the library has.
    */
   CONSOLE_REFUSAL_UNKNOWN_OPTION,
+
+  /**
+   * An option of a command, or of every command, stands before the command.
+   */
+  CONSOLE_REFUSAL_EARLY_OPTION,
+
+  /**
+   * An option that stands without a command stands behind one.
+   */
+  CONSOLE_REFUSAL_LATE_OPTION,
 
   /**
    * It has one argument too many.

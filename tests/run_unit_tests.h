@@ -1,3 +1,8 @@
+/**
+ * @file run_unit_tests.h
+ * @brief Test what each command line does, and how a run ends.
+ */
+
 #ifndef RUN_UNIT_TESTS_H
 #define RUN_UNIT_TESTS_H
 

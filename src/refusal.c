@@ -32,7 +32,7 @@ static void write_quoted(FILE *stream, const struct console_refusal *refusal) {
  *   The option or argument.
  */
 static void write_name(FILE *stream, const struct console_item *item) {
-  if (item->is_argument != 0) {
+  if (item->role == CONSOLE_ROLE_ARGUMENT) {
     fprintf(stream, "<%s>", item->name);
     return;
   }
@@ -92,6 +92,22 @@ static void write_wrong_value(FILE *stream, const struct console_refusal *refusa
     write_quoted(stream, refusal);
   }
   fputc('.', stream);
+}
+
+/**
+ * Write that an option exists, and stands in the wrong place.
+ *
+ * @param FILE *stream
+ *   Where it goes.
+ * @param const struct console_refusal *refusal
+ *   The refusal.
+ * @param const char *place
+ *   The right place.
+ */
+static void write_wrong_place(FILE *stream, const struct console_refusal *refusal, const char *place) {
+  fputs("the option ", stream);
+  write_quoted(stream, refusal);
+  fprintf(stream, " comes %s.", place);
 }
 
 /**
@@ -173,6 +189,12 @@ void console_refusal_write(FILE *stream, const struct console_refusal *refusal) 
       break;
     case CONSOLE_REFUSAL_UNKNOWN_OPTION:
       write_unknown(stream, refusal, "option", "--");
+      break;
+    case CONSOLE_REFUSAL_EARLY_OPTION:
+      write_wrong_place(stream, refusal, "after the command");
+      break;
+    case CONSOLE_REFUSAL_LATE_OPTION:
+      write_wrong_place(stream, refusal, "without a command");
       break;
     case CONSOLE_REFUSAL_UNEXPECTED_ARGUMENT:
       write_unexpected_argument(stream, refusal);

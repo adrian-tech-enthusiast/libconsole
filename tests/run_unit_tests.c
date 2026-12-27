@@ -1,3 +1,8 @@
+/**
+ * @file run_unit_tests.c
+ * @brief Test what each command line does, and how a run ends.
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -126,9 +131,14 @@ static const struct line_case line_cases[] = {
   {{"delete"}, "", "unknown command 'delete'."},
   {{""}, "", "unknown command ''."},
   {{"-"}, "", "unknown command '-'."},
-  {{"--quiet", "resize"}, "", "unknown option '--quiet'."},
-  {{"--verbose"}, "", "unknown option '--verbose'."},
-  {{"--width=5", "resize"}, "", "unknown option '--width'."},
+  {{"--quiet", "resize"}, "", "the option '--quiet' comes after the command."},
+  {{"--quiet=1", "resize"}, "", "the option '--quiet' comes after the command."},
+  {{"--verbose"}, "", "the option '--verbose' comes after the command."},
+  {{"--width=5", "resize"}, "", "the option '--width' comes after the command."},
+  {{"--all", "list", "here"}, "", "the option '--all' comes after the command."},
+  {{"--folder", "list"}, "", "unknown option '--folder'."},
+  {{"-quiet", "list"}, "", "unknown option '-quiet'."},
+  {{"-w", "list"}, "", "unknown option '-w'."},
   {{"--resize"}, "", "unknown option '--resize'."},
   {{"--hepl"}, "", "unknown option '--hepl'. Did you mean '--help'?"},
   {{"-help"}, "", "unknown option '-help'. Did you mean '--help'?"},
@@ -157,7 +167,9 @@ static const struct line_case line_cases[] = {
   {{"resize", "--quiet=1", "--width", "5", "a"}, "", "--quiet takes no value."},
   {{"resize", "--verbose=", "--width", "5", "a"}, "", "--verbose takes no value."},
   {{"resize", "--width", "--quiet", "a"}, "", "--width needs a value: --width <n>."},
-  {{"resize", "--version"}, "", "unknown option '--version'."},
+  {{"resize", "--version"}, "", "the option '--version' comes without a command."},
+  {{"resize", "--version=2"}, "", "the option '--version' comes without a command."},
+  {{"resize", "-version"}, "", "unknown option '-version'."},
   {{"resize", "--zebra"}, "", "unknown option '--zebra'."},
   {{"resize", "-w", "5"}, "", "unknown option '-w'."},
   {{"resize", "-w=5"}, "", "unknown option '-w'."},
@@ -238,7 +250,7 @@ static void name_line(const char *const *arguments, char *name, size_t size) {
   }
   name[length] = '\0';
   for (size_t i = 0; i < length; i++) {
-    int is_control = (name[i] > 0) && (name[i] < ' ');
+    int is_control = name[i] > 0 && name[i] < ' ';
     name[i] = (is_control != 0) ? '?' : name[i];
   }
 }
@@ -264,14 +276,16 @@ static int check_lines(void) {
     record.seen[0] = '\0';
     int exit_code = run_captured(&capture, console, line->arguments);
     int is_refused = (line->error[0] != '\0');
-    int is_ended_right = (exit_code == ((is_refused != 0) ? CONSOLE_INVALID : CONSOLE_SUCCESS));
-    int is_run_right = (record.run_count == ((is_refused != 0) ? 0 : 1)) && (strcmp(record.seen, line->seen) == 0);
+    int expected_code = (is_refused != 0) ? CONSOLE_INVALID : CONSOLE_SUCCESS;
+    int expected_run_count = (is_refused != 0) ? 0 : 1;
+    int is_ended_right = (exit_code == expected_code);
+    int is_run_right = record.run_count == expected_run_count && strcmp(record.seen, line->seen) == 0;
     if (is_run_right == 0) {
       printf("The command ran %d times, and saw \"%s\".\n", record.run_count, record.seen);
     }
     const char *usage = (is_refused != 0) ? find_sample_usage(line->arguments[0]) : "";
     int is_error_right = has_error_and_usage(&capture, line->error, usage);
-    failures += unit_test_report(SUBJECT, (is_ended_right != 0) && (is_run_right != 0) && (is_error_right != 0), name);
+    failures += unit_test_report(SUBJECT, is_ended_right != 0 && is_run_right != 0 && is_error_right != 0, name);
   }
   failures += unit_test_report(SUBJECT, (record.has_wrong_value == 0), "the values of each option agree");
   console_destroy(console);
@@ -342,7 +356,7 @@ static int check_exit_codes(void) {
     int exit_code = run_captured(&capture, console, arguments);
     const char *usage = (line->returned == CONSOLE_INVALID) ? SAMPLE_LIST_USAGE : "";
     int is_usage_right = has_error_and_usage(&capture, "", usage);
-    failures += unit_test_report(SUBJECT, (exit_code == line->expected) && (is_usage_right != 0), line->name);
+    failures += unit_test_report(SUBJECT, exit_code == line->expected && is_usage_right != 0, line->name);
     int full_code = run_on_full_disk(line->returned, _IOFBF);
     failures += unit_test_report(SUBJECT, (full_code == line->expected_on_full_disk), "the same when the disk is full at the end");
     full_code = run_on_full_disk(line->returned, _IONBF);
@@ -369,7 +383,7 @@ static int check_empty_programs(void) {
   struct console *console = console_create("photos", "1.2.0");
   exit_code = run_captured(&capture, console, arguments);
   int is_error_right = has_only_error(&capture, "the program has no commands.");
-  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_FAILURE) && (is_error_right != 0), "the program has no commands");
+  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_FAILURE && is_error_right != 0, "the program has no commands");
   console_destroy(console);
 
   console = create_sample_program(&record);
@@ -421,11 +435,11 @@ static int check_two_consoles(void) {
   int first_code = run_captured(&capture, first, first_arguments);
   int second_code = run_captured(&capture, second, second_arguments);
   console_destroy(first);
-  int is_first_right = (first_code == CONSOLE_SUCCESS) && (strcmp(first_record.seen, "list folder[1]=here order[0]=name") == 0);
-  int is_second_right = (second_code == CONSOLE_SUCCESS) && (strcmp(second_record.seen, "list folder[1]=there order[1]=size") == 0);
-  int failures = unit_test_report(SUBJECT, (is_first_right != 0) && (is_second_right != 0), "two consoles at once");
+  int is_first_right = first_code == CONSOLE_SUCCESS && strcmp(first_record.seen, "list folder[1]=here order[0]=name") == 0;
+  int is_second_right = second_code == CONSOLE_SUCCESS && strcmp(second_record.seen, "list folder[1]=there order[1]=size") == 0;
+  int failures = unit_test_report(SUBJECT, is_first_right != 0 && is_second_right != 0, "two consoles at once");
   second_code = run_captured(&capture, second, first_arguments);
-  is_second_right = (second_code == CONSOLE_SUCCESS) && (second_record.run_count == 2);
+  is_second_right = second_code == CONSOLE_SUCCESS && second_record.run_count == 2;
   failures += unit_test_report(SUBJECT, is_second_right, "one console after the other is gone");
   console_destroy(second);
   end_capture(&capture);
@@ -478,10 +492,10 @@ static int check_many_arguments(void) {
   int right_count = 0;
   struct console *console = console_create("photos", "1.2.0");
   struct console_command *count = console_add_command(console, "count", "counts photos", count_photos, &right_count);
-  console_add_argument(count, "photo", "the photos", CONSOLE_REPEATED);
+  console_add_argument(count, &(struct console_argument){.name = "photo", .description = "the photos", .use = CONSOLE_REPEATED});
   int exit_code = console_run(console, PHOTO_COUNT + 2, argv);
   console_destroy(console);
-  return unit_test_report(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (right_count == PHOTO_COUNT), "100,000 arguments, in their order");
+  return unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && right_count == PHOTO_COUNT, "100,000 arguments, in their order");
 }
 
 /** {@inheritdoc} */

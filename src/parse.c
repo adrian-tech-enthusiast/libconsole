@@ -154,7 +154,7 @@ static const char *find_closest_option(const struct console_command *command, co
   console_closest_start(&closest, text, length);
   for (size_t i = 0; i < command->items.count; i++) {
     const struct console_item *item = command->items.elements[i];
-    if (item->is_argument == 0) {
+    if (item->role == CONSOLE_ROLE_OPTION) {
       console_closest_compare(&closest, item->name);
     }
   }
@@ -181,6 +181,9 @@ static int refuse_unknown_option(struct parser *parser, const char *text, size_t
   // Without a value it was answered before the first argument was read.
   if (console_is_text(text, length, CONSOLE_HELP_OPTION)) {
     return refuse_option(parser, CONSOLE_REFUSAL_FLAG_VALUE, text, length);
+  }
+  if (console_is_text(text, length, CONSOLE_VERSION_OPTION)) {
+    return refuse_option(parser, CONSOLE_REFUSAL_LATE_OPTION, text, length);
   }
   int status = refuse_option(parser, CONSOLE_REFUSAL_UNKNOWN_OPTION, text, length);
   parser->refusal->closest_name = find_closest_option(parser->command, text, length);
@@ -249,7 +252,7 @@ static const struct console_item *find_next_argument(const struct parser *parser
   const struct console_list *items = &parser->command->items;
   for (size_t i = parser->next_item; i < items->count; i++) {
     const struct console_item *item = items->elements[i];
-    if (item->is_argument != 0) {
+    if (item->role == CONSOLE_ROLE_ARGUMENT) {
       return item;
     }
   }
@@ -277,31 +280,6 @@ static int read_argument(struct parser *parser, const char *text) {
     parser->next_item = argument->index + 1;
   }
   return add_value(parser, argument, text);
-}
-
-/**
- * Find the option of the command that an argument names.
- *
- * @param const struct console_command *command
- *   The command.
- * @param const char *text
- *   The argument, which begins with a hyphen.
- * @param size_t length
- *   The length of the name, with the hyphens.
- *
- * @return const struct console_item*
- *   The option; NULL when the command describes none with this name.
- */
-static const struct console_item *find_option(const struct console_command *command, const char *text, size_t length) {
-  // The name follows two hyphens. One hyphen alone names no option.
-  if (text[1] != '-') {
-    return NULL;
-  }
-  const struct console_item *item = console_find_item(command, text + 2, length - 2);
-  if (item == NULL || item->is_argument != 0) {
-    return NULL;
-  }
-  return item;
 }
 
 /**
@@ -372,7 +350,7 @@ static const char *take_value_text(struct parser *parser, const char *text, size
  */
 static int read_option(struct parser *parser, const char *text) {
   size_t length = strcspn(text, "=");
-  const struct console_item *option = find_option(parser->command, text, length);
+  const struct console_item *option = console_find_option(parser->command, text, length);
   if (option == NULL) {
     return read_library_option(parser, text, length);
   }

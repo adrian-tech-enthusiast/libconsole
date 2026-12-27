@@ -109,6 +109,77 @@ enum console_use {
 };
 
 /**
+ * An option that takes a value, as a program describes it. The library copies the texts.
+ *
+ *   static const struct console_option folder = {
+ *     .name = "out",
+ *     .value_name = "dir",
+ *     .description = "where the copies go",
+ *     .use = CONSOLE_REQUIRED,
+ *   };
+ */
+struct console_option {
+
+  /**
+   * Its name, without its two hyphens.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * A word for its value, such as "dir" or "YYYY-MM-DD": up to 63 letters, digits and
+   * hyphens. The help and the errors write <dir>.
+   *
+   * @var const char *value_name.
+   */
+  const char *value_name;
+
+  /**
+   * What it does, in one line.
+   *
+   * @var const char *description.
+   */
+  const char *description;
+
+  /**
+   * How many times it is given. When an option that isn't repeated is given again, the
+   * last one counts.
+   *
+   * @var enum console_use use.
+   */
+  enum console_use use;
+};
+
+/**
+ * An argument, as a program describes it: a value without a name in front of it. The
+ * library copies the texts.
+ */
+struct console_argument {
+
+  /**
+   * Its name. The library writes <photo> for "photo".
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * What it is, in one line.
+   *
+   * @var const char *description.
+   */
+  const char *description;
+
+  /**
+   * How many times it is given.
+   *
+   * @var enum console_use use.
+   */
+  enum console_use use;
+};
+
+/**
  * The work of one command. It starts only when the whole command line is right.
  *
  * @param struct console *console
@@ -129,20 +200,24 @@ typedef int (*console_command_function)(struct console *console, const struct co
 /**
  * Create a console.
  *
+ * A name or a version that is missing is a mistake of the description, so console_run()
+ * reports it.
+ *
  * @param const char *name
  *   The program's name. Not empty.
  * @param const char *version
  *   The program's version. Not empty.
  *
  * @return struct console*
- *   The console, which console_destroy() frees; NULL when a text is NULL or
- *   empty, or there is no memory left.
+ *   The console, which console_destroy() frees; NULL when there is no memory left.
  */
 struct console *console_create(const char *name, const char *version);
 
 /**
- * Free a console and everything described in it. A command that runs can't free its
- * own console.
+ * Free a console and everything described in it.
+ *
+ * A command that runs can't free its own console: that does nothing but print an error, and
+ * the run ends in CONSOLE_FAILURE. The program frees the console after the run.
  *
  * @param struct console *console
  *   The console, or NULL.
@@ -152,7 +227,7 @@ void console_destroy(struct console *console);
 /**
  * Describe a command.
  *
- * A name, here and in every function below, has up to 63 lower-case letters,
+ * A name, also that of an option or an argument, has up to 63 lower-case letters,
  * digits and hyphens, and starts with a letter. "help" is the library's.
  *
  * @param struct console *console
@@ -195,17 +270,10 @@ void console_add_flag(struct console_command *command, const char *name, const c
  *
  * @param struct console_command *command
  *   The command.
- * @param const char *name
- *   The option's name, without its two hyphens.
- * @param const char *value_name
- *   A word for the value, such as "dir". The help and the errors write <dir>.
- * @param const char *description
- *   What it does, in one line.
- * @param enum console_use use
- *   How many times it is given. When an option that isn't repeated is given
- *   again, the last one counts.
+ * @param const struct console_option *option
+ *   The option.
  */
-void console_add_text_option(struct console_command *command, const char *name, const char *value_name, const char *description, enum console_use use);
+void console_add_text_option(struct console_command *command, const struct console_option *option);
 
 /**
  * Describe an option whose value is a whole number, such as --width <n>: digits
@@ -213,20 +281,15 @@ void console_add_text_option(struct console_command *command, const char *name, 
  *
  * @param struct console_command *command
  *   The command.
- * @param const char *name
- *   The option's name, without its two hyphens.
- * @param const char *value_name
- *   A word for the value.
- * @param const char *description
- *   What it does, in one line.
- * @param enum console_use use
- *   How many times it is given.
+ * @param const struct console_option *option
+ *   The option.
  * @param uint64_t minimum
- *   The smallest number it takes. 0 is no limit.
+ *   The smallest number it takes. 0 is no limit. Two limits in the wrong order are a
+ *   mistake.
  * @param uint64_t maximum
  *   The largest number it takes. UINT64_MAX is no limit.
  */
-void console_add_number_option(struct console_command *command, const char *name, const char *value_name, const char *description, enum console_use use, uint64_t minimum, uint64_t maximum);
+void console_add_number_option(struct console_command *command, const struct console_option *option, uint64_t minimum, uint64_t maximum);
 
 /**
  * Describe an option whose value is a decimal number, such as --quality <x>.
@@ -241,20 +304,15 @@ void console_add_number_option(struct console_command *command, const char *name
  *
  * @param struct console_command *command
  *   The command.
- * @param const char *name
- *   The option's name, without its two hyphens.
- * @param const char *value_name
- *   A word for the value.
- * @param const char *description
- *   What it does, in one line.
- * @param enum console_use use
- *   How many times it is given.
+ * @param const struct console_option *option
+ *   The option.
  * @param double minimum
- *   The smallest number it takes. -INFINITY is no limit.
+ *   The smallest number it takes. -INFINITY is no limit. Two limits in the wrong order are
+ *   a mistake.
  * @param double maximum
  *   The largest number it takes. INFINITY is no limit.
  */
-void console_add_decimal_option(struct console_command *command, const char *name, const char *value_name, const char *description, enum console_use use, double minimum, double maximum);
+void console_add_decimal_option(struct console_command *command, const struct console_option *option, double minimum, double maximum);
 
 /**
  * Describe an option whose value is one of a list of words, such as
@@ -262,20 +320,14 @@ void console_add_decimal_option(struct console_command *command, const char *nam
  *
  * @param struct console_command *command
  *   The command.
- * @param const char *name
- *   The option's name, without its two hyphens.
- * @param const char *value_name
- *   A word for the value.
- * @param const char *description
- *   What it does, in one line.
- * @param enum console_use use
- *   How many times it is given.
+ * @param const struct console_option *option
+ *   The option.
  * @param const char *const *choices
- *   The words, choice_count of them, each one different and not empty.
+ *   The words, choice_count of them, each one different and not empty. They are copied.
  * @param size_t choice_count
  *   The number of words, at least 1.
  */
-void console_add_choice_option(struct console_command *command, const char *name, const char *value_name, const char *description, enum console_use use, const char *const *choices, size_t choice_count);
+void console_add_choice_option(struct console_command *command, const struct console_option *option, const char *const *choices, size_t choice_count);
 
 /**
  * Describe an argument, a value without a name in front of it: a text that isn't
@@ -286,32 +338,24 @@ void console_add_choice_option(struct console_command *command, const char *name
  *
  * @param struct console_command *command
  *   The command.
- * @param const char *name
- *   The argument's name. The library writes <photo> for "photo".
- * @param const char *description
- *   What it is, in one line.
- * @param enum console_use use
- *   How many times it is given.
+ * @param const struct console_argument *argument
+ *   The argument.
  */
-void console_add_argument(struct console_command *command, const char *name, const char *description, enum console_use use);
+void console_add_argument(struct console_command *command, const struct console_argument *argument);
 
 /**
  * Describe an argument that is one of a list of words.
  *
  * @param struct console_command *command
  *   The command.
- * @param const char *name
- *   The argument's name.
- * @param const char *description
- *   What it is, in one line.
- * @param enum console_use use
- *   How many times it is given.
+ * @param const struct console_argument *argument
+ *   The argument.
  * @param const char *const *choices
- *   The words, choice_count of them, each one different and not empty.
+ *   The words, choice_count of them, each one different and not empty. They are copied.
  * @param size_t choice_count
  *   The number of words, at least 1.
  */
-void console_add_choice_argument(struct console_command *command, const char *name, const char *description, enum console_use use, const char *const *choices, size_t choice_count);
+void console_add_choice_argument(struct console_command *command, const struct console_argument *argument, const char *const *choices, size_t choice_count);
 
 /**
  * Give an option or an argument a value for when the user gives none.
@@ -347,7 +391,8 @@ void console_set_need(struct console_command *command, const char *name, const c
  *
  * The first argument is the command. Everything is checked before it runs, and
  * a command line that is wrong is refused on stderr: one line says why, and a
- * second one how to use the command.
+ * second one how to use the command. The options stand behind the command, and only
+ * --help and --version can stand in its place.
  *
  * It follows guidelines 7, 10, 11 and 13 of POSIX, section 12.2: the value of an
  * option can't be left out, "--" ends the options, their order doesn't matter, and
@@ -513,6 +558,10 @@ double console_input_decimal_at(const struct console_input *input, const char *n
  * runs, console_run() ends in CONSOLE_FAILURE. Before a run and after it, there is
  * only the error, and the program decides how it ends.
  *
+ * After a write to stdout that failed, nothing more is printed there, because the next
+ * result would stand right behind half a line. The run reports it at its end. rewind()
+ * and clearerr() on stdout take away the mark of such a write, so a command calls neither.
+ *
  * @param struct console *console
  *   The console; NULL does nothing.
  * @param const char *text
@@ -548,8 +597,8 @@ struct console_table *console_table_create(struct console *console, const char *
  * @param struct console_table *table
  *   The table.
  * @param const char *text
- *   The cell, which is copied; "" for an empty one. Each control character of
- *   ASCII is printed as a space, so that a row stays one line. A column counts one
+ *   The cell, which is copied; "" for an empty one. Each control character, of one byte
+ *   or of two, is printed as a space, so that a row stays one line. A column counts one
  *   place for each character of UTF-8 (RFC 3629, section 3), also for a letter that
  *   is wider on the screen.
  * @param int length
@@ -563,7 +612,8 @@ void console_table_add(struct console_table *table, const char *text, int length
  *
  * It prints all of the table or nothing. After a cell that was refused, a row that
  * isn't full, or memory that was missing, it prints the error, and console_run()
- * ends in CONSOLE_FAILURE.
+ * ends in CONSOLE_FAILURE. After a write to stdout that failed it prints nothing, as
+ * console_print().
  *
  * @param const struct console_table *table
  *   The table. It stays, and can get more rows. A second call prints the header

@@ -1,3 +1,8 @@
+/**
+ * @file table_unit_tests.c
+ * @brief Test the tables that a command prints.
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -117,6 +122,7 @@ static const struct table_case table_cases[] = {
   {"a last column with nothing in it", {"A", ""}, 2, {{"1", 0}, {"", 0}}, 2, "A\n-\n1\n", ""},
   {"letters of two, three and four bytes", {"\xC3\xB1", "\xE2\x82\xAC\xE2\x82\xAC", "z"}, 3, {{"\xF0\x9F\x98\x80\xF0\x9F\x98\x80", 0}, {"a", 0}, {"b", 0}}, 3, "\xC3\xB1   \xE2\x82\xAC\xE2\x82\xAC  z\n--  --  -\n\xF0\x9F\x98\x80\xF0\x9F\x98\x80  a   b\n", ""},
   {"a control character is a space", {"A\tB", "C"}, 2, {{"a\nb\r\n", 0}, {"\x1B[m", 0}, {"\n", 0}, {"\x7F", 0}}, 4, "A B    C\n-----  ---\na b     [m\n        \n", ""},
+  {"a control character of two bytes is one space", {"A\xC2\x85" "B", "C"}, 2, {{"a\xC2\x9B" "b", 0}, {"\xC2\x80", 0}, {"\xC2\xA0", 0}, {"\xC3\x9F", 0}}, 4, "A B  C\n---  -\na b   \n\xC2\xA0    \xC3\x9F\n", ""},
   {"spaces of a cell stay", {"A", "B"}, 2, {{" a ", 0}, {" b ", 0}}, 2, "A    B\n---  ---\n a    b \n", ""},
   {"a % means nothing", {"%s", "%n"}, 2, {{"%d", 2}, {"100 %%", 6}}, 2, "%s  %n\n--  ------\n%d  100 %%\n", ""},
   {"a cell is NULL", {"A", "B"}, 2, {{"1", 1}, {NULL, 0}}, 2, "", COMMAND_ERROR "with a cell that is NULL.\n"},
@@ -145,7 +151,7 @@ static void add_cells(struct console_table *table, const struct table_case *line
 }
 
 /**
- * The command "show": it prints the table of a case.
+ * Print the table of a case, as the command "show".
  *
  * @param struct console *console
  *   The console.
@@ -180,13 +186,14 @@ static int check_tables(void) {
   struct capture capture;
   start_capture(&capture);
   struct console *console = console_create("photos", "1.2.0");
-  console_add_command(console, "show", "prints a table", run_show, &line);
+  // The run reports a command that can't be added.
+  (void)console_add_command(console, "show", "prints a table", run_show, &line);
   for (size_t i = 0; i < sizeof(table_cases) / sizeof(table_cases[0]); i++) {
     line = &table_cases[i];
     int expected_exit_code = (line->errors[0] == '\0') ? CONSOLE_SUCCESS : CONSOLE_FAILURE;
     int exit_code = run_captured(&capture, console, arguments);
     int is_right = has_written(&capture, line->results, line->errors);
-    failures += unit_test_report(SUBJECT, (exit_code == expected_exit_code) && (is_right != 0), line->name);
+    failures += unit_test_report(SUBJECT, exit_code == expected_exit_code && is_right != 0, line->name);
   }
   console_destroy(console);
   end_capture(&capture);
@@ -194,8 +201,8 @@ static int check_tables(void) {
 }
 
 /**
- * The command "grow": it prints a table that isn't full, then two that are, and
- * changes its own texts after the table has them.
+ * Print a table that isn't full, then two that are, as the command "grow". It changes
+ * its own texts after the table has them.
  *
  * @param struct console *console
  *   The console.
@@ -234,7 +241,7 @@ static int run_grow(struct console *console, const struct console_input *input, 
 }
 
 /**
- * The command "keep": it has tables with mistakes, and prints none of them.
+ * Make tables with mistakes, and print none of them, as the command "keep".
  *
  * @param struct console *console
  *   The console.
@@ -273,14 +280,15 @@ static int check_growing_table(void) {
   struct capture capture;
   start_capture(&capture);
   struct console *console = console_create("photos", "1.2.0");
-  console_add_command(console, "grow", "prints a table that grows", run_grow, NULL);
-  console_add_command(console, "keep", "prints no table", run_keep, NULL);
+  // The run reports a command that can't be added.
+  (void)console_add_command(console, "grow", "prints a table that grows", run_grow, NULL);
+  (void)console_add_command(console, "keep", "prints no table", run_keep, NULL);
   int exit_code = run_captured(&capture, console, grow_arguments);
   int is_right = has_written(&capture, results, "Error: the command 'grow': it has a table with a row of 1 cell, and 2 columns.\n");
-  int failures = unit_test_report(SUBJECT, (exit_code == CONSOLE_FAILURE) && (is_right != 0), "a table that grows, beside another one");
+  int failures = unit_test_report(SUBJECT, exit_code == CONSOLE_FAILURE && is_right != 0, "a table that grows, beside another one");
   exit_code = run_captured(&capture, console, keep_arguments);
   is_right = has_written(&capture, "", "");
-  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (is_right != 0), "a table that isn't printed reports nothing");
+  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && is_right != 0, "a table that isn't printed reports nothing");
   console_destroy(console);
   end_capture(&capture);
   return failures;
@@ -299,7 +307,8 @@ static int check_outside_command(void) {
   struct capture capture;
   start_capture(&capture);
   struct console *console = console_create("photos", "1.2.0");
-  console_add_command(console, "keep", "prints no table", run_keep, NULL);
+  // The run reports a command that can't be added.
+  (void)console_add_command(console, "keep", "prints no table", run_keep, NULL);
   console_set_streams(console, capture.output, capture.error_output);
   struct console_table *table = console_table_create(NULL, header, 2);
   int failures = unit_test_report("console_table_create()", (table == NULL), "the console is NULL");
@@ -339,7 +348,8 @@ static int check_const_table(void) {
   struct capture capture;
   start_capture(&capture);
   struct console *console = console_create("photos", "1.2.0");
-  console_add_command(console, "keep", "prints no table", run_keep, NULL);
+  // The run reports a command that can't be added.
+  (void)console_add_command(console, "keep", "prints no table", run_keep, NULL);
   console_set_streams(console, capture.output, capture.error_output);
   struct console_table *table = console_table_create(console, header, 2);
   console_table_add(table, "1", 1);
@@ -350,7 +360,7 @@ static int check_const_table(void) {
   console_table_destroy(table);
   int exit_code = run_captured(&capture, console, arguments);
   int is_right = has_written(&capture, "A  B\n-  -\n1  2\n", "");
-  int failures = unit_test_report(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (is_right != 0), "a table given as const");
+  int failures = unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && is_right != 0, "a table given as const");
   console_destroy(console);
   end_capture(&capture);
   return failures;

@@ -1,3 +1,8 @@
+/**
+ * @file capture.h
+ * @brief Run a console, and read what it wrote.
+ */
+
 #ifndef CAPTURE_H
 #define CAPTURE_H
 
@@ -52,6 +57,18 @@ struct capture {
    */
   char errors[MAX_CAPTURE_LENGTH];
 };
+
+/**
+ * Add a text at the end of another one. What has no room is left out.
+ *
+ * @param char *text
+ *   The text that gets longer.
+ * @param size_t size
+ *   The room for it, with its closing NUL.
+ * @param const char *addition
+ *   What is added.
+ */
+void append_text(char *text, size_t size, const char *addition);
 
 /**
  * Make the two files. When they can't be made, run_captured() says so.

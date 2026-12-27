@@ -7,18 +7,15 @@
 
 /** {@inheritdoc} */
 void console_screen_init(struct console_screen *screen) {
-  screen->stream.form = LOGGER_SHORT;
-  screen->stream.write_time = NULL;
-  screen->destination.write_message = logger_write_to_stream;
-  screen->destination.context = &screen->stream;
-  screen->destination.lowest_level = LOGGER_NOTICE;
+  screen->stream = (struct logger_stream){.stream = stderr, .form = LOGGER_SHORT, .write_time = NULL};
+  screen->destination = logger_stream_destination(&screen->stream, LOGGER_NOTICE);
   screen->is_on = 0;
 }
 
 /** {@inheritdoc} */
 int console_screen_set(struct console_screen *screen, int is_on, enum logger_level lowest_level) {
   // The logger reads the destination as long as it has it, so it can't change then.
-  if (screen->is_on != 0 && logger_remove(&screen->destination) != 0) {
+  if (screen->is_on != 0 && logger_remove_destination(&screen->destination) != 0) {
     return 1;
   }
   screen->is_on = 0;
@@ -26,7 +23,7 @@ int console_screen_set(struct console_screen *screen, int is_on, enum logger_lev
   if (is_on == 0) {
     return 0;
   }
-  int status = logger_add(&screen->destination);
+  int status = logger_add_destination(&screen->destination);
   screen->is_on = (status == 0) ? 1 : 0;
   return status;
 }

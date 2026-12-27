@@ -99,6 +99,8 @@ static int add_copy(struct console_table *table, const char *text) {
   if (copy == NULL) {
     return 1;
   }
+  // A row stays one line.
+  console_replace_controls(copy);
   size_t column = table->cells.count % table->column_count;
   if (console_list_add(&table->cells, copy) != 0) {
     allocator_free(copy);
@@ -143,12 +145,11 @@ static int is_header_whole(const char *const *header, size_t column_count) {
  *   0 on success; 1 when there is no memory left.
  */
 static int add_header(struct console_table *table, const char *const *header) {
-  table->widths = allocator_allocate(table->column_count, sizeof(*table->widths));
+  table->widths = allocator_allocate_zeroed(table->column_count, sizeof(*table->widths));
   if (table->widths == NULL) {
     return 1;
   }
   for (size_t i = 0; i < table->column_count; i++) {
-    table->widths[i] = 0;
     if (add_copy(table, header[i]) != 0) {
       return 1;
     }
@@ -212,6 +213,37 @@ void console_table_add(struct console_table *table, const char *text, int length
 }
 
 /**
+ * Write a part of a table, unless an earlier write failed. Each part asks again, because the
+ * disk can have room for the next one, which would then stand behind half a line.
+ *
+ * @param const struct console *console
+ *   The console.
+ * @param const char *text
+ *   The part.
+ */
+static void write_part(const struct console *console, const char *text) {
+  if (console_can_print(console)) {
+    fputs(text, console->output);
+  }
+}
+
+/**
+ * Write a character several times, each one like write_part().
+ *
+ * @param const struct console *console
+ *   The console.
+ * @param char character
+ *   The character.
+ * @param size_t count
+ *   How often.
+ */
+static void write_repeated(const struct console *console, char character, size_t count) {
+  for (size_t i = 0; i < count && console_can_print(console); i++) {
+    fputc(character, console->output);
+  }
+}
+
+/**
  * Write one cell, and the spaces that wait before it. The spaces behind a cell wait until
  * the next one that isn't empty, so that no line ends in them.
  *
@@ -223,12 +255,10 @@ void console_table_add(struct console_table *table, const char *text, int length
  *   The number of spaces that wait. It becomes the number that waits after this cell.
  */
 static void write_cell(const struct console_table *table, size_t index, size_t *space_count) {
-  FILE *stream = table->console->output;
   const char *text = table->cells.elements[index];
-  size_t length = strlen(text);
-  if (length > 0) {
-    console_write_repeated(stream, ' ', *space_count);
-    console_write_text(stream, text, length);
+  if (text[0] != '\0') {
+    write_repeated(table->console, ' ', *space_count);
+    write_part(table->console, text);
     *space_count = 0;
   }
   size_t width = table->widths[index % table->column_count];
@@ -248,7 +278,7 @@ static void write_row(const struct console_table *table, size_t first) {
   for (size_t i = 0; i < table->column_count; i++) {
     write_cell(table, first + i, &space_count);
   }
-  fputc('\n', table->console->output);
+  write_part(table->console, "\n");
 }
 
 /**
@@ -259,17 +289,16 @@ static void write_row(const struct console_table *table, size_t first) {
  *   The table.
  */
 static void write_line(const struct console_table *table) {
-  FILE *stream = table->console->output;
   size_t space_count = 0;
   for (size_t i = 0; i < table->column_count; i++) {
     if (table->widths[i] > 0) {
-      console_write_repeated(stream, ' ', space_count);
-      console_write_repeated(stream, '-', table->widths[i]);
+      write_repeated(table->console, ' ', space_count);
+      write_repeated(table->console, '-', table->widths[i]);
       space_count = 0;
     }
     space_count += CONSOLE_COLUMN_GAP;
   }
-  fputc('\n', stream);
+  write_part(table->console, "\n");
 }
 
 /**

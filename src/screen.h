@@ -38,7 +38,7 @@ struct console_screen {
 
 /**
  * Make a screen that is off, with the level of a command line that has neither
- * --quiet nor --verbose. console_set_streams() gives it its stream.
+ * --quiet nor --verbose. It writes to stderr, or where console_set_streams() says.
  *
  * @param struct console_screen *screen
  *   The screen.

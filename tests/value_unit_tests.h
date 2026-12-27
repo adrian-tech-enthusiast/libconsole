@@ -1,3 +1,8 @@
+/**
+ * @file value_unit_tests.h
+ * @brief Test which texts are a number, and what an option says about the others.
+ */
+
 #ifndef VALUE_UNIT_TESTS_H
 #define VALUE_UNIT_TESTS_H
 

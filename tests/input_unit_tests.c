@@ -1,3 +1,8 @@
+/**
+ * @file input_unit_tests.c
+ * @brief Test how a command asks for its values.
+ */
+
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -76,7 +81,7 @@ struct question_record {
  *   1 when it is; otherwise 0.
  */
 static int is_zero(double number) {
-  return (number <= 0) && (number >= 0);
+  return number <= 0 && number >= 0;
 }
 
 /**
@@ -206,16 +211,16 @@ static int ask_defaults(const struct console_input *input) {
   const char *order = console_input_text(input, "order");
   uint64_t height = console_input_number(input, "height");
   double shift = console_input_decimal(input, "shift");
-  int are_texts_right = (strcmp(title, "sea") == 0) && (strcmp(format, "png") == 0) && (strcmp(order, "size") == 0);
-  int are_numbers_right = (height == 4) && (shift <= -0.25) && (shift >= -0.25);
+  int are_texts_right = strcmp(title, "sea") == 0 && strcmp(format, "png") == 0 && strcmp(order, "size") == 0;
+  int are_numbers_right = height == 4 && shift <= -0.25 && shift >= -0.25;
   // A default isn't given, so it has no place in the list of values.
   size_t count = console_input_count(input, "height");
   uint64_t first_height = console_input_number_at(input, "height", 0);
   double first_shift = console_input_decimal_at(input, "shift", 0);
   const char *first_title = console_input_text_at(input, "title", 0);
-  int is_list_empty = (count == 0) && (first_height == 0) && (first_title == NULL);
-  int are_defaults_right = (are_texts_right != 0) && (are_numbers_right != 0);
-  return (are_defaults_right != 0) && (is_list_empty != 0) && (is_zero(first_shift) != 0);
+  int is_list_empty = count == 0 && first_height == 0 && first_title == NULL;
+  int are_defaults_right = are_texts_right != 0 && are_numbers_right != 0;
+  return are_defaults_right != 0 && is_list_empty != 0 && is_zero(first_shift);
 }
 
 /**
@@ -232,8 +237,8 @@ static int ask_missing(const struct console_input *input) {
   uint64_t number = console_input_number(input, "depth");
   double decimal = console_input_decimal(input, "speed");
   size_t count = console_input_count(input, "fast");
-  int is_nothing_there = (text == NULL) && (count == 0);
-  return (is_nothing_there != 0) && (number == 0) && (is_zero(decimal) != 0);
+  int is_nothing_there = text == NULL && count == 0;
+  return is_nothing_there != 0 && number == 0 && is_zero(decimal);
 }
 
 /**
@@ -250,7 +255,7 @@ static int ask_far_away(const struct console_input *input) {
   double decimal = console_input_decimal_at(input, "scale", SIZE_MAX);
   const char *text = console_input_text_at(input, "photo", SIZE_MAX);
   int is_decimal_zero = is_zero(decimal);
-  return (number == 0) && (is_decimal_zero != 0) && (text == NULL);
+  return number == 0 && is_decimal_zero != 0 && text == NULL;
 }
 
 /**
@@ -271,10 +276,10 @@ static int ask_null(const struct console_input *input) {
   uint64_t first_number = console_input_number_at(NULL, "width", 0);
   double decimal = console_input_decimal(NULL, "scale");
   double first_decimal = console_input_decimal_at(NULL, "scale", 0);
-  int are_texts_missing = (text == NULL) && (first_text == NULL);
-  int are_numbers_zero = (count == 0) && (number == 0) && (first_number == 0);
-  int are_decimals_zero = (is_zero(decimal) != 0) && (is_zero(first_decimal) != 0);
-  return (are_texts_missing != 0) && (are_numbers_zero != 0) && (are_decimals_zero != 0);
+  int are_texts_missing = text == NULL && first_text == NULL;
+  int are_numbers_zero = count == 0 && number == 0 && first_number == 0;
+  int are_decimals_zero = is_zero(decimal) && is_zero(first_decimal);
+  return are_texts_missing != 0 && are_numbers_zero != 0 && are_decimals_zero != 0;
 }
 
 /**
@@ -329,25 +334,25 @@ static struct console *create_question_program(struct question_record *record) {
   const char *const orders[] = {"name", "size"};
   struct console *console = console_create("photos", "1.2.0");
   struct console_command *show = console_add_command(console, "show", "asks a question", run_question, record);
-  console_add_number_option(show, "width", "n", "a number", CONSOLE_REPEATED, 0, 9);
-  console_add_number_option(show, "height", "n", "a number", CONSOLE_OPTIONAL, 0, 9);
+  console_add_number_option(show, &(struct console_option){.name = "width", .value_name = "n", .description = "a number", .use = CONSOLE_REPEATED}, 0, 9);
+  console_add_number_option(show, &(struct console_option){.name = "height", .value_name = "n", .description = "a number", .use = CONSOLE_OPTIONAL}, 0, 9);
   console_set_default(show, "height", "3");
   // The last default counts.
   console_set_default(show, "height", "4");
-  console_add_number_option(show, "depth", "n", "a number", CONSOLE_OPTIONAL, 0, 9);
-  console_add_decimal_option(show, "scale", "x", "a number", CONSOLE_REPEATED, 0, 9);
-  console_add_decimal_option(show, "shift", "x", "a number", CONSOLE_OPTIONAL, -1, 1);
+  console_add_number_option(show, &(struct console_option){.name = "depth", .value_name = "n", .description = "a number", .use = CONSOLE_OPTIONAL}, 0, 9);
+  console_add_decimal_option(show, &(struct console_option){.name = "scale", .value_name = "x", .description = "a number", .use = CONSOLE_REPEATED}, 0, 9);
+  console_add_decimal_option(show, &(struct console_option){.name = "shift", .value_name = "x", .description = "a number", .use = CONSOLE_OPTIONAL}, -1, 1);
   console_set_default(show, "shift", "-0.25");
-  console_add_decimal_option(show, "speed", "x", "a number", CONSOLE_OPTIONAL, 0, 9);
-  console_add_text_option(show, "title", "text", "a text", CONSOLE_OPTIONAL);
+  console_add_decimal_option(show, &(struct console_option){.name = "speed", .value_name = "x", .description = "a number", .use = CONSOLE_OPTIONAL}, 0, 9);
+  console_add_text_option(show, &(struct console_option){.name = "title", .value_name = "text", .description = "a text", .use = CONSOLE_OPTIONAL});
   console_set_default(show, "title", "sea");
-  console_add_text_option(show, "word", "text", "a text", CONSOLE_OPTIONAL);
-  console_add_choice_option(show, "format", "name", "a word", CONSOLE_OPTIONAL, words, 2);
+  console_add_text_option(show, &(struct console_option){.name = "word", .value_name = "text", .description = "a text", .use = CONSOLE_OPTIONAL});
+  console_add_choice_option(show, &(struct console_option){.name = "format", .value_name = "name", .description = "a word", .use = CONSOLE_OPTIONAL}, words, 2);
   console_set_default(show, "format", "png");
   console_add_flag(show, "force", "a flag");
   console_add_flag(show, "fast", "a flag");
-  console_add_argument(show, "photo", "a text", CONSOLE_REQUIRED);
-  console_add_choice_argument(show, "order", "a word", CONSOLE_OPTIONAL, orders, 2);
+  console_add_argument(show, &(struct console_argument){.name = "photo", .description = "a text", .use = CONSOLE_REQUIRED});
+  console_add_choice_argument(show, &(struct console_argument){.name = "order", .description = "a word", .use = CONSOLE_OPTIONAL}, orders, 2);
   console_set_default(show, "order", "size");
   return console;
 }
@@ -379,7 +384,7 @@ static int check_questions(void) {
     // The usage line helps the user, and a wrong question is the program's mistake.
     const char *usage = (expected_code == CONSOLE_INVALID) ? "photos show [options] <photo> [<order>]" : "";
     int is_error_right = has_error_and_usage(&capture, question->error, usage);
-    int is_right = (exit_code == expected_code) && (is_error_right != 0) && (record.is_answer_right != 0);
+    int is_right = exit_code == expected_code && is_error_right != 0 && record.is_answer_right != 0;
     failures += unit_test_report(SUBJECT, is_right, question->name);
   }
   console_destroy(console);

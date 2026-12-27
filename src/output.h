@@ -32,15 +32,28 @@
 void console_set_streams(struct console *console, FILE *output, FILE *error_output);
 
 /**
- * Write a text with a space in place of each control character, so that it
- * stays on one line.
+ * Tell whether results can still be printed. After a write that failed, the next one would
+ * stand right behind half a line, and the two would look like one result. So nothing is
+ * printed any more, and the end of the run reports it.
+ *
+ * @param const struct console *console
+ *   The console.
+ *
+ * @return int
+ *   1 while every write of a result went well; otherwise 0.
+ */
+int console_can_print(const struct console *console);
+
+/**
+ * Write a text with one space in place of each control character, also of one with two
+ * bytes, so that it stays on one line and gives no command to a terminal.
  *
  * @param FILE *stream
  *   Where the text goes.
  * @param const char *text
- *   The text. It needs no zero byte at its end.
+ *   The text, with its closing NUL.
  * @param size_t length
- *   The number of bytes to write.
+ *   The number of its bytes to write.
  */
 void console_write_text(FILE *stream, const char *text, size_t length);
 

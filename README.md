@@ -42,7 +42,7 @@ and of [GNU](https://www.gnu.org/prep/standards/html_node/Command_002dLine-Inter
 | [GNU Coding Standards, section 4.8, Standards for Command Line Interfaces](https://www.gnu.org/prep/standards/html_node/Command_002dLine-Interfaces.html) (Free Software Foundation) | long options, and `--help` and `--version`, which print to stdout and end the program with success | `console_run()` |
 | [The GNU C Library 2.44, section 26.1.1, Program Argument Syntax Conventions](https://sourceware.org/glibc/manual/2.44/html_node/Argument-Syntax.html) (Free Software Foundation, 2026) | the form `--name=value`, and names that are words with hyphens between them | `console_run()`, `console_add_flag()` and the other options |
 | [RFC 5424, The Syslog Protocol](https://www.rfc-editor.org/rfc/rfc5424) (IETF, 2009, standards track), section 6.2.1 | the levels of the messages behind `--quiet` and `--verbose`; liblogger does this part | `console_run()` |
-| [RFC 3629, UTF-8, a transformation format of ISO 10646](https://www.rfc-editor.org/rfc/rfc3629) (IETF, 2003, STD 63), section 3 | which bytes start a character, to count the characters of a text | `console_table_print()`, and the columns of the help |
+| [RFC 3629, UTF-8, a transformation format of ISO 10646](https://www.rfc-editor.org/rfc/rfc3629) (IETF, 2003, STD 63), section 3 | which bytes start a character, to count the characters of a text | `console_table_print()` |
 
 - **There are no short options** such as `-w`. POSIX has only those (guidelines 3 to 5), the long ones
   come from GNU, and GNU asks for both. A long name can't be abbreviated, as it can in GNU programs.
@@ -59,9 +59,9 @@ You need a C compiler with C11 atomics, such as `gcc` or `clang`. These librarie
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v1.0.0) or later | gives the memory, and lets your program replace where it comes from |
-| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [4.1.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v4.1.0) or later | copies the texts, and reads and writes the numbers |
-| [liblogger](https://github.com/adrian-tech-enthusiast/liblogger#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/liblogger/releases/tag/v1.0.0) or later | takes the messages of your program and of its libraries |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [2.1.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v2.1.0) or later | gives the memory, and lets your program replace where it comes from |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [5.0.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v5.0.0) or later | copies the texts, and reads and writes the numbers |
+| [liblogger](https://github.com/adrian-tech-enthusiast/liblogger#installation) | [2.0.0](https://github.com/adrian-tech-enthusiast/liblogger/releases/tag/v2.0.0) or later | takes the messages of your program and of its libraries |
 
 ## Installation
 
@@ -107,27 +107,30 @@ static int run_resize(struct console *console, const struct console_input *input
   char text[160];
   for (size_t i = 0; i < photo_count; i++) {
     const char *photo = console_input_text_at(input, "photo", i);
-    logger_log(LOGGER_INFO, "resize", photo, 0);
+    logger_log(LOGGER_INFO, "resize", photo);
     int length = snprintf(text, sizeof(text), "%s: %" PRIu64 " pixels wide, as %s", photo, width, format);
     console_print(console, text, length);
   }
   if (width < 100) {
-    logger_log(LOGGER_WARNING, "resize", "the copies are very small.", 0);
+    logger_log(LOGGER_WARNING, "resize", "the copies are very small.");
   }
   return CONSOLE_SUCCESS;
 }
 
 int main(int argc, char **argv) {
-  const char *formats[] = {"jpeg", "png", "webp"};
+  static const struct console_argument photo = {.name = "photo", .description = "the photos to copy", .use = CONSOLE_AT_LEAST_ONCE};
+  static const struct console_option width = {.name = "width", .value_name = "n", .description = "the width in pixels", .use = CONSOLE_REQUIRED};
+  static const struct console_option format = {.name = "format", .value_name = "name", .description = "how the copies are stored", .use = CONSOLE_OPTIONAL};
+  static const char *const formats[] = {"jpeg", "png", "webp"};
   struct console *console = console_create("photos", "1.2.0");
   if (console == NULL) {
     fprintf(stderr, "Error: there is no memory left.\n");
     return CONSOLE_FAILURE;
   }
   struct console_command *resize = console_add_command(console, "resize", "writes smaller copies of photos", run_resize, NULL);
-  console_add_argument(resize, "photo", "the photos to copy", CONSOLE_AT_LEAST_ONCE);
-  console_add_number_option(resize, "width", "n", "the width in pixels", CONSOLE_REQUIRED, 1, 20000);
-  console_add_choice_option(resize, "format", "name", "how the copies are stored", CONSOLE_OPTIONAL, formats, 3);
+  console_add_argument(resize, &photo);
+  console_add_number_option(resize, &width, 1, 20000);
+  console_add_choice_option(resize, &format, formats, 3);
   console_set_default(resize, "format", "jpeg");
   int exit_code = console_run(console, argc, argv);
   console_destroy(console);
@@ -215,7 +218,7 @@ command calls. While a command runs, `console_run()` shows the messages on stder
 | `photos resize --verbose` | also info and debug |
 
 - When both are given, the last one counts. The results are printed in any case.
-- For a log file, add the file to liblogger yourself, with `logger_add()`. It gets the messages that
+- For a log file, add the file to liblogger yourself, with `logger_add_destination()`. It gets the messages that
   you choose there, whatever the user writes.
 - Don't add stderr to liblogger yourself: each message of a command would stand there twice.
 - Seven destinations of your own are the most. With eight, there is no place for the messages, and the

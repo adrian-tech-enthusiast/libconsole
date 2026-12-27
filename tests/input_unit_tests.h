@@ -1,3 +1,8 @@
+/**
+ * @file input_unit_tests.h
+ * @brief Test how a command asks for its values.
+ */
+
 #ifndef INPUT_UNIT_TESTS_H
 #define INPUT_UNIT_TESTS_H
 

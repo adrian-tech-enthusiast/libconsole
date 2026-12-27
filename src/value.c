@@ -38,7 +38,7 @@ enum number_result {
   NUMBER_WRONG,
 
   /**
-   * It is larger than the largest uint64_t.
+   * It is larger than the largest uint64_t, or than the largest double.
    */
   NUMBER_TOO_LARGE,
 
@@ -89,6 +89,32 @@ static int is_written_as_0(const char *text) {
 }
 
 /**
+ * Tell whether a text has the form of a decimal number, however large the number is.
+ *
+ * @param const char *text
+ *   The text, which begins with a digit.
+ *
+ * @return int
+ *   1 when digits, a point or none, and an exponent or none are all of it; otherwise 0.
+ */
+static int has_decimal_form(const char *text) {
+  const char *rest = text + strspn(text, DIGITS);
+  if (rest[0] == '.') {
+    rest++;
+    rest += strspn(rest, DIGITS);
+  }
+  if (rest[0] != 'e' && rest[0] != 'E') {
+    return rest[0] == '\0';
+  }
+  rest++;
+  if (rest[0] == '+' || rest[0] == '-') {
+    rest++;
+  }
+  size_t digit_count = strspn(rest, DIGITS);
+  return digit_count > 0 && rest[digit_count] == '\0';
+}
+
+/**
  * Read a decimal number.
  *
  * st_parse_double() also takes a plus sign and ".5", so the first character is
@@ -104,13 +130,17 @@ static int is_written_as_0(const char *text) {
  *   Receives the number, when it is one.
  *
  * @return enum number_result
- *   What the text is. A number that is too large for a double is NUMBER_WRONG.
+ *   What the text is.
  */
 static enum number_result read_decimal(const struct console_item *item, const char *text, double *number) {
   size_t sign_length = (text[0] == '-' && item->minimum_decimal < 0) ? 1 : 0;
-  size_t digit_count = strspn(text + sign_length, DIGITS);
-  if (digit_count == 0 || st_parse_double(text, number) != 0) {
+  const char *digits = text + sign_length;
+  if (strspn(digits, DIGITS) == 0 || !has_decimal_form(digits)) {
     return NUMBER_WRONG;
+  }
+  // The form is right, so only a number that is too large is refused here.
+  if (st_parse_double(text, number) != 0) {
+    return NUMBER_TOO_LARGE;
   }
   if (*number == 0 && !is_written_as_0(text)) {
     return NUMBER_TOO_SMALL;
@@ -208,8 +238,12 @@ static void describe_decimal(FILE *stream, const struct console_item *item, cons
   fputs("a number", stream);
   write_limits(stream, shown_minimum, shown_maximum);
   double number = 0;
-  if (read_decimal(item, refused_text, &number) == NUMBER_TOO_SMALL) {
+  enum number_result result = read_decimal(item, refused_text, &number);
+  if (result == NUMBER_TOO_SMALL) {
     fputs(" that isn't too small for a double", stream);
+  }
+  if (result == NUMBER_TOO_LARGE) {
+    fputs(" that isn't too large for a double", stream);
   }
 }
 

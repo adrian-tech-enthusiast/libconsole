@@ -1,3 +1,8 @@
+/**
+ * @file random_unit_tests.h
+ * @brief Run many random command lines.
+ */
+
 #ifndef RANDOM_UNIT_TESTS_H
 #define RANDOM_UNIT_TESTS_H
 

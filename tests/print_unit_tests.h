@@ -1,3 +1,8 @@
+/**
+ * @file print_unit_tests.h
+ * @brief Test the results that a command prints.
+ */
+
 #ifndef PRINT_UNIT_TESTS_H
 #define PRINT_UNIT_TESTS_H
 

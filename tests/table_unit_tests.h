@@ -1,3 +1,8 @@
+/**
+ * @file table_unit_tests.h
+ * @brief Test the tables that a command prints.
+ */
+
 #ifndef TABLE_UNIT_TESTS_H
 #define TABLE_UNIT_TESTS_H
 

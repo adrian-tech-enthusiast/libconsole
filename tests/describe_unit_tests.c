@@ -1,3 +1,8 @@
+/**
+ * @file describe_unit_tests.c
+ * @brief Test what a program can describe, and each mistake of a description.
+ */
+
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -213,7 +218,7 @@ static const char *const words_with_null[] = {NULL, "jpeg"};
 static const char *const words_with_double[] = {"jpeg", "png", "jpeg"};
 
 /**
- * A command that does nothing.
+ * Do nothing but count the run, as the command of a test.
  *
  * @param struct console *console
  *   The console.
@@ -379,6 +384,49 @@ static const struct mistake_case mistake_cases[] = {
     "a maximum of -INFINITY",
     {{.kind = ADD_DECIMAL, .name = "scale", .value = "x", .text = "a number", .minimum = -HUGE_VAL, .maximum = -HUGE_VAL}},
     "the command 'resize': 'scale' has limits that no number fits.",
+  },
+  {
+    "a word for the value and a description in the wrong order",
+    {{.kind = ADD_TEXT, .name = "out", .value = "where the copies go", .text = "dir"}},
+    "the command 'resize': 'out' can't have the value name 'where the copies go'.",
+  },
+  {
+    "a word for the value with a letter outside of ASCII",
+    {{.kind = ADD_NUMBER, .name = "size", .value = "tama\xC3\xB1o", .text = "a number", .maximum = 9}},
+    "the command 'resize': 'size' can't have the value name 'tama\xC3\xB1o'.",
+  },
+  {
+    "a word for the value with its own brackets",
+    {{.kind = ADD_CHOICE, .name = "format", .value = "<name>", .text = "a word", .words = words, .word_count = 2}},
+    "the command 'resize': 'format' can't have the value name '<name>'.",
+  },
+  {
+    "a word for the value of 64 characters",
+    {{.kind = ADD_DECIMAL, .name = "scale", .value = LONGEST_NAME "x", .text = "a number", .maximum = 9}},
+    "the command 'resize': 'scale' can't have the value name '" LONGEST_NAME "x'.",
+  },
+  {
+    "a use that doesn't exist",
+    {{.kind = ADD_TEXT, .name = "title", .value = "text", .text = "a text", .use = (enum console_use)(CONSOLE_AT_LEAST_ONCE + 1)}},
+    "the command 'resize': 'title' has a use that doesn't exist.",
+  },
+  {
+    "an argument with a use that doesn't exist",
+    {
+      {.kind = ADD_COMMAND, .name = "show", .text = "does nothing"},
+      {.kind = ADD_ARGUMENT, .name = "photo", .text = "a text", .use = (enum console_use)100},
+    },
+    "the command 'show': 'photo' has a use that doesn't exist.",
+  },
+  {
+    "a required argument after an optional and a required one",
+    {
+      {.kind = ADD_COMMAND, .name = "show", .text = "does nothing"},
+      {.kind = ADD_ARGUMENT, .name = "first", .text = "a text", .use = CONSOLE_REQUIRED},
+      {.kind = ADD_ARGUMENT, .name = "second", .text = "a text"},
+      {.kind = ADD_ARGUMENT, .name = "third", .text = "a text", .use = CONSOLE_REQUIRED},
+    },
+    "the command 'show': 'third' can't follow the argument before it.",
   },
   {
     "a list of words that is NULL",
@@ -554,27 +602,29 @@ static const struct mistake_case mistake_cases[] = {
  *   The call, for one of the functions that add.
  */
 static void make_item_call(struct console_command *command, const struct call *call) {
+  const struct console_option option = {.name = call->name, .value_name = call->value, .description = call->text, .use = call->use};
+  const struct console_argument argument = {.name = call->name, .description = call->text, .use = call->use};
   switch (call->kind) {
     case ADD_FLAG:
       console_add_flag(command, call->name, call->text);
       break;
     case ADD_TEXT:
-      console_add_text_option(command, call->name, call->value, call->text, call->use);
+      console_add_text_option(command, &option);
       break;
     case ADD_NUMBER:
-      console_add_number_option(command, call->name, call->value, call->text, call->use, (uint64_t)call->minimum, (uint64_t)call->maximum);
+      console_add_number_option(command, &option, (uint64_t)call->minimum, (uint64_t)call->maximum);
       break;
     case ADD_DECIMAL:
-      console_add_decimal_option(command, call->name, call->value, call->text, call->use, call->minimum, call->maximum);
+      console_add_decimal_option(command, &option, call->minimum, call->maximum);
       break;
     case ADD_CHOICE:
-      console_add_choice_option(command, call->name, call->value, call->text, call->use, call->words, call->word_count);
+      console_add_choice_option(command, &option, call->words, call->word_count);
       break;
     case ADD_ARGUMENT:
-      console_add_argument(command, call->name, call->text, call->use);
+      console_add_argument(command, &argument);
       break;
     case ADD_CHOICE_ARGUMENT:
-      console_add_choice_argument(command, call->name, call->text, call->use, call->words, call->word_count);
+      console_add_choice_argument(command, &argument, call->words, call->word_count);
       break;
     case NO_CALL:
     case ADD_COMMAND:
@@ -628,11 +678,12 @@ static void make_calls(struct console *console, struct console_command *command,
  */
 static struct console *create_program(int *run_count, struct console_command **resize) {
   struct console *console = console_create("photos", "1.2.0");
-  console_add_command(console, "other", "does nothing", run_nothing, run_count);
+  // The run reports a command that can't be added.
+  (void)console_add_command(console, "other", "does nothing", run_nothing, run_count);
   *resize = console_add_command(console, "resize", "does nothing", run_nothing, run_count);
-  console_add_argument(*resize, "photo", "the photos", CONSOLE_REPEATED);
-  console_add_number_option(*resize, "width", "n", "a number", CONSOLE_OPTIONAL, 1, 9);
-  console_add_text_option(*resize, "tag", "text", "a text", CONSOLE_REPEATED);
+  console_add_argument(*resize, &(struct console_argument){.name = "photo", .description = "the photos", .use = CONSOLE_REPEATED});
+  console_add_number_option(*resize, &(struct console_option){.name = "width", .value_name = "n", .description = "a number", .use = CONSOLE_OPTIONAL}, 1, 9);
+  console_add_text_option(*resize, &(struct console_option){.name = "tag", .value_name = "text", .description = "a text", .use = CONSOLE_REPEATED});
   console_add_flag(*resize, "force", "a flag");
   return console;
 }
@@ -661,9 +712,9 @@ static int check_mistakes(void) {
     for (size_t j = 0; j < line_count; j++) {
       int exit_code = run_captured(&capture, console, lines[j]);
       int has_error = has_only_error(&capture, mistake_cases[i].error);
-      is_right = (is_right != 0) && (exit_code == CONSOLE_FAILURE) && (has_error != 0);
+      is_right = is_right != 0 && exit_code == CONSOLE_FAILURE && has_error != 0;
     }
-    failures += unit_test_report(SUBJECT, (is_right != 0) && (run_count == 0), mistake_cases[i].name);
+    failures += unit_test_report(SUBJECT, is_right != 0 && run_count == 0, mistake_cases[i].name);
     console_destroy(console);
   }
   end_capture(&capture);
@@ -686,7 +737,7 @@ static int check_right_program(void) {
   console_add_flag(resize, LONGEST_NAME, "a flag");
   int exit_code = run_captured(&capture, console, arguments);
   int is_silent = has_only_error(&capture, "");
-  int is_right = (exit_code == CONSOLE_SUCCESS) && (run_count == 1) && (is_silent != 0);
+  int is_right = exit_code == CONSOLE_SUCCESS && run_count == 1 && is_silent != 0;
   console_destroy(console);
   end_capture(&capture);
   return unit_test_report(SUBJECT, is_right, "a name of 63 characters");
@@ -705,13 +756,13 @@ static int check_required_arguments(void) {
   int run_count = 0;
   struct console *console = console_create("photos", "1.2.0");
   struct console_command *move = console_add_command(console, "move", "does nothing", run_nothing, &run_count);
-  console_add_argument(move, "from", "a text", CONSOLE_REQUIRED);
-  console_add_argument(move, "to", "a text", CONSOLE_REQUIRED);
+  console_add_argument(move, &(struct console_argument){.name = "from", .description = "a text", .use = CONSOLE_REQUIRED});
+  console_add_argument(move, &(struct console_argument){.name = "to", .description = "a text", .use = CONSOLE_REQUIRED});
   int exit_code = run_captured(&capture, console, arguments);
   int is_silent = has_only_error(&capture, "");
   console_destroy(console);
   end_capture(&capture);
-  return unit_test_report(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (run_count == 1) && (is_silent != 0), "two required arguments");
+  return unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && run_count == 1 && is_silent != 0, "two required arguments");
 }
 
 /**
@@ -733,9 +784,9 @@ static int check_later_need(void) {
   console_set_need(show, "first", "second");
   int exit_code = run_captured(&capture, console, alone);
   int is_error_right = has_error_and_usage(&capture, "--first needs --second.", "photos show [options]");
-  int failures = unit_test_report(SUBJECT, (exit_code == CONSOLE_INVALID) && (is_error_right != 0), "the first option needs a later one");
+  int failures = unit_test_report(SUBJECT, exit_code == CONSOLE_INVALID && is_error_right != 0, "the first option needs a later one");
   exit_code = run_captured(&capture, console, together);
-  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (run_count == 1), "the first option and the one it needs");
+  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && run_count == 1, "the first option and the one it needs");
   console_destroy(console);
   end_capture(&capture);
   return failures;
@@ -764,10 +815,126 @@ static int check_long_mistake(void) {
   size_t first_line_length = strcspn(capture.errors, "\n");
   int is_start_right = (strncmp(capture.errors, "Error: the command 'resize': 'xxx xxx", 37) == 0);
   // "Error: " comes before the kept text, and a line break after it.
-  int is_length_right = (length == (7 + KEPT_LENGTH + 1)) && (first_line_length == (length - 1));
+  int is_length_right = length == (7 + KEPT_LENGTH + 1) && first_line_length == (length - 1);
   console_destroy(console);
   end_capture(&capture);
-  return unit_test_report(SUBJECT, (exit_code == CONSOLE_FAILURE) && (is_start_right != 0) && (is_length_right != 0), "a mistake that is cut");
+  return unit_test_report(SUBJECT, exit_code == CONSOLE_FAILURE && is_start_right != 0 && is_length_right != 0, "a mistake that is cut");
+}
+
+/**
+ * Check the words for a value that are taken. The last one is a description in the wrong
+ * place: a single word can't be told from a right one.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_value_names(void) {
+  static const char *const value_names[] = {"YYYY-MM-DD", "0-9", LONGEST_NAME, "resizes"};
+  const char *const arguments[] = {"resize", "--day=x", "a", NULL};
+  int failures = 0;
+  struct capture capture;
+  start_capture(&capture);
+  for (size_t i = 0; i < sizeof(value_names) / sizeof(value_names[0]); i++) {
+    int run_count = 0;
+    struct console_command *resize = NULL;
+    struct console *console = create_program(&run_count, &resize);
+    console_add_text_option(resize, &(struct console_option){.name = "day", .value_name = value_names[i], .description = "a day", .use = CONSOLE_REQUIRED});
+    int exit_code = run_captured(&capture, console, arguments);
+    int is_silent = has_only_error(&capture, "");
+    console_destroy(console);
+    char name[96];
+    (void)snprintf(name, sizeof(name), "the value name '%s'", value_names[i]);
+    failures += unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && run_count == 1 && is_silent != 0, name);
+  }
+  end_capture(&capture);
+  return failures;
+}
+
+/**
+ * Describe an option or argument with a description that is NULL.
+ *
+ * @param struct console_command *command
+ *   The command.
+ * @param int kind
+ *   Which of the six functions takes it, from 0.
+ */
+static void add_nothing(struct console_command *command, int kind) {
+  switch (kind) {
+    case 0:
+      console_add_text_option(command, NULL);
+      break;
+    case 1:
+      console_add_number_option(command, NULL, 0, 9);
+      break;
+    case 2:
+      console_add_decimal_option(command, NULL, 0, 9);
+      break;
+    case 3:
+      console_add_choice_option(command, NULL, words, 2);
+      break;
+    case 4:
+      console_add_argument(command, NULL);
+      break;
+    default:
+      console_add_choice_argument(command, NULL, words, 2);
+      break;
+  }
+}
+
+/**
+ * Check that a mistake is cut in front of a letter that has no room for all of its bytes.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_cut_letter(void) {
+  const char *const arguments[] = {"other", NULL};
+  // One letter of one byte, and then letters of two: the room ends inside one of them.
+  char name[2 * KEPT_LENGTH] = "x";
+  for (size_t i = 1; i < sizeof(name) - 2; i += 2) {
+    memcpy(&name[i], "\xC3\xA9", 3);
+  }
+  char expected[KEPT_LENGTH + 1];
+  (void)snprintf(expected, sizeof(expected), "the command 'resize': '%s", name);
+  expected[KEPT_LENGTH - 1] = '\0';
+  struct capture capture;
+  start_capture(&capture);
+  int run_count = 0;
+  struct console_command *resize = NULL;
+  struct console *console = create_program(&run_count, &resize);
+  console_add_flag(resize, name, "a flag");
+  int exit_code = run_captured(&capture, console, arguments);
+  int is_right = has_only_error(&capture, expected);
+  console_destroy(console);
+  end_capture(&capture);
+  return unit_test_report(SUBJECT, exit_code == CONSOLE_FAILURE && is_right != 0, "a mistake that is cut keeps whole letters");
+}
+
+/**
+ * Check that a description which is NULL is an option or argument without a name.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_missing_descriptions(void) {
+  const char *const arguments[] = {"other", NULL};
+  int failures = 0;
+  struct capture capture;
+  start_capture(&capture);
+  for (int kind = 0; kind < 6; kind++) {
+    int run_count = 0;
+    struct console_command *resize = NULL;
+    struct console *console = create_program(&run_count, &resize);
+    add_nothing(resize, kind);
+    int exit_code = run_captured(&capture, console, arguments);
+    int is_right = has_only_error(&capture, "the command 'resize': an option or argument has no name.");
+    console_destroy(console);
+    char name[64];
+    (void)snprintf(name, sizeof(name), "function %d reports a description that is NULL", kind);
+    failures += unit_test_report(SUBJECT, exit_code == CONSOLE_FAILURE && is_right != 0, name);
+  }
+  end_capture(&capture);
+  return failures;
 }
 
 /**
@@ -812,7 +979,7 @@ static int check_copies(void) {
   start_capture(&capture);
   struct console *console = console_create("photos", "1.2.0");
   struct console_command *show = console_add_command(console, command_name, "does nothing", compare_format, &is_default_right);
-  console_add_choice_option(show, name, "name", "a word", CONSOLE_OPTIONAL, list, 2);
+  console_add_choice_option(show, &(struct console_option){.name = name, .value_name = "name", .description = "a word", .use = CONSOLE_OPTIONAL}, list, 2);
   console_set_default(show, name, default_word);
   command_name[0] = 'X';
   name[0] = 'X';
@@ -821,9 +988,9 @@ static int check_copies(void) {
   list[1] = NULL;
   int exit_code = run_captured(&capture, console, arguments);
   int is_error_right = has_error_and_usage(&capture, "--format needs one of jpeg, png, not 'gif'.", "photos show [options]");
-  int failures = unit_test_report(SUBJECT, (exit_code == CONSOLE_INVALID) && (is_error_right != 0), "the texts are copies");
+  int failures = unit_test_report(SUBJECT, exit_code == CONSOLE_INVALID && is_error_right != 0, "the texts are copies");
   exit_code = run_captured(&capture, console, default_arguments);
-  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (is_default_right != 0), "the default is a copy");
+  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && is_default_right != 0, "the default is a copy");
   console_destroy(console);
   end_capture(&capture);
   return failures;
@@ -838,12 +1005,12 @@ static int check_copies(void) {
 static int check_null(void) {
   struct console_command *command = console_add_command(NULL, "show", "does nothing", run_nothing, NULL);
   console_add_flag(NULL, "fast", "a flag");
-  console_add_text_option(NULL, "title", "text", "a text", CONSOLE_OPTIONAL);
-  console_add_number_option(NULL, "width", "n", "a number", CONSOLE_OPTIONAL, 0, 9);
-  console_add_decimal_option(NULL, "scale", "x", "a number", CONSOLE_OPTIONAL, 0, 9);
-  console_add_choice_option(NULL, "format", "name", "a word", CONSOLE_OPTIONAL, words, 2);
-  console_add_argument(NULL, "photo", "a text", CONSOLE_OPTIONAL);
-  console_add_choice_argument(NULL, "order", "a word", CONSOLE_OPTIONAL, words, 2);
+  console_add_text_option(NULL, &(struct console_option){.name = "title", .value_name = "text", .description = "a text", .use = CONSOLE_OPTIONAL});
+  console_add_number_option(NULL, &(struct console_option){.name = "width", .value_name = "n", .description = "a number", .use = CONSOLE_OPTIONAL}, 0, 9);
+  console_add_decimal_option(NULL, &(struct console_option){.name = "scale", .value_name = "x", .description = "a number", .use = CONSOLE_OPTIONAL}, 0, 9);
+  console_add_choice_option(NULL, &(struct console_option){.name = "format", .value_name = "name", .description = "a word", .use = CONSOLE_OPTIONAL}, words, 2);
+  console_add_argument(NULL, &(struct console_argument){.name = "photo", .description = "a text", .use = CONSOLE_OPTIONAL});
+  console_add_choice_argument(NULL, &(struct console_argument){.name = "order", .description = "a word", .use = CONSOLE_OPTIONAL}, words, 2);
   console_set_default(NULL, "width", "5");
   console_set_need(NULL, "width", "scale");
   // This is reached only when none of them used the NULL.
@@ -854,7 +1021,10 @@ static int check_null(void) {
 int run_describe_unit_tests(void) {
   int failures = check_mistakes();
   failures += check_right_program();
+  failures += check_value_names();
   failures += check_long_mistake();
+  failures += check_cut_letter();
+  failures += check_missing_descriptions();
   failures += check_copies();
   failures += check_null();
   failures += check_required_arguments();

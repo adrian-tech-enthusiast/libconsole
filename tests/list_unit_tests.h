@@ -1,3 +1,8 @@
+/**
+ * @file list_unit_tests.h
+ * @brief Test the list of pointers.
+ */
+
 #ifndef LIST_UNIT_TESTS_H
 #define LIST_UNIT_TESTS_H
 

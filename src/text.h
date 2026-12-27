@@ -8,28 +8,24 @@
 #include <stddef.h>
 
 /**
- * Copy a text that isn't empty.
+ * Tell whether a text is missing.
  *
  * @param const char *text
- *   The text.
+ *   The text, or NULL.
  *
- * @return char*
- *   The copy, which allocator_free() frees; NULL when the text is NULL or empty, or
- *   there is no memory left.
+ * @return int
+ *   1 when it is NULL or empty; otherwise 0.
  */
-char *console_copy_text(const char *text);
+int console_is_missing(const char *text);
 
 /**
- * Add a text at the end of another one. What has no room is cut.
+ * Put one space in the place of each control character of a text, also of one with two
+ * bytes, so that the text stays on one line and gives no command to a terminal.
  *
  * @param char *text
- *   The text that gets longer. It has its zero byte at the end, before and after.
- * @param size_t size
- *   The number of bytes at text.
- * @param const char *addition
- *   The text to add.
+ *   The text. It gets shorter when a control character has two bytes.
  */
-void console_append_text(char *text, size_t size, const char *addition);
+void console_replace_controls(char *text);
 
 /**
  * Tell whether the first bytes of a text are another text, with nothing after it.

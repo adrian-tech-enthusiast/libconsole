@@ -1,3 +1,8 @@
+/**
+ * @file print_unit_tests.c
+ * @brief Test the results that a command prints.
+ */
+
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -112,7 +117,7 @@ static const struct print_case print_cases[] = {
 };
 
 /**
- * The command "print".
+ * Print the text of an order, as the command "print".
  *
  * @param struct console *console
  *   The console.
@@ -148,7 +153,8 @@ static int run_print(struct console *console, const struct console_input *input,
  */
 static struct console *create_program(struct print_order *order) {
   struct console *console = console_create("photos", "1.2.0");
-  console_add_command(console, "print", "prints a line", run_print, order);
+  // The run reports a command that can't be added.
+  (void)console_add_command(console, "print", "prints a line", run_print, order);
   return console;
 }
 
@@ -173,14 +179,14 @@ static int check_texts(void) {
     order.has_neighbors = 0;
     int exit_code = run_captured(&capture, console, arguments);
     int is_right = has_written(&capture, line->results, line->errors);
-    failures += unit_test_report(SUBJECT, (exit_code == expected_exit_code) && (is_right != 0), line->name);
+    failures += unit_test_report(SUBJECT, exit_code == expected_exit_code && is_right != 0, line->name);
 
     char results[128];
     snprintf(results, sizeof(results), "first\n%slast\n", line->results);
     order.has_neighbors = 1;
     exit_code = run_captured(&capture, console, arguments);
     is_right = has_written(&capture, results, line->errors);
-    failures += unit_test_report(SUBJECT, (exit_code == expected_exit_code) && (is_right != 0), "the same between two good lines");
+    failures += unit_test_report(SUBJECT, exit_code == expected_exit_code && is_right != 0, "the same between two good lines");
   }
   console_destroy(console);
   end_capture(&capture);
@@ -232,12 +238,17 @@ static int check_long_text(void) {
   FILE *output = capture.output;
   FILE *long_output = unit_test_open_text("", 0);
   FILE *full_disk = unit_test_open_full_disk();
-  int failures = unit_test_report(SUBJECT, (long_output != NULL) && (full_disk != NULL), "the files for a long text");
+  int failures = unit_test_report(SUBJECT, long_output != NULL && full_disk != NULL, "the files for a long text");
   if (failures == 0) {
     capture.output = full_disk;
     int exit_code = run_captured(&capture, console, arguments);
     int is_right = has_only_error(&capture, "the results can't be written.");
-    failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_FAILURE) && (is_right != 0), "a full disk ends a good command in 1");
+    failures += unit_test_report(SUBJECT, exit_code == CONSOLE_FAILURE && is_right != 0, "a full disk ends a good command in 1");
+    order.has_neighbors = 1;
+    exit_code = run_captured(&capture, console, arguments);
+    is_right = has_only_error(&capture, "the results can't be written.");
+    failures += unit_test_report(SUBJECT, exit_code == CONSOLE_FAILURE && is_right != 0, "three results on a full disk give one error");
+    order.has_neighbors = 0;
     order.exit_code = CONSOLE_INVALID;
     exit_code = run_captured(&capture, console, arguments);
     failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_INVALID), "a full disk doesn't change a 2");
@@ -250,7 +261,7 @@ static int check_long_text(void) {
     exit_code = console_run(console, 2, argv);
     text[LONG_LENGTH] = '\n';
     is_right = unit_test_stream_holds(long_output, text, LONG_LENGTH + 1);
-    failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (is_right != 0), "a text of 100,000 bytes");
+    failures += unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && is_right != 0, "a text of 100,000 bytes");
   }
   if (long_output != NULL) {
     fclose(long_output);

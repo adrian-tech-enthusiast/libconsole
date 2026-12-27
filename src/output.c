@@ -4,19 +4,9 @@
  */
 
 #include <string.h>
+#include <strutils.h>
 #include "output.h"
 #include "structs.h"
-
-/**
- * The first character that isn't a control character: a space. The ones below
- * are control characters in ASCII and in UTF-8.
- */
-#define FIRST_PRINTABLE 0x20
-
-/**
- * The one control character above them: DEL.
- */
-#define DELETE_CHARACTER 0x7F
 
 /**
  * The room for what a program did wrong, without the name of the command.
@@ -31,11 +21,17 @@ void console_set_streams(struct console *console, FILE *output, FILE *error_outp
 }
 
 /** {@inheritdoc} */
+int console_can_print(const struct console *console) {
+  return ferror(console->output) == 0;
+}
+
+/** {@inheritdoc} */
 void console_write_text(FILE *stream, const char *text, size_t length) {
-  for (size_t i = 0; i < length; i++) {
-    unsigned char character = (unsigned char)text[i];
-    int is_control = character < FIRST_PRINTABLE || character == DELETE_CHARACTER;
-    fputc((is_control != 0) ? ' ' : character, stream);
+  size_t place = 0;
+  while (place < length) {
+    size_t control_length = st_control_length(&text[place]);
+    fputc((control_length > 0) ? ' ' : text[place], stream);
+    place += (control_length > 0) ? control_length : 1;
   }
 }
 
@@ -101,7 +97,8 @@ void console_print(struct console *console, const char *text, int length) {
     console_report_mistake(console, mistake);
     return;
   }
-  // When a write fails, console_run() sees it at its end.
-  fputs(text, console->output);
-  fputc('\n', console->output);
+  // The line break is a write of its own, and must not end half a line.
+  if (console_can_print(console) && fputs(text, console->output) != EOF) {
+    fputc('\n', console->output);
+  }
 }

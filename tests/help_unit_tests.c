@@ -1,3 +1,8 @@
+/**
+ * @file help_unit_tests.c
+ * @brief Test the help, the version and the usage lines.
+ */
+
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -150,24 +155,24 @@
  */
 #define LETTERS_LISTS \
   "\nOptions:\n" \
-  "  --a <tama\xC3\xB1o>  the size of a caf\xC3\xA9\n" \
-  "  --b <\xE2\x82\xAC>       a price\n" \
-  "  --c <\xF0\x9F\x98\x80>       a face\n" \
+  "  --a <size>   the size of a caf\xC3\xA9\n" \
+  "  --b <price>  a price in \xE2\x82\xAC\n" \
+  "  --c <face>   a face, \xF0\x9F\x98\x80\n" \
   "\nOptions of every command:\n" \
-  "  --help        shows this help\n" \
-  "  --quiet       shows errors only\n" \
-  "  --verbose     shows details too\n"
+  "  --help       shows this help\n" \
+  "  --quiet      shows errors only\n" \
+  "  --verbose    shows details too\n"
 
 /**
  * The lists in the help of a command with control characters.
  */
 #define CONTROL_LISTS \
   "\nOptions:\n" \
-  "  --kind <k k>  a kind (default: jp eg; one of jp eg, png)\n" \
+  "  --kind <k>  a kind (default: jp eg; one of jp eg, png)\n" \
   "\nOptions of every command:\n" \
-  "  --help        shows this help\n" \
-  "  --quiet       shows errors only\n" \
-  "  --verbose     shows details too\n"
+  "  --help      shows this help\n" \
+  "  --quiet     shows errors only\n" \
+  "  --verbose   shows details too\n"
 
 /**
  * What the library answers itself: a command line, and what it prints.
@@ -271,12 +276,12 @@ static int check_answers(void) {
     char name[64];
     const char *second = (line->arguments[1] == NULL) ? "" : line->arguments[1];
     snprintf(name, sizeof(name), "the answer to '%s' '%s', case %zu", line->arguments[0], second, i + 1);
-    failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (is_answer_right != 0), name);
+    failures += unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && is_answer_right != 0, name);
   }
   const char *const no_arguments[] = {NULL};
   int exit_code = run_captured(&capture, console, no_arguments);
   int is_answer_right = has_written(&capture, "", PROGRAM_HELP);
-  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_INVALID) && (is_answer_right != 0), "no arguments: the help as an error");
+  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_INVALID && is_answer_right != 0, "no arguments: the help as an error");
   failures += unit_test_report(SUBJECT, (record.run_count == 0), "no command runs for the help");
   console_destroy(console);
   end_capture(&capture);
@@ -320,7 +325,7 @@ static void describe_nothing(struct console_command *show) {
  *   The command.
  */
 static void describe_repeated_argument(struct console_command *show) {
-  console_add_argument(show, "photo", "the photos", CONSOLE_REPEATED);
+  console_add_argument(show, &(struct console_argument){.name = "photo", .description = "the photos", .use = CONSOLE_REPEATED});
 }
 
 /**
@@ -331,11 +336,11 @@ static void describe_repeated_argument(struct console_command *show) {
  */
 static void describe_required_options(struct console_command *show) {
   console_add_flag(show, "all", "shows all");
-  console_add_text_option(show, "tag", "t", "a tag", CONSOLE_AT_LEAST_ONCE);
-  console_add_argument(show, "from", "the start", CONSOLE_REQUIRED);
+  console_add_text_option(show, &(struct console_option){.name = "tag", .value_name = "t", .description = "a tag", .use = CONSOLE_AT_LEAST_ONCE});
+  console_add_argument(show, &(struct console_argument){.name = "from", .description = "the start", .use = CONSOLE_REQUIRED});
   console_add_flag(show, "fast", "is fast");
-  console_add_decimal_option(show, "size", "x", "a size", CONSOLE_REQUIRED, -HUGE_VAL, 0.1);
-  console_add_argument(show, "to", "the end", CONSOLE_OPTIONAL);
+  console_add_decimal_option(show, &(struct console_option){.name = "size", .value_name = "x", .description = "a size", .use = CONSOLE_REQUIRED}, -HUGE_VAL, 0.1);
+  console_add_argument(show, &(struct console_argument){.name = "to", .description = "the end", .use = CONSOLE_OPTIONAL});
 }
 
 /**
@@ -346,17 +351,17 @@ static void describe_required_options(struct console_command *show) {
  */
 static void describe_notes(struct console_command *show) {
   const char *const words[] = {"jpeg"};
-  console_add_choice_option(show, "kind", "k", "a kind", CONSOLE_OPTIONAL, words, 1);
-  console_add_text_option(show, "tag", "t", "a tag", CONSOLE_OPTIONAL);
+  console_add_choice_option(show, &(struct console_option){.name = "kind", .value_name = "k", .description = "a kind", .use = CONSOLE_OPTIONAL}, words, 1);
+  console_add_text_option(show, &(struct console_option){.name = "tag", .value_name = "t", .description = "a tag", .use = CONSOLE_OPTIONAL});
   console_set_default(show, "tag", "old");
   console_set_default(show, "tag", "new");
-  console_add_text_option(show, "word", "w", "a word", CONSOLE_OPTIONAL);
+  console_add_text_option(show, &(struct console_option){.name = "word", .value_name = "w", .description = "a word", .use = CONSOLE_OPTIONAL});
   console_set_need(show, "word", "kind");
   console_add_flag(show, "fast", "is fast");
   console_set_need(show, "fast", "tag");
-  console_add_number_option(show, "size", "n", "a size", CONSOLE_REQUIRED, 0, UINT64_MAX);
+  console_add_number_option(show, &(struct console_option){.name = "size", .value_name = "n", .description = "a size", .use = CONSOLE_REQUIRED}, 0, UINT64_MAX);
   console_set_need(show, "size", "word");
-  console_add_decimal_option(show, "part", "x", "a part", CONSOLE_AT_LEAST_ONCE, 0.1234567, 1e22);
+  console_add_decimal_option(show, &(struct console_option){.name = "part", .value_name = "x", .description = "a part", .use = CONSOLE_AT_LEAST_ONCE}, 0.1234567, 1e22);
 }
 
 /**
@@ -366,9 +371,9 @@ static void describe_notes(struct console_command *show) {
  *   The command.
  */
 static void describe_letters(struct console_command *show) {
-  console_add_text_option(show, "a", "tama\xC3\xB1o", "the size of a caf\xC3\xA9", CONSOLE_OPTIONAL);
-  console_add_text_option(show, "b", "\xE2\x82\xAC", "a price", CONSOLE_OPTIONAL);
-  console_add_text_option(show, "c", "\xF0\x9F\x98\x80", "a face", CONSOLE_OPTIONAL);
+  console_add_text_option(show, &(struct console_option){.name = "a", .value_name = "size", .description = "the size of a caf\xC3\xA9", .use = CONSOLE_OPTIONAL});
+  console_add_text_option(show, &(struct console_option){.name = "b", .value_name = "price", .description = "a price in \xE2\x82\xAC", .use = CONSOLE_OPTIONAL});
+  console_add_text_option(show, &(struct console_option){.name = "c", .value_name = "face", .description = "a face, \xF0\x9F\x98\x80", .use = CONSOLE_OPTIONAL});
 }
 
 /**
@@ -379,7 +384,7 @@ static void describe_letters(struct console_command *show) {
  */
 static void describe_control_characters(struct console_command *show) {
   const char *const words[] = {"jp\neg", "png"};
-  console_add_choice_option(show, "kind", "k\tk", "a\nkind", CONSOLE_OPTIONAL, words, 2);
+  console_add_choice_option(show, &(struct console_option){.name = "kind", .value_name = "k", .description = "a\xC2\x9Bkind", .use = CONSOLE_OPTIONAL}, words, 2);
   console_set_default(show, "kind", "jp\neg");
 }
 
@@ -391,7 +396,7 @@ static const struct form_case form_cases[] = {
   {"an argument that may be left out or repeated", describe_repeated_argument, REPEATED_LISTS, "[options] [<photo>...]"},
   {"two required options and two arguments", describe_required_options, REQUIRED_LISTS, "--tag <t> --size <x> [options] <from> [<to>]"},
   {"every kind of note", describe_notes, NOTES_LISTS, "--size <n> --part <x> [options]"},
-  {"letters of several bytes line up", describe_letters, LETTERS_LISTS, "[options]"},
+  {"letters of several bytes stay", describe_letters, LETTERS_LISTS, "[options]"},
   {"a control character is a space", describe_control_characters, CONTROL_LISTS, "[options]"},
 };
 
@@ -415,7 +420,7 @@ static int check_forms(void) {
     snprintf(expected, sizeof(expected), "Usage: photos show %s\n\ndoes nothing\n%s", line->expected_usage, line->expected_lists);
     int exit_code = run_captured(&capture, console, arguments);
     int is_right = has_written(&capture, expected, "");
-    failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (is_right != 0), line->name);
+    failures += unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && is_right != 0, line->name);
     console_destroy(console);
   }
   end_capture(&capture);
@@ -435,12 +440,12 @@ static int check_added_option(void) {
   start_capture(&capture);
   struct console *console = create_sample_program(&record);
   struct console_command *resize = console_find_command(console, "resize");
-  console_add_text_option(resize, "title", "text", "a title for each copy", CONSOLE_OPTIONAL);
+  console_add_text_option(resize, &(struct console_option){.name = "title", .value_name = "text", .description = "a title for each copy", .use = CONSOLE_OPTIONAL});
   int exit_code = run_captured(&capture, console, arguments);
   int is_right = has_written(&capture, RESIZE_HELP_START "  --title <text>   a title for each copy\n" RESIZE_HELP_END, "");
   console_destroy(console);
   end_capture(&capture);
-  return unit_test_report(SUBJECT, (exit_code == CONSOLE_SUCCESS) && (is_right != 0), "one option more is one line more");
+  return unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && is_right != 0, "one option more is one line more");
 }
 
 /**
@@ -461,21 +466,22 @@ static int check_program_texts(void) {
   struct capture capture;
   start_capture(&capture);
   struct console *console = console_create(program_name, version);
-  console_add_command(console, command_name, description, run_nothing, NULL);
+  // The run reports a command that can't be added.
+  (void)console_add_command(console, command_name, description, run_nothing, NULL);
   memset(program_name, 'X', sizeof(program_name) - 1);
   memset(version, 'X', sizeof(version) - 1);
   memset(command_name, 'X', sizeof(command_name) - 1);
   memset(description, 'X', sizeof(description) - 1);
 
-  run_captured(&capture, console, help_arguments);
+  int exit_code = run_captured(&capture, console, help_arguments);
   int is_right = has_written(&capture, "Usage: my photos <command> [options]\n\nCommands:\n  show  does nothing\n\nmy photos <command> --help shows what a command takes.\nmy photos --version shows the version.\n" EXIT_CODES, "");
-  int failures = unit_test_report(SUBJECT, is_right, "the texts of the program in its help");
-  run_captured(&capture, console, version_arguments);
+  int failures = unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && is_right != 0, "the texts of the program in its help");
+  exit_code = run_captured(&capture, console, version_arguments);
   is_right = has_written(&capture, "my photos 1.2 \n", "");
-  failures += unit_test_report(SUBJECT, is_right, "the texts of the program in its version");
-  run_captured(&capture, console, command_arguments);
+  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && is_right != 0, "the texts of the program in its version");
+  exit_code = run_captured(&capture, console, command_arguments);
   is_right = has_written(&capture, "Usage: my photos show [options]\n\ndoes nothing\n" SHORT_HELP_END, "");
-  failures += unit_test_report(SUBJECT, is_right, "the texts of the program in a command's help");
+  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS && is_right != 0, "the texts of the program in a command's help");
   console_destroy(console);
   end_capture(&capture);
   return failures;
@@ -524,19 +530,19 @@ static int check_full_disk(void) {
   start_capture(&capture);
   int exit_code = run_on_full_disk(&capture, "--help", NULL);
   int is_error_right = has_only_error(&capture, error);
-  int failures = unit_test_report(SUBJECT, (exit_code == CONSOLE_FAILURE) && (is_error_right != 0), "the program's help on a full disk");
+  int failures = unit_test_report(SUBJECT, exit_code == CONSOLE_FAILURE && is_error_right != 0, "the program's help on a full disk");
   exit_code = run_on_full_disk(&capture, "help", "list");
   is_error_right = has_only_error(&capture, error);
-  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_FAILURE) && (is_error_right != 0), "'help' and a command on a full disk");
+  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_FAILURE && is_error_right != 0, "'help' and a command on a full disk");
   exit_code = run_on_full_disk(&capture, "list", "--help");
   is_error_right = has_only_error(&capture, error);
-  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_FAILURE) && (is_error_right != 0), "a command's help on a full disk");
+  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_FAILURE && is_error_right != 0, "a command's help on a full disk");
   exit_code = run_on_full_disk(&capture, "--version", NULL);
   is_error_right = has_only_error(&capture, error);
-  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_FAILURE) && (is_error_right != 0), "the version on a full disk");
+  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_FAILURE && is_error_right != 0, "the version on a full disk");
   exit_code = run_on_full_disk(&capture, NULL, NULL);
   is_error_right = has_written(&capture, "", PROGRAM_HELP);
-  failures += unit_test_report(SUBJECT, (exit_code == CONSOLE_INVALID) && (is_error_right != 0), "no arguments on a full disk");
+  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_INVALID && is_error_right != 0, "no arguments on a full disk");
   end_capture(&capture);
   return failures;
 }

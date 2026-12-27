@@ -5,12 +5,10 @@
 
 #include <string.h>
 #include "form.h"
-#include "output.h"
-#include "text.h"
 
 /** {@inheritdoc} */
 struct console_form console_form_of_item(const struct console_item *item) {
-  if (item->is_argument != 0) {
+  if (item->role == CONSOLE_ROLE_ARGUMENT) {
     struct console_form argument = {{"<", item->name, ">", "", ""}};
     return argument;
   }
@@ -26,7 +24,7 @@ struct console_form console_form_of_item(const struct console_item *item) {
 size_t console_form_width(const struct console_form *form) {
   size_t width = 0;
   for (size_t i = 0; i < CONSOLE_FORM_SIZE; i++) {
-    width += console_count_characters(form->parts[i]);
+    width += strlen(form->parts[i]);
   }
   return width;
 }
@@ -34,7 +32,6 @@ size_t console_form_width(const struct console_form *form) {
 /** {@inheritdoc} */
 void console_form_write(FILE *stream, const struct console_form *form) {
   for (size_t i = 0; i < CONSOLE_FORM_SIZE; i++) {
-    size_t length = strlen(form->parts[i]);
-    console_write_text(stream, form->parts[i], length);
+    fputs(form->parts[i], stream);
   }
 }

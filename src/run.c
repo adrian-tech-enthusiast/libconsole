@@ -14,16 +14,6 @@
 #include "text.h"
 
 /**
- * The name of the option that asks for the program's version.
- */
-#define VERSION_NAME "version"
-
-/**
- * That option as the user writes it.
- */
-#define VERSION_OPTION "--" VERSION_NAME
-
-/**
  * Print why the command line is refused, and how to use the command.
  *
  * @param const struct console *console
@@ -103,8 +93,34 @@ static const char *find_closest_first_option(const char *text, size_t length) {
   struct console_closest closest;
   console_closest_start(&closest, text, length);
   console_closest_compare(&closest, CONSOLE_HELP_NAME);
-  console_closest_compare(&closest, VERSION_NAME);
+  console_closest_compare(&closest, CONSOLE_VERSION_NAME);
   return closest.name;
+}
+
+/**
+ * Tell whether an option belongs behind a command: every command has it, or one that the
+ * program describes.
+ *
+ * @param const struct console *console
+ *   The console.
+ * @param const char *text
+ *   The argument that holds the option.
+ * @param size_t length
+ *   The length of its name, with the hyphens.
+ *
+ * @return int
+ *   1 when it does; otherwise 0.
+ */
+static int is_command_option(const struct console *console, const char *text, size_t length) {
+  if (console_is_text(text, length, CONSOLE_QUIET_OPTION) || console_is_text(text, length, CONSOLE_VERBOSE_OPTION)) {
+    return 1;
+  }
+  for (size_t i = 0; i < console->commands.count; i++) {
+    if (console_find_option(console->commands.elements[i], text, length) != NULL) {
+      return 1;
+    }
+  }
+  return 0;
 }
 
 /**
@@ -120,9 +136,13 @@ static const char *find_closest_first_option(const char *text, size_t length) {
  */
 static int refuse_first_option(const struct console *console, const char *text) {
   size_t length = strcspn(text, "=");
-  struct console_refusal refusal = {.kind = CONSOLE_REFUSAL_FLAG_VALUE, .text = text, .text_length = length};
-  // The two that can stand here were answered already, unless they have a value.
-  if (!console_is_text(text, length, CONSOLE_HELP_OPTION) && !console_is_text(text, length, VERSION_OPTION)) {
+  struct console_refusal refusal = {.text = text, .text_length = length};
+  if (console_is_text(text, length, CONSOLE_HELP_OPTION) || console_is_text(text, length, CONSOLE_VERSION_OPTION)) {
+    // Without a value, these two were answered already.
+    refusal.kind = CONSOLE_REFUSAL_FLAG_VALUE;
+  } else if (is_command_option(console, text, length)) {
+    refusal.kind = CONSOLE_REFUSAL_EARLY_OPTION;
+  } else {
     refusal.kind = CONSOLE_REFUSAL_UNKNOWN_OPTION;
     refusal.closest_name = find_closest_first_option(text, length);
   }
@@ -288,10 +308,29 @@ static int finish_output(const struct console *console, int exit_code) {
  *   One of enum console_exit_code.
  */
 static int print_help(const struct console *console, const struct console_command *command) {
+  if (!console_can_print(console)) {
+    return finish_output(console, CONSOLE_SUCCESS);
+  }
   if (command == NULL) {
     console_help_write_program(console->output, console);
   } else {
     console_help_write_command(console->output, command);
+  }
+  return finish_output(console, CONSOLE_SUCCESS);
+}
+
+/**
+ * Print the name and the version of the program as the result of the run.
+ *
+ * @param const struct console *console
+ *   The console.
+ *
+ * @return int
+ *   One of enum console_exit_code.
+ */
+static int print_version(const struct console *console) {
+  if (console_can_print(console)) {
+    console_help_write_version(console->output, console);
   }
   return finish_output(console, CONSOLE_SUCCESS);
 }
@@ -393,9 +432,8 @@ static int answer(struct console *console, char *const *arguments, size_t argume
   if (strcmp(name, CONSOLE_HELP_OPTION) == 0) {
     return print_help(console, NULL);
   }
-  if (strcmp(name, VERSION_OPTION) == 0) {
-    console_help_write_version(console->output, console);
-    return finish_output(console, CONSOLE_SUCCESS);
+  if (strcmp(name, CONSOLE_VERSION_OPTION) == 0) {
+    return print_version(console);
   }
   if (strcmp(name, CONSOLE_HELP_NAME) == 0) {
     return answer_help(console, arguments + 1, argument_count - 1);
