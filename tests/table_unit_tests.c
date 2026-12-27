@@ -8,6 +8,7 @@
 #include <string.h>
 #include <test.h>
 #include "capture.h"
+#include "sample_program.h"
 #include "table_unit_tests.h"
 
 /**
@@ -31,7 +32,7 @@
 #define COMMAND_ERROR "Error: the command 'show': it has a table "
 
 /**
- * A cell, and what the command says that snprintf() gave.
+ * A cell, and which function adds it.
  */
 struct cell {
 
@@ -43,7 +44,7 @@ struct cell {
   const char *text;
 
   /**
-   * The length.
+   * What snprintf() gave, for console_table_add_formatted(); 0 for console_table_add().
    *
    * @var int length.
    */
@@ -125,6 +126,7 @@ static const struct table_case table_cases[] = {
   {"spaces of a cell stay", {"A", "B"}, 2, {{" a ", 0}, {" b ", 0}}, 2, "A    B\n---  ---\n a    b \n", ""},
   {"a % means nothing", {"%s", "%n"}, 2, {{"%d", 2}, {"100 %%", 6}}, 2, "%s  %n\n--  ------\n%d  100 %%\n", ""},
   {"a cell is NULL", {"A", "B"}, 2, {{"1", 1}, {NULL, 0}}, 2, "", COMMAND_ERROR "with a cell that is NULL.\n"},
+  {"a formatted cell is NULL", {"A", "B"}, 2, {{"1", 1}, {NULL, 4}}, 2, "", COMMAND_ERROR "with a cell that is NULL.\n"},
   {"a cell was cut off", {"A", "B"}, 2, {{"1", 2}, {"2", 1}}, 2, "", COMMAND_ERROR "with a cell that was cut off.\n"},
   {"snprintf() failed for a cell", {"A", "B"}, 2, {{"1", -1}, {"2", 1}}, 2, "", COMMAND_ERROR "with a cell that couldn't be written as a text.\n"},
   {"the first of three mistakes counts", {"A", "B"}, 2, {{"1", 1}, {"2", -1}, {NULL, 0}, {"1", 5}, {"1", 1}}, 5, "", COMMAND_ERROR "with a cell that couldn't be written as a text.\n"},
@@ -150,7 +152,12 @@ static const char *const keep_arguments[] = {"keep", NULL};
  */
 static void add_cells(struct console_table *table, const struct table_case *line) {
   for (size_t i = 0; i < line->cell_count; i++) {
-    console_table_add(table, line->cells[i].text, line->cells[i].length);
+    const struct cell *cell = &line->cells[i];
+    if (cell->length == 0) {
+      console_table_add(table, cell->text);
+    } else {
+      console_table_add_formatted(table, cell->text, cell->length);
+    }
   }
 }
 
@@ -187,7 +194,7 @@ static int check_tables(void) {
   const char *const arguments[] = {"show", NULL};
   const struct table_case *line = NULL;
   struct capture capture;
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   start_capture(&capture, SUBJECT, console);
   // The run reports a command that can't be added.
   (void)console_add_command(console, "show", "prints a table", run_show, &line);
@@ -222,14 +229,14 @@ static int run_grow(struct console *console, const struct console_input *input, 
   const char *const other_header[] = {"Other"};
   struct console_table *table = console_table_create(console, header, 2);
   struct console_table *other_table = console_table_create(console, other_header, 1);
-  console_table_add(table, "sea", 3);
-  console_table_add(other_table, "sea", 3);
+  console_table_add(table, "sea");
+  console_table_add(other_table, "sea");
   console_table_print(table);
-  console_table_add(table, "1", 1);
+  console_table_add(table, "1");
   console_table_print(table);
   console_table_print(other_table);
-  console_table_add(table, "a long name", 0);
-  console_table_add(table, "2", 1);
+  console_table_add(table, "a long name");
+  console_table_add_formatted(table, "2", 1);
   console_table_print(table);
   console_table_destroy(table);
   console_table_destroy(other_table);
@@ -256,8 +263,8 @@ static int run_copy(struct console *console, const struct console_input *input, 
   char cell[] = "sea";
   const char *header[] = {name, "Size"};
   struct console_table *table = console_table_create(console, header, 2);
-  console_table_add(table, cell, 3);
-  console_table_add(table, "1", 1);
+  console_table_add_formatted(table, cell, 3);
+  console_table_add(table, "1");
   name[0] = 'X';
   cell[0] = 'X';
   header[1] = NULL;
@@ -284,10 +291,10 @@ static int run_keep(struct console *console, const struct console_input *input, 
   (void)context;
   const char *const header[] = {"A", "B"};
   struct console_table *table = console_table_create(console, header, 2);
-  console_table_add(table, NULL, 0);
+  console_table_add(table, NULL);
   console_table_destroy(table);
   table = console_table_create(console, header, 2);
-  console_table_add(table, "1", 1);
+  console_table_add(table, "1");
   console_table_destroy(table);
   return CONSOLE_SUCCESS;
 }
@@ -299,7 +306,7 @@ static int run_keep(struct console *console, const struct console_input *input, 
  *   The program.
  */
 static struct console *create_program(void) {
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   // The run reports a command that can't be added.
   (void)console_add_command(console, "grow", "prints a table that grows", run_grow, NULL);
   (void)console_add_command(console, "copy", "prints a table whose texts change", run_copy, NULL);
@@ -353,7 +360,8 @@ static int check_missing_tables(void) {
   failures += check_run(&capture, keep_arguments, &expected, "the program reports the missing header");
   end_capture(&capture);
   // These return only when NULL is taken for nothing to do.
-  console_table_add(NULL, "1", 1);
+  console_table_add(NULL, "1");
+  console_table_add_formatted(NULL, "1", 1);
   console_table_print(NULL);
   console_table_destroy(NULL);
   failures += unit_test_report(SUBJECT, 1, "the table is NULL");
@@ -373,12 +381,12 @@ static int check_outside_command(void) {
   struct console *console = create_program();
   start_capture(&capture, SUBJECT, console);
   struct console_table *table = console_table_create(console, header, 2);
-  console_table_add(table, "1", 1);
-  console_table_add(table, "2", 1);
+  console_table_add(table, "1");
+  console_table_add(table, "2");
   // Printing only reads the table, so a pointer to const has to do.
   const struct console_table *const_table = table;
   console_table_print(const_table);
-  console_table_add(table, "3", 1);
+  console_table_add(table, "3");
   console_table_print(const_table);
   console_table_destroy(table);
   const struct expected_run expected = {.results = "A  B\n-  -\n1  2\n", .error = "the program has a table with a row of 1 cell, and 2 columns."};

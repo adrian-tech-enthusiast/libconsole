@@ -12,6 +12,7 @@
 #include "../src/structs.h"
 #include "capture.h"
 #include "messages_unit_tests.h"
+#include "sample_program.h"
 
 /**
  * The function that these tests check.
@@ -253,7 +254,7 @@ static int run_talk(struct console *console, const struct console_input *input, 
     int length = snprintf(text, sizeof(text), "message %d", level);
     logger_log_formatted((enum logger_level)level, "talk", text, length);
   }
-  console_print(console, "done.", 0);
+  console_print(console, "done.");
   return CONSOLE_SUCCESS;
 }
 
@@ -273,7 +274,7 @@ static int run_talk(struct console *console, const struct console_input *input, 
 static int run_fail(struct console *console, const struct console_input *input, void *context) {
   (void)input;
   (void)context;
-  console_print(console, NULL, 0);
+  console_print(console, NULL);
   return CONSOLE_SUCCESS;
 }
 
@@ -328,7 +329,7 @@ static int run_outer(struct console *console, const struct console_input *input,
  *   The program, which console_destroy() frees.
  */
 static struct console *create_program(struct message_record *record) {
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   struct console_command *talk = console_add_command(console, "talk", "sends messages", run_talk, record);
   console_add_argument(talk, &(struct console_argument){.name = "word", .description = "a word", .use = CONSOLE_OPTIONAL});
   // The run reports a command that can't be added.
@@ -562,7 +563,7 @@ static int check_outside_command(void) {
  *   The number of checks that failed.
  */
 static int check_screen_off(void) {
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   if (console == NULL) {
     return unit_test_report("console_screen_set()", 0, "a console for the screen");
   }

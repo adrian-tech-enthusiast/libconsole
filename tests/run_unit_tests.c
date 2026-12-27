@@ -381,7 +381,7 @@ static int check_empty_programs(void) {
   int exit_code = console_run(NULL, 0, NULL);
   int failures = unit_test_report(SUBJECT, exit_code == CONSOLE_FAILURE, "the console is NULL");
   struct capture capture;
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   start_capture(&capture, SUBJECT, console);
   failures += check_run(&capture, list_arguments, &expected, "the program has no commands");
   end_capture(&capture);
@@ -501,7 +501,7 @@ static int check_many_arguments(void) {
     argv[i + 2] = names[i];
   }
   int right_count = 0;
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   struct console_command *count = console_add_command(console, "count", "counts photos", count_photos, &right_count);
   console_add_argument(count, &(struct console_argument){.name = "photo", .description = "the photos", .use = CONSOLE_REPEATED});
   int exit_code = console_run(console, PHOTO_COUNT + 2, argv);

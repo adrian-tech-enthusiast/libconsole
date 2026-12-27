@@ -114,7 +114,7 @@ static enum allocator_job_result find_job_result(const struct capture *capture, 
  */
 static enum allocator_job_result create_console(void *context) {
   (void)context;
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   if (console == NULL) {
     return ALLOCATOR_JOB_FAILED;
   }
@@ -162,8 +162,8 @@ static void print_rows(struct console *console) {
   const char *const header[] = {"A", "B"};
   struct console_table *table = console_table_create(console, header, 2);
   for (size_t i = 0; i < TABLE_ROW_COUNT; i++) {
-    console_table_add(table, "1", 1);
-    console_table_add(table, "", 0);
+    console_table_add(table, "1");
+    console_table_add_formatted(table, "", 0);
   }
   console_table_print(table);
   console_table_destroy(table);
@@ -181,7 +181,7 @@ static void print_rows(struct console *console) {
  */
 static enum allocator_job_result print_table(void *context) {
   (void)context;
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   if (console == NULL) {
     return ALLOCATOR_JOB_FAILED;
   }
@@ -326,14 +326,14 @@ static int check_help_without_memory(void) {
 /** {@inheritdoc} */
 int run_allocation_unit_tests(void) {
   // A console takes three blocks: itself, and a copy of each of its texts. The program has
-  // 81 with its commands and options, and its run takes three more. In Spanish, each
+  // 83 with its commands and options, and its run takes three more. In Spanish, each
   // decimal number is copied to change its point into a comma: here the default of an
   // option, and the value in the command line. The table takes itself, the widths, a copy
   // of each of its 20 cells, and its list twice, because a new list has room for 16.
   static const struct allocating_job jobs[] = {
     {"console_create()", "a console", create_console, 3, "C"},
-    {SUBJECT, "a program is described and run", describe_and_run, 84, "C"},
-    {SUBJECT, "a program is described and run in Spanish", describe_and_run, 86, "es_ES.utf8"},
+    {SUBJECT, "a program is described and run", describe_and_run, 86, "C"},
+    {SUBJECT, "a program is described and run in Spanish", describe_and_run, 88, "es_ES.utf8"},
     {"console_table_print()", "a table is made and printed", print_table, 27, "C"}
   };
   int failures = 0;

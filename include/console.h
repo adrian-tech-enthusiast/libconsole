@@ -8,14 +8,15 @@
  * command line, writes the help, and gives every error one shape.
  *
  * The functions that describe return no error. The first mistake is kept, and
- * console_run() reports it whichever command is asked for.
+ * console_run() reports it whichever command is asked for. A wrong name in .needs is
+ * found by the run itself, so every other mistake comes before it.
  *
  * Every text given to a function that describes is copied. One thread at a time
  * uses a console.
  *
- * Results go to stdout, with console_print(). Messages go through liblogger, with
- * logger_log(), and console_run() shows them on stderr while a command runs. So
- * those of every library that the command uses are shown too.
+ * Results go to stdout, with console_print() and console_print_formatted(). Messages go
+ * through liblogger, with logger_log(), and console_run() shows them on stderr while a
+ * command runs. So those of every library that the command uses are shown too.
  *
  * A program has one console. A command that runs a command of another console shows
  * each message twice.
@@ -109,14 +110,39 @@ enum console_use {
 };
 
 /**
- * An option that takes a value, as a program describes it. The library copies the texts.
+ * A program, as it describes itself. The library copies the texts.
  *
- *   static const struct console_option folder = {
- *     .name = "out",
- *     .value_name = "dir",
- *     .description = "where the copies go",
- *     .use = CONSOLE_REQUIRED,
+ *   static const struct console_program program = {.name = "photos", .version = "1.2.0"};
+ */
+struct console_program {
+
+  /**
+   * Its name. Not empty.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * Its version. Not empty.
+   *
+   * @var const char *version.
+   */
+  const char *version;
+};
+
+/**
+ * An option, as a program describes it. The library copies the texts.
+ *
+ *   static const struct console_option quality = {
+ *     .name = "quality",
+ *     .value_name = "x",
+ *     .description = "how much detail is kept",
+ *     .default_value = "0.9",
  *   };
+ *
+ * A flag takes no value. So it has only a name, a description and an option that it
+ * needs, and everything else is a mistake.
  */
 struct console_option {
 
@@ -149,6 +175,26 @@ struct console_option {
    * @var enum console_use use.
    */
   enum console_use use;
+
+  /**
+   * Its value when the user gives none; NULL for no default. It is written and checked as
+   * a value of the user is. Only an option that is CONSOLE_OPTIONAL can have one.
+   *
+   * @var const char *default_value.
+   */
+  const char *default_value;
+
+  /**
+   * The name of another option of the command, without its two hyphens; NULL for none.
+   * When the user gives this option and not the other one, the command line is refused.
+   * A default isn't given by the user: this option needs nothing when it only has its
+   * default, and the other one isn't there when it only has its own.
+   *
+   * The other option can be described later. An argument can't be needed.
+   *
+   * @var const char *needs.
+   */
+  const char *needs;
 };
 
 /**
@@ -177,10 +223,20 @@ struct console_argument {
    * @var enum console_use use.
    */
   enum console_use use;
+
+  /**
+   * Its value when the user gives none, as for an option; NULL for no default.
+   *
+   * @var const char *default_value.
+   */
+  const char *default_value;
 };
 
 /**
  * The work of one command. It starts only when the whole command line is right.
+ *
+ * It returns, and doesn't call exit(): the end of the run looks whether all results could
+ * be written, and after an exit() nobody does.
  *
  * @param struct console *console
  *   The console.
@@ -191,6 +247,8 @@ struct console_argument {
  *
  * @return int
  *   One of enum console_exit_code. Any other number counts as CONSOLE_FAILURE.
+ *   CONSOLE_FAILURE says that the work wasn't done. The library adds nothing to it, so
+ *   the function sends the reason before that, as an error.
  *   CONSOLE_INVALID says that the values are wrong, such as two that don't fit
  *   together. The library then prints how to use the command, and the function
  *   sends the reason before that, as an error.
@@ -203,15 +261,13 @@ typedef int (*console_command_function)(struct console *console, const struct co
  * A name or a version that is missing is a mistake of the description, so console_run()
  * reports it.
  *
- * @param const char *name
- *   The program's name. Not empty.
- * @param const char *version
- *   The program's version. Not empty.
+ * @param const struct console_program *program
+ *   The program. NULL is a program without a name.
  *
  * @return struct console*
  *   The console, which console_destroy() frees; NULL when there is no memory left.
  */
-struct console *console_create(const char *name, const char *version);
+struct console *console_create(const struct console_program *program);
 
 /**
  * Free a console and everything described in it.
@@ -257,12 +313,11 @@ struct console_command *console_add_command(struct console *console, const char 
  *
  * @param struct console_command *command
  *   The command.
- * @param const char *name
- *   The option's name, without its two hyphens.
- * @param const char *description
- *   What it does, in one line.
+ * @param const struct console_option *flag
+ *   The flag. Its .value_name and .default_value are NULL, and its .use is
+ *   CONSOLE_OPTIONAL: that is what they are when they are left out.
  */
-void console_add_flag(struct console_command *command, const char *name, const char *description);
+void console_add_flag(struct console_command *command, const struct console_option *flag);
 
 /**
  * Describe an option whose value is a text that isn't empty, such as
@@ -358,35 +413,6 @@ void console_add_argument(struct console_command *command, const struct console_
 void console_add_choice_argument(struct console_command *command, const struct console_argument *argument, const char *const *choices, size_t choice_count);
 
 /**
- * Give an option or an argument a value for when the user gives none.
- *
- * @param struct console_command *command
- *   The command.
- * @param const char *name
- *   An option or argument that is described already and is CONSOLE_OPTIONAL. A
- *   flag has no default.
- * @param const char *value
- *   The value, as the user would write it. It is checked in the same way. When
- *   a default is given again, the last one counts.
- */
-void console_set_default(struct console_command *command, const char *name, const char *value);
-
-/**
- * Refuse an option when another one isn't given with it.
- *
- * Given means given by the user. An option that only has its default needs
- * nothing, and a default isn't enough for an option that is needed.
- *
- * @param struct console_command *command
- *   The command.
- * @param const char *name
- *   The option, described already. It can need one other.
- * @param const char *needed_name
- *   The option it needs, described already.
- */
-void console_set_need(struct console_command *command, const char *name, const char *needed_name);
-
-/**
  * Read the command line, and run the command it asks for.
  *
  * The first argument is the command. Everything is checked before it runs, and
@@ -402,8 +428,10 @@ void console_set_need(struct console_command *command, const char *name, const c
  * "help" and "--help" print the commands of the program, "help" and a command or
  * "--help" after it print what the command takes, and "--version" prints the
  * program's name and version, as in sections 4.8.1 and 4.8.2 of the GNU Coding
- * Standards. Without any argument, the commands are printed on
- * stderr and the command line counts as refused.
+ * Standards. What follows "--help" or "--version" in the place of a command is ignored,
+ * as those sections ask. "help" is a command, and refuses a word that it doesn't know.
+ * Without any argument, the commands are printed on stderr and the command line counts as
+ * refused.
  *
  * While a command runs, the messages of liblogger are shown on stderr: errors,
  * warnings and notices. With --quiet, only errors are, and what is more important;
@@ -448,7 +476,9 @@ int console_run(struct console *console, int argc, char **argv);
  *
  * In this function and the six below, a name that the command doesn't have, or a
  * value of another kind, is a mistake of the program: the function prints an
- * error and gives 0 or NULL, and console_run() ends in CONSOLE_FAILURE.
+ * error and gives 0 or NULL, and console_run() ends in CONSOLE_FAILURE. NULL in place of
+ * the input gives 0 or NULL too, but in silence: without it there is no console that could
+ * report it.
  *
  * @param const struct console_input *input
  *   The input.
@@ -548,15 +578,10 @@ double console_input_decimal_at(const struct console_input *input, const char *n
 /**
  * Print one line of results to stdout. The library ends it with a line break.
  *
- * The command builds the text with snprintf(), and hands over what that gave:
- *
- *   int length = snprintf(text, sizeof(text), "%zu photos.", photo_count);
- *   console_print(console, text, length);
- *
- * The bytes are printed as they are, and a % means nothing here. A text that isn't
- * whole is never printed as a result: an error takes its place, and while a command
- * runs, console_run() ends in CONSOLE_FAILURE. Before a run and after it, there is
- * only the error, and the program decides how it ends.
+ * The bytes are printed as they are, and a % means nothing here. A text that is NULL is
+ * never printed as a result: an error takes its place, and while a command runs,
+ * console_run() ends in CONSOLE_FAILURE. Before a run and after it, there is only the
+ * error, and the program decides how it ends.
  *
  * After a write to stdout that failed, nothing more is printed there, because the next
  * result would stand right behind half a line. The run reports it at its end. rewind()
@@ -566,12 +591,29 @@ double console_input_decimal_at(const struct console_input *input, const char *n
  *   The console; NULL does nothing.
  * @param const char *text
  *   The line.
- * @param int length
- *   What snprintf() gave: when it is larger than the length of the text, the text
- *   was cut off, and when it is negative, snprintf() failed. 0 for a text that
- *   wasn't built with snprintf().
  */
-void console_print(struct console *console, const char *text, int length);
+void console_print(struct console *console, const char *text);
+
+/**
+ * Print one line of results that snprintf() built. The command hands over what snprintf()
+ * gave, and doesn't have to check it:
+ *
+ *   int length = snprintf(text, sizeof(text), "%zu photos.", photo_count);
+ *   console_print_formatted(console, text, length);
+ *
+ * It does the same as console_print(). A text that isn't whole is never printed either: an
+ * error takes its place, as for one that is NULL.
+ *
+ * @param struct console *console
+ *   The console; NULL does nothing.
+ * @param const char *text
+ *   The line.
+ * @param int length
+ *   What snprintf() gave, and nothing else: it isn't the size of the text's array.
+ *   When it is larger than the length of the text, the text was cut off. When it is
+ *   negative, snprintf() failed, and nobody reads the text.
+ */
+void console_print_formatted(struct console *console, const char *text, int length);
 
 /**
  * Start a table. Every function below takes the NULL of a table that couldn't be
@@ -601,10 +643,20 @@ struct console_table *console_table_create(struct console *console, const char *
  *   or of two, is printed as a space, so that a row stays one line. A column counts one
  *   place for each character of UTF-8 (RFC 3629, section 3), also for a letter that
  *   is wider on the screen.
- * @param int length
- *   What snprintf() gave, as for console_print().
  */
-void console_table_add(struct console_table *table, const char *text, int length);
+void console_table_add(struct console_table *table, const char *text);
+
+/**
+ * Add the next cell, whose text snprintf() built.
+ *
+ * @param struct console_table *table
+ *   The table.
+ * @param const char *text
+ *   The cell, as for console_table_add().
+ * @param int length
+ *   What snprintf() gave, and nothing else, as for console_print_formatted().
+ */
+void console_table_add_formatted(struct console_table *table, const char *text, int length);
 
 /**
  * Print a table to stdout: the header, a line under it, and the rows, in columns

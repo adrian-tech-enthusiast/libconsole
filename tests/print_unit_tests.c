@@ -10,11 +10,13 @@
 #include <test.h>
 #include "capture.h"
 #include "print_unit_tests.h"
+#include "sample_program.h"
 
 /**
- * The function that these tests check.
+ * The functions that these tests check.
  */
 #define SUBJECT "console_print()"
+#define FORMATTED_SUBJECT "console_print_formatted()"
 
 /**
  * The length of the longest result here.
@@ -41,7 +43,8 @@ struct print_case {
   const char *text;
 
   /**
-   * What the command says that snprintf() gave.
+   * What the command says that snprintf() gave, for console_print_formatted().
+   * console_print() takes none.
    *
    * @var int length.
    */
@@ -76,7 +79,14 @@ struct print_order {
   const char *text;
 
   /**
-   * What it says that snprintf() gave.
+   * 1 when it calls console_print_formatted(), and 0 when it calls console_print().
+   *
+   * @var int is_formatted.
+   */
+  int is_formatted;
+
+  /**
+   * What it says that snprintf() gave, for console_print_formatted().
    *
    * @var int length.
    */
@@ -98,21 +108,31 @@ struct print_order {
 };
 
 /**
- * The texts.
+ * The texts for console_print().
  */
-static const struct print_case print_cases[] = {
-  {"a line", "3 photos.", 9, "3 photos.\n", ""},
-  {"a text that wasn't built with snprintf()", "3 photos.", 0, "3 photos.\n", ""},
+static const struct print_case plain_cases[] = {
+  {.name = "a line", .text = "3 photos.", .results = "3 photos.\n", .errors = ""},
+  {.name = "an empty line", .text = "", .results = "\n", .errors = ""},
+  {.name = "a % means nothing", .text = "100 % %s %n %% %d", .results = "100 % %s %n %% %d\n", .errors = ""},
+  {.name = "every byte is printed as it is", .text = "a\tb\nc\x1B[m caf\xC3\xA9 \xFF", .results = "a\tb\nc\x1B[m caf\xC3\xA9 \xFF\n", .errors = ""},
+  {.name = "the text is NULL", .text = NULL, .results = "", .errors = "Error: the command 'print': it printed a result that is NULL.\n"},
+};
+
+/**
+ * The texts for console_print_formatted().
+ */
+static const struct print_case formatted_cases[] = {
+  {"a whole line", "3 photos.", 9, "3 photos.\n", ""},
   {"a text that is longer than the program says", "3 photos.", 8, "3 photos.\n", ""},
-  {"an empty line", "", 0, "\n", ""},
-  {"a % means nothing", "100 % %s %n %% %d", 17, "100 % %s %n %% %d\n", ""},
-  {"every byte is printed as it is", "a\tb\nc\x1B[m caf\xC3\xA9 \xFF", 15, "a\tb\nc\x1B[m caf\xC3\xA9 \xFF\n", ""},
+  {"an empty line from snprintf()", "", 0, "\n", ""},
+  {"a % in the text means nothing", "100 % %s %n %% %d", 17, "100 % %s %n %% %d\n", ""},
+  {"every byte is printed as snprintf() wrote it", "a\tb\nc\x1B[m caf\xC3\xA9 \xFF", 15, "a\tb\nc\x1B[m caf\xC3\xA9 \xFF\n", ""},
   {"one byte is missing", "3 photos.", 10, "", "Error: the command 'print': it printed a result that was cut off.\n"},
   {"nothing is left of the text", "", 1, "", "Error: the command 'print': it printed a result that was cut off.\n"},
   {"snprintf() failed", "3 photos.", -1, "", "Error: the command 'print': it printed a result that couldn't be written as a text.\n"},
   {"the smallest number", "", INT_MIN, "", "Error: the command 'print': it printed a result that couldn't be written as a text.\n"},
-  {"the text is NULL", NULL, 0, "", "Error: the command 'print': it printed a result that is NULL.\n"},
-  {"the text is NULL, with a length", NULL, 5, "", "Error: the command 'print': it printed a result that is NULL.\n"},
+  {"a formatted text is NULL", NULL, 0, "", "Error: the command 'print': it printed a result that is NULL.\n"},
+  {"a formatted text is NULL, with a length", NULL, 5, "", "Error: the command 'print': it printed a result that is NULL.\n"},
 };
 
 /**
@@ -137,11 +157,15 @@ static int run_print(struct console *console, const struct console_input *input,
   const struct print_order *order = context;
   (void)input;
   if (order->has_neighbors != 0) {
-    console_print(console, "first", 5);
+    console_print(console, "first");
   }
-  console_print(console, order->text, order->length);
+  if (order->is_formatted != 0) {
+    console_print_formatted(console, order->text, order->length);
+  } else {
+    console_print(console, order->text);
+  }
   if (order->has_neighbors != 0) {
-    console_print(console, "last", 4);
+    console_print(console, "last");
   }
   return order->exit_code;
 }
@@ -156,7 +180,7 @@ static int run_print(struct console *console, const struct console_input *input,
  *   The program, which console_destroy() frees.
  */
 static struct console *create_program(struct print_order *order) {
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   // The run reports a command that can't be added.
   (void)console_add_command(console, "print", "prints a line", run_print, order);
   return console;
@@ -168,7 +192,7 @@ static struct console *create_program(struct print_order *order) {
  * @param struct capture *capture
  *   The capture of the program.
  * @param struct print_order *order
- *   What the program's command does.
+ *   What the program's command does. It says which function prints the text.
  * @param const struct print_case *line
  *   The text.
  *
@@ -178,7 +202,9 @@ static struct console *create_program(struct print_order *order) {
 static int check_text(struct capture *capture, struct print_order *order, const struct print_case *line) {
   struct expected_run expected = {.results = line->results, .errors = line->errors};
   expected.exit_code = (line->errors[0] == '\0') ? CONSOLE_SUCCESS : CONSOLE_FAILURE;
-  *order = (struct print_order){.text = line->text, .length = line->length, .exit_code = CONSOLE_SUCCESS};
+  order->text = line->text;
+  order->length = line->length;
+  order->has_neighbors = 0;
   int failures = check_run(capture, print_arguments, &expected, line->name);
 
   char results[128];
@@ -190,19 +216,23 @@ static int check_text(struct capture *capture, struct print_order *order, const 
 }
 
 /**
- * Print each text of the table.
+ * Print each text of both tables, with the function that it is for.
  *
  * @return int
  *   The number of checks that failed.
  */
 static int check_texts(void) {
-  struct print_order order = {.exit_code = CONSOLE_SUCCESS};
+  struct print_order order = {.is_formatted = 0, .exit_code = CONSOLE_SUCCESS};
   struct capture capture;
   struct console *console = create_program(&order);
   start_capture(&capture, SUBJECT, console);
   int failures = 0;
-  for (size_t i = 0; i < sizeof(print_cases) / sizeof(print_cases[0]); i++) {
-    failures += check_text(&capture, &order, &print_cases[i]);
+  for (size_t i = 0; i < sizeof(plain_cases) / sizeof(plain_cases[0]); i++) {
+    failures += check_text(&capture, &order, &plain_cases[i]);
+  }
+  order.is_formatted = 1;
+  for (size_t i = 0; i < sizeof(formatted_cases) / sizeof(formatted_cases[0]); i++) {
+    failures += check_text(&capture, &order, &formatted_cases[i]);
   }
   end_capture(&capture);
   return failures;
@@ -215,16 +245,18 @@ static int check_texts(void) {
  *   The number of checks that failed.
  */
 static int check_outside_command(void) {
-  // This returns only when NULL is taken for nothing to do.
-  console_print(NULL, "3 photos.", 9);
+  // These two return only when NULL is taken for nothing to do.
+  console_print(NULL, "3 photos.");
   int failures = unit_test_report(SUBJECT, 1, "the console is NULL");
+  console_print_formatted(NULL, "3 photos.", 9);
+  failures += unit_test_report(FORMATTED_SUBJECT, 1, "the console is NULL for a formatted text");
 
-  struct print_order order = {.text = "3 photos.", .length = 9, .exit_code = CONSOLE_SUCCESS};
+  struct print_order order = {.text = "3 photos.", .exit_code = CONSOLE_SUCCESS};
   struct capture capture;
   struct console *console = create_program(&order);
   start_capture(&capture, SUBJECT, console);
-  console_print(console, "before", 6);
-  console_print(console, NULL, 0);
+  console_print_formatted(console, "before", 6);
+  console_print(console, NULL);
   const struct expected_run expected = {.results = "before\n3 photos.\n", .error = "the program printed a result that is NULL."};
   failures += check_run(&capture, print_arguments, &expected, "before a run: a mistake there doesn't belong to the command");
   end_capture(&capture);
@@ -241,7 +273,7 @@ static int check_full_disk(void) {
   const struct expected_run expected = {.exit_code = CONSOLE_FAILURE, .error = "the results can't be written."};
   static char text[LONG_LENGTH + 1];
   memset(text, 'x', LONG_LENGTH);
-  struct print_order order = {.text = text, .length = LONG_LENGTH, .exit_code = CONSOLE_SUCCESS};
+  struct print_order order = {.text = text, .is_formatted = 1, .length = LONG_LENGTH, .exit_code = CONSOLE_SUCCESS};
   struct capture capture;
   struct console *console = create_program(&order);
   start_capture(&capture, SUBJECT, console);
@@ -267,7 +299,7 @@ static int check_long_text(void) {
   const struct expected_run expected = {.exit_code = CONSOLE_SUCCESS};
   static char text[LONG_LENGTH + 2];
   memset(text, 'x', LONG_LENGTH);
-  struct print_order order = {.text = text, .length = LONG_LENGTH, .exit_code = CONSOLE_SUCCESS};
+  struct print_order order = {.text = text, .is_formatted = 1, .length = LONG_LENGTH, .exit_code = CONSOLE_SUCCESS};
   struct capture capture;
   struct console *console = create_program(&order);
   start_capture(&capture, SUBJECT, console);

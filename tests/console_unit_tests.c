@@ -11,6 +11,7 @@
 #include "../src/structs.h"
 #include "capture.h"
 #include "console_unit_tests.h"
+#include "sample_program.h"
 
 /**
  * The function that these tests check.
@@ -71,7 +72,8 @@ static const struct mistake_case mistake_cases[] = {
 static int check_copies(void) {
   char name[] = "photos";
   char version[] = "1.2.0";
-  struct console *console = console_create(name, version);
+  const struct console_program program = {.name = name, .version = version};
+  struct console *console = console_create(&program);
   if (console == NULL) {
     return unit_test_report(SUBJECT, 0, "a console is created");
   }
@@ -91,7 +93,7 @@ static int check_copies(void) {
  *   The number of checks that failed.
  */
 static int check_streams(void) {
-  struct console *console = console_create("photos", "1.2.0");
+  struct console *console = create_photos_console();
   if (console == NULL) {
     return unit_test_report(SUBJECT, 0, "a console is created");
   }
@@ -104,20 +106,24 @@ static int check_streams(void) {
 }
 
 /**
- * Check that a text that is missing is a mistake, which every run reports: also after more
- * was described, for the help and for the version.
+ * Check that a program with a text that is missing is a mistake, which every run reports:
+ * also after more was described, for the help and for the version.
  *
- * @param const struct mistake_case *line
- *   The texts.
+ * @param const struct console_program *program
+ *   The program, or NULL.
+ * @param const char *error
+ *   What each run reports.
+ * @param const char *description
+ *   What is wrong.
  *
  * @return int
  *   The number of checks that failed.
  */
-static int check_mistake(const struct mistake_case *line) {
+static int check_mistake(const struct console_program *program, const char *error, const char *description) {
   const char *const lines[][2] = {{"show", NULL}, {"--help", NULL}, {"--version", NULL}, {NULL}};
-  const struct expected_run expected = {.exit_code = CONSOLE_FAILURE, .error = line->error};
+  const struct expected_run expected = {.exit_code = CONSOLE_FAILURE, .error = error};
   struct capture capture;
-  struct console *console = console_create(line->name, line->version);
+  struct console *console = console_create(program);
   start_capture(&capture, SUBJECT, console);
   // The run reports a command that can't be added.
   (void)console_add_command(console, "show", "does nothing", NULL, NULL);
@@ -126,7 +132,7 @@ static int check_mistake(const struct mistake_case *line) {
     right_count += run_and_compare(&capture, lines[i], &expected);
   }
   end_capture(&capture);
-  return unit_test_report(SUBJECT, console != NULL && right_count == 4, line->description);
+  return unit_test_report(SUBJECT, console != NULL && right_count == 4, description);
 }
 
 /** {@inheritdoc} */
@@ -134,8 +140,11 @@ int run_console_unit_tests(void) {
   int failures = check_copies();
   failures += check_streams();
   for (size_t i = 0; i < sizeof(mistake_cases) / sizeof(mistake_cases[0]); i++) {
-    failures += check_mistake(&mistake_cases[i]);
+    const struct mistake_case *line = &mistake_cases[i];
+    const struct console_program program = {.name = line->name, .version = line->version};
+    failures += check_mistake(&program, line->error, line->description);
   }
+  failures += check_mistake(NULL, "the program has no name.", "the program is NULL");
   // This returns only when NULL is taken for nothing to free.
   console_destroy(NULL);
   failures += unit_test_report(SUBJECT, 1, "destroying NULL does nothing");

@@ -102,6 +102,17 @@ void console_fail_command(struct console *console, const char *error);
 void console_report_mistake(struct console *console, const char *mistake);
 
 /**
+ * Check a text that the program gives.
+ *
+ * @param const char *text
+ *   The text, or NULL.
+ *
+ * @return const char*
+ *   NULL when it is there; otherwise what is wrong: "that is NULL".
+ */
+const char *console_find_text_problem(const char *text);
+
+/**
  * Check a text that the program gives with the result of snprintf().
  *
  * @param const char *text
@@ -113,6 +124,6 @@ void console_report_mistake(struct console *console, const char *mistake);
  *   NULL when the text is whole; otherwise what is wrong, such as "that was cut
  *   off".
  */
-const char *console_find_text_problem(const char *text, int length);
+const char *console_find_formatted_problem(const char *text, int length);
 
 #endif // OUTPUT_H

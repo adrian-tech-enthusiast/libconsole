@@ -51,6 +51,16 @@ struct console_item *console_find_item(const struct console_command *command, co
 const struct console_item *console_find_option(const struct console_command *command, const char *text, size_t length);
 
 /**
+ * Connect each option with the one that it needs. An option can need one that is described
+ * after it, so this waits for the run, when everything is described. A need that is wrong
+ * is kept as the mistake of the description, unless there is one already.
+ *
+ * @param struct console *console
+ *   The console.
+ */
+void console_connect_needs(struct console *console);
+
+/**
  * Tell whether an option or argument must be given.
  *
  * @param enum console_use use
