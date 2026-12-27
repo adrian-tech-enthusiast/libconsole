@@ -58,4 +58,16 @@ int console_is_text(const char *text, size_t length, const char *expected);
  */
 size_t console_count_characters(const char *text);
 
+/**
+ * Tell whether an argument of the command line looks like an option.
+ *
+ * @param const char *argument
+ *   The argument.
+ *
+ * @return int
+ *   1 when it begins with a hyphen. 0 for a hyphen alone: many programs take it for
+ *   stdin (POSIX, section 12.2, guideline 13).
+ */
+int console_is_option(const char *argument);
+
 #endif // TEXT_H

@@ -1,3 +1,8 @@
+/**
+ * @file output.c
+ * @brief Write results and errors, and report what a program did wrong.
+ */
+
 #include <string.h>
 #include "output.h"
 #include "structs.h"
@@ -29,7 +34,7 @@ void console_set_streams(struct console *console, FILE *output, FILE *error_outp
 void console_write_text(FILE *stream, const char *text, size_t length) {
   for (size_t i = 0; i < length; i++) {
     unsigned char character = (unsigned char)text[i];
-    int is_control = (character < FIRST_PRINTABLE) || (character == DELETE_CHARACTER);
+    int is_control = character < FIRST_PRINTABLE || character == DELETE_CHARACTER;
     fputc((is_control != 0) ? ' ' : character, stream);
   }
 }

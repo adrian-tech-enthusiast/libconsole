@@ -1,3 +1,8 @@
+/**
+ * @file run.c
+ * @brief Read a command line, and do what it asks for.
+ */
+
 #include <string.h>
 #include "closest.h"
 #include "describe.h"
@@ -41,6 +46,30 @@ static int refuse(const struct console *console, const struct console_command *c
 }
 
 /**
+ * Find the command that the user probably meant.
+ *
+ * @param const struct console *console
+ *   The console.
+ * @param const char *name
+ *   What the user wrote.
+ * @param size_t length
+ *   The number of its bytes.
+ *
+ * @return const char*
+ *   The command's name; NULL when none is close.
+ */
+static const char *find_closest_command(const struct console *console, const char *name, size_t length) {
+  struct console_closest closest;
+  console_closest_start(&closest, name, length);
+  for (size_t i = 0; i < console->commands.count; i++) {
+    const struct console_command *command = console->commands.elements[i];
+    console_closest_compare(&closest, command->name);
+  }
+  console_closest_compare(&closest, CONSOLE_HELP_NAME);
+  return closest.name;
+}
+
+/**
  * Refuse a command that the program doesn't have.
  *
  * @param const struct console *console
@@ -53,15 +82,29 @@ static int refuse(const struct console *console, const struct console_command *c
  */
 static int refuse_command(const struct console *console, const char *name) {
   size_t length = strlen(name);
-  struct console_closest closest;
-  console_closest_start(&closest, name, length);
-  for (size_t i = 0; i < console->commands.count; i++) {
-    const struct console_command *command = console->commands.elements[i];
-    console_closest_compare(&closest, command->name);
-  }
-  console_closest_compare(&closest, CONSOLE_HELP_NAME);
-  struct console_refusal refusal = {.kind = CONSOLE_REFUSAL_UNKNOWN_COMMAND, .text = name, .text_length = length, .closest_name = closest.name};
+  struct console_refusal refusal = {.kind = CONSOLE_REFUSAL_UNKNOWN_COMMAND, .text = name, .text_length = length};
+  refusal.closest_name = find_closest_command(console, name, length);
   return refuse(console, NULL, &refusal);
+}
+
+/**
+ * Find the option that the user probably meant in the place of the command. Only two can
+ * stand there.
+ *
+ * @param const char *text
+ *   What the user wrote, with the hyphens.
+ * @param size_t length
+ *   The number of its bytes.
+ *
+ * @return const char*
+ *   The name without hyphens; NULL when none is close.
+ */
+static const char *find_closest_first_option(const char *text, size_t length) {
+  struct console_closest closest;
+  console_closest_start(&closest, text, length);
+  console_closest_compare(&closest, CONSOLE_HELP_NAME);
+  console_closest_compare(&closest, VERSION_NAME);
+  return closest.name;
 }
 
 /**
@@ -77,17 +120,29 @@ static int refuse_command(const struct console *console, const char *name) {
  */
 static int refuse_first_option(const struct console *console, const char *text) {
   size_t length = strcspn(text, "=");
-  int is_help = console_is_text(text, length, CONSOLE_HELP_OPTION);
-  int is_version = console_is_text(text, length, VERSION_OPTION);
   struct console_refusal refusal = {.kind = CONSOLE_REFUSAL_FLAG_VALUE, .text = text, .text_length = length};
-  if ((is_help == 0) && (is_version == 0)) {
-    struct console_closest closest;
-    console_closest_start(&closest, text, length);
-    console_closest_compare(&closest, CONSOLE_HELP_NAME);
-    console_closest_compare(&closest, VERSION_NAME);
+  // The two that can stand here were answered already, unless they have a value.
+  if (!console_is_text(text, length, CONSOLE_HELP_OPTION) && !console_is_text(text, length, VERSION_OPTION)) {
     refusal.kind = CONSOLE_REFUSAL_UNKNOWN_OPTION;
-    refusal.closest_name = closest.name;
+    refusal.closest_name = find_closest_first_option(text, length);
   }
+  return refuse(console, NULL, &refusal);
+}
+
+/**
+ * Refuse an argument that is one too many behind "help".
+ *
+ * @param const struct console *console
+ *   The console.
+ * @param const char *text
+ *   The argument.
+ *
+ * @return int
+ *   CONSOLE_INVALID.
+ */
+static int refuse_help_argument(const struct console *console, const char *text) {
+  size_t length = strlen(text);
+  struct console_refusal refusal = {.kind = CONSOLE_REFUSAL_UNEXPECTED_ARGUMENT, .text = text, .text_length = length};
   return refuse(console, NULL, &refusal);
 }
 
@@ -117,6 +172,23 @@ static int is_help_asked(char *const *arguments, size_t argument_count) {
 }
 
 /**
+ * Work out how a run ends from what its command gave back.
+ *
+ * @param int exit_code
+ *   What the command gave back. It can be any number.
+ * @param int has_mistake
+ *   1 when the command asked for something it doesn't have, or described something;
+ *   otherwise 0.
+ *
+ * @return int
+ *   One of enum console_exit_code.
+ */
+static int find_exit_code(int exit_code, int has_mistake) {
+  int is_known = exit_code == CONSOLE_SUCCESS || exit_code == CONSOLE_INVALID;
+  return (is_known != 0 && has_mistake == 0) ? exit_code : CONSOLE_FAILURE;
+}
+
+/**
  * Run a command with its checked values.
  *
  * @param struct console *console
@@ -135,17 +207,23 @@ static int run_command(struct console *console, const struct console_command *co
   int has_outer_mistake = console->has_command_mistake;
   console->running_command = command;
   console->has_command_mistake = 0;
-  int exit_code = command->run(console, input, command->context);
-  int has_mistake = console->has_command_mistake;
+  int answer = command->run(console, input, command->context);
+  int exit_code = find_exit_code(answer, console->has_command_mistake);
   console->running_command = outer_command;
   console->has_command_mistake = has_outer_mistake;
-  if (has_mistake != 0) {
-    return CONSOLE_FAILURE;
-  }
-  if ((exit_code == CONSOLE_SUCCESS) || (exit_code == CONSOLE_INVALID)) {
-    return exit_code;
-  }
-  return CONSOLE_FAILURE;
+  return exit_code;
+}
+
+/**
+ * Write that the logger can't show the messages of a command.
+ *
+ * @param const struct console *console
+ *   The console.
+ */
+static void write_logger_error(const struct console *console) {
+  char text[CONSOLE_MISTAKE_SIZE];
+  (void)snprintf(text, sizeof(text), "the logger can't take the messages: it has %d destinations, or one of them started this run.", LOGGER_DESTINATION_LIMIT);
+  console_write_error(console, text);
 }
 
 /**
@@ -170,9 +248,7 @@ static int run_with_messages(struct console *console, const struct console_comma
   if (console_screen_set(&console->screen, 1, input->lowest_level) == 0) {
     exit_code = run_command(console, command, input);
   } else {
-    char text[CONSOLE_MISTAKE_SIZE];
-    (void)snprintf(text, sizeof(text), "the logger can't take the messages: it has %d destinations, or one of them started this run.", LOGGER_DESTINATION_LIMIT);
-    console_write_error(console, text);
+    write_logger_error(console);
   }
   (void)console_screen_set(&console->screen, is_outer_on, outer_level);
   return exit_code;
@@ -201,6 +277,40 @@ static int finish_output(const struct console *console, int exit_code) {
 }
 
 /**
+ * Print the help of the program or of a command as the result of the run.
+ *
+ * @param const struct console *console
+ *   The console.
+ * @param const struct console_command *command
+ *   The command; NULL for the program.
+ *
+ * @return int
+ *   One of enum console_exit_code.
+ */
+static int print_help(const struct console *console, const struct console_command *command) {
+  if (command == NULL) {
+    console_help_write_program(console->output, console);
+  } else {
+    console_help_write_command(console->output, command);
+  }
+  return finish_output(console, CONSOLE_SUCCESS);
+}
+
+/**
+ * Tell whether a word behind "help" is the library's own: "help help" and "help --help"
+ * ask for the program's help too.
+ *
+ * @param const char *text
+ *   The word.
+ *
+ * @return int
+ *   1 when it is; otherwise 0.
+ */
+static int is_help(const char *text) {
+  return strcmp(text, CONSOLE_HELP_NAME) == 0 || strcmp(text, CONSOLE_HELP_OPTION) == 0;
+}
+
+/**
  * Answer the command "help".
  *
  * @param const struct console *console
@@ -215,25 +325,17 @@ static int finish_output(const struct console *console, int exit_code) {
  */
 static int answer_help(const struct console *console, char *const *arguments, size_t argument_count) {
   const struct console_command *command = NULL;
-  // "help help" and "help --help" ask for the program's help too.
-  if ((argument_count > 0) && (strcmp(arguments[0], CONSOLE_HELP_NAME) != 0) && (strcmp(arguments[0], CONSOLE_HELP_OPTION) != 0)) {
+  if (argument_count > 0 && !is_help(arguments[0])) {
     command = console_find_command(console, arguments[0]);
     if (command == NULL) {
       return refuse_command(console, arguments[0]);
     }
   }
   // "help resize --help" is one question asked twice.
-  if ((argument_count > 1) && (is_help_asked(arguments + 1, argument_count - 1) == 0)) {
-    size_t length = strlen(arguments[1]);
-    struct console_refusal refusal = {.kind = CONSOLE_REFUSAL_UNEXPECTED_ARGUMENT, .text = arguments[1], .text_length = length};
-    return refuse(console, NULL, &refusal);
+  if (argument_count > 1 && !is_help_asked(arguments + 1, argument_count - 1)) {
+    return refuse_help_argument(console, arguments[1]);
   }
-  if (command == NULL) {
-    console_help_write_program(console->output, console);
-  } else {
-    console_help_write_command(console->output, command);
-  }
-  return finish_output(console, CONSOLE_SUCCESS);
+  return print_help(console, command);
 }
 
 /**
@@ -252,9 +354,8 @@ static int answer_help(const struct console *console, char *const *arguments, si
  *   One of enum console_exit_code.
  */
 static int answer_command(struct console *console, const struct console_command *command, char *const *arguments, size_t argument_count) {
-  if (is_help_asked(arguments, argument_count) != 0) {
-    console_help_write_command(console->output, command);
-    return finish_output(console, CONSOLE_SUCCESS);
+  if (is_help_asked(arguments, argument_count)) {
+    return print_help(console, command);
   }
   struct console_input input;
   struct console_refusal refusal;
@@ -290,8 +391,7 @@ static int answer_command(struct console *console, const struct console_command 
 static int answer(struct console *console, char *const *arguments, size_t argument_count) {
   const char *name = arguments[0];
   if (strcmp(name, CONSOLE_HELP_OPTION) == 0) {
-    console_help_write_program(console->output, console);
-    return finish_output(console, CONSOLE_SUCCESS);
+    return print_help(console, NULL);
   }
   if (strcmp(name, VERSION_OPTION) == 0) {
     console_help_write_version(console->output, console);
@@ -300,8 +400,8 @@ static int answer(struct console *console, char *const *arguments, size_t argume
   if (strcmp(name, CONSOLE_HELP_NAME) == 0) {
     return answer_help(console, arguments + 1, argument_count - 1);
   }
-  // The options come after the command. One hyphen alone is no option.
-  if ((name[0] == '-') && (name[1] != '\0')) {
+  // The options come after the command.
+  if (console_is_option(name)) {
     return refuse_first_option(console, name);
   }
   const struct console_command *command = console_find_command(console, name);
@@ -311,22 +411,35 @@ static int answer(struct console *console, char *const *arguments, size_t argume
   return answer_command(console, command, arguments + 1, argument_count - 1);
 }
 
+/**
+ * Find what is wrong with the program itself, so that no command line can be answered.
+ *
+ * @param const struct console *console
+ *   The console.
+ *
+ * @return const char*
+ *   The mistake; NULL when there is none.
+ */
+static const char *find_program_mistake(const struct console *console) {
+  if (console->mistake[0] != '\0') {
+    return console->mistake;
+  }
+  return (console->commands.count == 0) ? "the program has no commands." : NULL;
+}
+
 /** {@inheritdoc} */
 int console_run(struct console *console, int argc, char **argv) {
   if (console == NULL) {
     fputs("Error: there is no console.\n", stderr);
     return CONSOLE_FAILURE;
   }
-  if (console->mistake[0] != '\0') {
-    console_write_error(console, console->mistake);
-    return CONSOLE_FAILURE;
-  }
-  if (console->commands.count == 0) {
-    console_write_error(console, "the program has no commands.");
+  const char *mistake = find_program_mistake(console);
+  if (mistake != NULL) {
+    console_write_error(console, mistake);
     return CONSOLE_FAILURE;
   }
   // argv[0] is the program itself.
-  if ((argv == NULL) || (argc < 2)) {
+  if (argv == NULL || argc < 2) {
     // Nothing was asked for, so the help isn't the result.
     console_help_write_program(console->error_output, console);
     return CONSOLE_INVALID;

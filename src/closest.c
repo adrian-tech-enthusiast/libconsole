@@ -1,3 +1,8 @@
+/**
+ * @file closest.c
+ * @brief Find the name that a user probably meant.
+ */
+
 #include <string.h>
 #include "closest.h"
 #include "structs.h"
@@ -8,7 +13,7 @@
 #define MAX_CHANGE_COUNT 3
 
 /**
- * Give the smaller one of two numbers.
+ * Give the smaller one of two sizes.
  *
  * @param size_t first
  *   The one number.
@@ -18,8 +23,35 @@
  * @return size_t
  *   The smaller one.
  */
-static size_t smaller(size_t first, size_t second) {
+static size_t smaller_size(size_t first, size_t second) {
   return (first < second) ? first : second;
+}
+
+/**
+ * Read one more letter of the text: from the changes that the text before it needs, work
+ * out the ones that the text with it needs.
+ *
+ * @param size_t *counts
+ *   counts[j] is the number of changes that turn the text so far into the first j letters
+ *   of the name.
+ * @param char letter
+ *   The next letter of the text.
+ * @param const char *name
+ *   The name.
+ */
+static void count_with_letter(size_t *counts, char letter, const char *name) {
+  // The count before this letter of the text, and before the name's.
+  size_t count_before_both = counts[0];
+  // Nothing of the name needs every letter of the text dropped.
+  counts[0]++;
+  for (size_t j = 0; name[j] != '\0'; j++) {
+    size_t dropped = counts[j + 1] + 1;
+    size_t added = counts[j] + 1;
+    size_t changed = count_before_both + ((letter == name[j]) ? 0 : 1);
+    count_before_both = counts[j + 1];
+    size_t fewest = smaller_size(dropped, added);
+    counts[j + 1] = smaller_size(fewest, changed);
+  }
 }
 
 /**
@@ -38,24 +70,13 @@ static size_t smaller(size_t first, size_t second) {
  */
 static size_t count_changes(const char *text, size_t length, const char *name) {
   size_t name_length = strlen(name);
-  // counts[j] is for the text read so far and the first j letters of the name. No
-  // text at all needs each of those letters added.
+  // No text at all needs each letter of the name added.
   size_t counts[CONSOLE_MAX_NAME_LENGTH + 1];
   for (size_t j = 0; j <= name_length; j++) {
     counts[j] = j;
   }
   for (size_t i = 0; i < length; i++) {
-    // The count before this letter of the text, and before the name's.
-    size_t count_before_both = counts[0];
-    counts[0] = i + 1;
-    for (size_t j = 0; j < name_length; j++) {
-      size_t dropped = counts[j + 1] + 1;
-      size_t added = counts[j] + 1;
-      size_t changed = count_before_both + ((text[i] == name[j]) ? 0 : 1);
-      count_before_both = counts[j + 1];
-      size_t fewest = smaller(dropped, added);
-      counts[j + 1] = smaller(fewest, changed);
-    }
+    count_with_letter(counts, text[i], name);
   }
   return counts[name_length];
 }
@@ -66,7 +87,7 @@ void console_closest_start(struct console_closest *closest, const char *text, si
   closest->text = text + hyphen_count;
   closest->length = length - hyphen_count;
   closest->name = NULL;
-  closest->change_limit = smaller(closest->length / 2, MAX_CHANGE_COUNT) + 1;
+  closest->change_limit = smaller_size(closest->length / 2, MAX_CHANGE_COUNT) + 1;
 }
 
 /** {@inheritdoc} */
