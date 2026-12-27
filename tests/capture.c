@@ -119,7 +119,11 @@ static int copy_arguments(const char *const *arguments, char *line, char **argv)
 /** {@inheritdoc} */
 void append_text(char *text, size_t size, const char *addition) {
   size_t length = strlen(text);
-  (void)snprintf(text + length, size - length, "%s", addition); // What has no room is left out.
+  size_t room = size - length - 1;
+  size_t addition_length = strlen(addition);
+  size_t copied_length = (addition_length < room) ? addition_length : room;
+  memcpy(&text[length], addition, copied_length);
+  text[length + copied_length] = '\0';
 }
 
 /** {@inheritdoc} */

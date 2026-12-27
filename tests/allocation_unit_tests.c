@@ -8,13 +8,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <allocator_counter.h>
 #include <test.h>
 #include "../include/console.h"
 #include "../src/structs.h"
 #include "allocation_unit_tests.h"
 #include "capture.h"
 #include "sample_program.h"
-#include "test_memory.h"
 
 /**
  * The function that most of these tests check.
@@ -65,9 +65,9 @@ struct allocating_job {
    * Does the job, and frees everything. ALLOCATOR_JOB_FAILED says that memory was missing,
    * and that the library reported it as its header says. It takes no context.
    *
-   * @var allocator_job run.
+   * @var allocator_job_function run.
    */
-  allocator_job run;
+  allocator_job_function run;
 
   /**
    * How often the job asks for memory.
@@ -204,7 +204,7 @@ static enum allocator_job_result print_table(void *context) {
  *   The number of checks that failed.
  */
 static int check_whole_job(const struct allocating_job *job) {
-  const struct allocator_counter *counter = test_memory_counter();
+  const struct allocator_counter *counter = allocator_counter_of_program();
   size_t earlier_call_count = allocator_counter_calls(counter);
   enum allocator_job_result result = job->run(NULL);
   size_t call_count = allocator_counter_calls(counter) - earlier_call_count;
@@ -223,7 +223,7 @@ static int check_whole_job(const struct allocating_job *job) {
  *   The number of checks that failed.
  */
 static int check_single_failures(const struct allocating_job *job) {
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   struct allocator_counter_report report = allocator_counter_fail_each(counter, job->run, NULL, job->call_count + 1);
   char name[MAX_NAME_LENGTH];
   (void)snprintf(name, sizeof(name), "%s: each request fails alone (%zu wrong, the first is %zu)", job->name, report.wrong_count, report.first_wrong);
@@ -241,7 +241,7 @@ static int check_single_failures(const struct allocating_job *job) {
  *   The number of checks that failed.
  */
 static int check_last_failures(const struct allocating_job *job) {
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   size_t block_count = allocator_counter_blocks(counter);
   size_t wrong_count = 0;
   for (size_t request = 1; request <= job->call_count; request++) {
@@ -283,7 +283,7 @@ static int check_job(const struct allocating_job *job) {
  */
 static int check_run_after_failure(void) {
   const char *const arguments[] = {"list", "here", NULL};
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   struct sample_record record;
   struct capture capture;
   struct console *console = create_sample_program(&record);
@@ -308,7 +308,7 @@ static int check_help_without_memory(void) {
   const char *const command_arguments[] = {"resize", "--width", "x", "--help", NULL};
   const char *const wrong_arguments[] = {"rezise", NULL};
   const struct expected_run refusal = {.exit_code = CONSOLE_INVALID, .error = "unknown command 'rezise'. Did you mean 'resize'?", .usage = SAMPLE_USAGE};
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   struct sample_record record;
   struct capture capture;
   struct console *console = create_sample_program(&record);

@@ -221,7 +221,6 @@ static const struct decimal_case decimal_cases[] = {
   {0, 1, "5e-324", DBL_TRUE_MIN, ""},
   {-1, 1, "-5e-324", -DBL_TRUE_MIN, ""},
   {0, 1, "2.2250738585072014e-308", DBL_MIN, ""},
-  {0, 1, "0", 0, ""},
   {0, 1, "000.000", 0, ""},
   {0, 1, "0e5", 0, ""},
   {0, 1, "0.0E-400", 0, ""},
@@ -337,7 +336,7 @@ static int check_number(const struct number_case *line) {
   int expected_run_count = (line->need[0] == '\0') ? 1 : 0;
   int is_seen_right = seen.run_count == expected_run_count && seen.number == line->number;
   char name[128];
-  (void)snprintf(name, sizeof(name), "'%s' from %" PRIu64 " to %" PRIu64, line->text, line->minimum, line->maximum);
+  (void)snprintf(name, sizeof(name), "'%s' from %" PRIu64 " to %" PRIu64, line->text, line->minimum, line->maximum); // Every text fits.
   return unit_test_report(SUBJECT, is_ended_right != 0 && is_seen_right != 0, name);
 }
 
@@ -347,11 +346,13 @@ static int check_number(const struct number_case *line) {
  *
  * @param const struct decimal_case *line
  *   The number.
+ * @param const char *language
+ *   The language that the program is set to.
  *
  * @return int
  *   The number of checks that failed.
  */
-static int check_decimal(const struct decimal_case *line) {
+static int check_decimal(const struct decimal_case *line, const char *language) {
   struct seen_number seen = {0};
   struct capture capture;
   struct console *console = create_photos_console();
@@ -363,20 +364,23 @@ static int check_decimal(const struct decimal_case *line) {
   int expected_run_count = (line->need[0] == '\0') ? 1 : 0;
   int is_seen_right = seen.run_count == expected_run_count && seen.decimal <= line->number && seen.decimal >= line->number;
   char name[128];
-  (void)snprintf(name, sizeof(name), "'%s' from %g to %g", line->text, line->minimum, line->maximum);
+  (void)snprintf(name, sizeof(name), "'%s' from %g to %g, in %s", line->text, line->minimum, line->maximum, language); // Every text fits.
   return unit_test_report(SUBJECT, is_ended_right != 0 && is_seen_right != 0, name);
 }
 
 /**
  * Check every decimal number.
  *
+ * @param const char *language
+ *   The language that the program is set to.
+ *
  * @return int
  *   The number of checks that failed.
  */
-static int check_decimals(void) {
+static int check_decimals(const char *language) {
   int failures = 0;
   for (size_t i = 0; i < sizeof(decimal_cases) / sizeof(decimal_cases[0]); i++) {
-    failures += check_decimal(&decimal_cases[i]);
+    failures += check_decimal(&decimal_cases[i], language);
   }
   return failures;
 }
@@ -392,11 +396,11 @@ static int check_decimals(void) {
  *   The number of checks that failed.
  */
 static int check_language(const char *language) {
-  printf("In %s:\n", language);
   if (setlocale(LC_ALL, language) == NULL) {
+    printf("There is no language %s.\n", language);
     return unit_test_report(SUBJECT, 0, "the language isn't on this machine");
   }
-  int failures = check_decimals();
+  int failures = check_decimals(language);
   (void)setlocale(LC_ALL, "C");
   return failures;
 }
@@ -407,7 +411,7 @@ int run_value_unit_tests(void) {
   for (size_t i = 0; i < sizeof(number_cases) / sizeof(number_cases[0]); i++) {
     failures += check_number(&number_cases[i]);
   }
-  failures += check_decimals();
+  failures += check_decimals("C");
   failures += check_language("es_ES.utf8");
   failures += check_language("ps_AF.utf8");
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

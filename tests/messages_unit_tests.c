@@ -427,17 +427,19 @@ static size_t remove_destinations(const struct logger_destination *destinations,
  * Check that the logger has room for all of its destinations, so that nothing of a
  * console is left in it.
  *
- * @param const char *name
- *   What the check shows.
+ * @param const char *run_name
+ *   What the console did before.
  *
  * @return int
  *   The number of checks that failed: 0 or 1.
  */
-static int check_empty_logger(const char *name) {
+static int check_empty_logger(const char *run_name) {
   struct logger_destination destinations[LOGGER_DESTINATION_LIMIT];
   struct level_counter counter = {{0}};
   size_t count = add_destinations(destinations, LOGGER_DESTINATION_LIMIT, &counter);
   size_t removed_count = remove_destinations(destinations, count);
+  char name[128];
+  (void)snprintf(name, sizeof(name), "%s: nothing is left in the logger", run_name); // Every name fits.
   return unit_test_report(SUBJECT, count == LOGGER_DESTINATION_LIMIT && removed_count == count, name);
 }
 
@@ -462,8 +464,10 @@ static int check_level(struct capture *capture, const struct level_case *line) {
   size_t removed_count = remove_destinations(&log, 1);
   int is_counted = has_counted(&counter, 1);
   int is_own_log_right = added_count == 1 && removed_count == 1 && is_counted != 0;
-  failures += unit_test_report(SUBJECT, is_own_log_right, "the program's own log gets every message once");
-  failures += check_empty_logger("nothing is left in the logger");
+  char name[128];
+  (void)snprintf(name, sizeof(name), "%s: the program's own log gets every message once", line->name); // Every name fits.
+  failures += unit_test_report(SUBJECT, is_own_log_right, name);
+  failures += check_empty_logger(line->name);
   return failures;
 }
 
@@ -506,7 +510,7 @@ static int check_inner_run(const struct inner_case *line) {
   int is_right = run_and_compare(&capture, line->arguments, &expected);
   end_capture(&capture);
   int failures = unit_test_report(SUBJECT, is_right != 0 && record.inner_exit_code == line->inner_exit_code, line->name);
-  failures += check_empty_logger("nothing is left in the logger after both");
+  failures += check_empty_logger(line->name);
   return failures;
 }
 
@@ -526,10 +530,10 @@ static int check_idle_runs(void) {
   struct console *console = create_program(&record);
   start_capture(&capture, SUBJECT, console);
   int failures = check_run(&capture, refused_arguments, &refusal, "a command line that is refused");
-  failures += check_empty_logger("a command line that is refused leaves nothing in the logger");
+  failures += check_empty_logger("a command line that is refused");
   int exit_code = run_captured(&capture, help_arguments);
   failures += unit_test_report(SUBJECT, exit_code == CONSOLE_SUCCESS, "a help with --verbose");
-  failures += check_empty_logger("a help leaves nothing in the logger");
+  failures += check_empty_logger("a help with --verbose");
   failures += check_run(&capture, talk_arguments, &normal_run, "a --verbose that was refused doesn't count for the next run");
   end_capture(&capture);
   return failures;
@@ -620,7 +624,7 @@ static int check_last_place(void) {
   failures += check_run(&capture, outer_arguments, &nested_run, "a run inside a run needs one place only");
   size_t removed_count = remove_destinations(destinations, added_count);
   failures += unit_test_report(SUBJECT, removed_count == LOGGER_DESTINATION_LIMIT - 1, "the logger gives all seven back");
-  failures += check_empty_logger("nothing is left in the logger at the end");
+  failures += check_empty_logger("two runs with seven destinations");
   end_capture(&capture);
   return failures;
 }
@@ -670,7 +674,7 @@ static int check_run_in_destination(void) {
   status += logger_remove_destination(&destination);
   int is_refused = status == 0 && running.exit_code == CONSOLE_FAILURE && record.talk_count == 1;
   failures += unit_test_report(SUBJECT, is_refused, "a destination can't run a command");
-  failures += check_empty_logger("nothing is left in the logger after that");
+  failures += check_empty_logger("a destination that tried to run a command");
   end_capture(&capture);
   return failures;
 }

@@ -7,10 +7,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <allocator.h>
+#include <allocator_counter.h>
 #include <test.h>
 #include "../src/list.h"
 #include "list_unit_tests.h"
-#include "test_memory.h"
 
 /**
  * The elements of the list that grows: more than the first rooms together.
@@ -57,7 +57,7 @@ static int check_list(void) {
 
   size_t capacity = list.capacity;
   list.count = capacity;
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   allocator_counter_fail_from(counter, 1);
   int status = console_list_add(&list, numbers);
   allocator_counter_fail_none(counter);
@@ -74,7 +74,7 @@ static int check_list(void) {
  *   The number of checks that failed.
  */
 static int check_largest_list(void) {
-  const struct allocator_counter *counter = test_memory_counter();
+  const struct allocator_counter *counter = allocator_counter_of_program();
   struct console_list list;
   console_list_init(&list);
   // Twice this number of pointers is more than SIZE_MAX bytes.
