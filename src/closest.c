@@ -82,7 +82,7 @@ static size_t count_changes(const char *text, size_t length, const char *name) {
 }
 
 /** {@inheritdoc} */
-void console_closest_start(struct console_closest *closest, const char *text, size_t length) {
+void console_internal_closest_start(struct console_closest *closest, const char *text, size_t length) {
   size_t hyphen_count = strspn(text, "-");
   closest->text = text + hyphen_count;
   closest->length = length - hyphen_count;
@@ -91,7 +91,7 @@ void console_closest_start(struct console_closest *closest, const char *text, si
 }
 
 /** {@inheritdoc} */
-void console_closest_compare(struct console_closest *closest, const char *name) {
+void console_internal_closest_compare(struct console_closest *closest, const char *name) {
   size_t change_count = count_changes(closest->text, closest->length, name);
   if (change_count < closest->change_limit) {
     closest->name = name;

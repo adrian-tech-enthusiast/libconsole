@@ -54,7 +54,7 @@ struct console_closest {
  * @param size_t length
  *   The number of its bytes, with those hyphens.
  */
-void console_closest_start(struct console_closest *closest, const char *text, size_t length);
+void console_internal_closest_start(struct console_closest *closest, const char *text, size_t length);
 
 /**
  * Compare one more name. Of two that are as close, the first one stays.
@@ -65,6 +65,6 @@ void console_closest_start(struct console_closest *closest, const char *text, si
  *   The name, without hyphens in front and at most CONSOLE_MAX_NAME_LENGTH
  *   characters long. The search keeps it, and doesn't copy it.
  */
-void console_closest_compare(struct console_closest *closest, const char *name);
+void console_internal_closest_compare(struct console_closest *closest, const char *name);
 
 #endif // CLOSEST_H

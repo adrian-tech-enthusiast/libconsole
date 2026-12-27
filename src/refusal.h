@@ -123,6 +123,6 @@ struct console_refusal {
  * @param const struct console_refusal *refusal
  *   The refusal.
  */
-void console_refusal_write(FILE *stream, const struct console_refusal *refusal);
+void console_internal_refusal_write(FILE *stream, const struct console_refusal *refusal);
 
 #endif // REFUSAL_H

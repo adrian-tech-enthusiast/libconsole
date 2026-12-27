@@ -625,7 +625,7 @@ static const char *const other_arguments[] = {"other", NULL};
  * @return struct console_command*
  *   The command that the next call goes to: the new one, or the same as before.
  */
-static struct console_command *make_call(struct console *console, struct console_command *command, const struct call *call) {
+static struct console_command* make_call(struct console *console, struct console_command *command, const struct call *call) {
   const struct console_option option = {.name = call->name, .value_name = call->value, .description = call->text, .use = call->use, .default_value = call->default_value, .needs = call->needs};
   const struct console_argument argument = {.name = call->name, .description = call->text, .use = call->use, .default_value = call->default_value};
   // One case for each function of the library.
@@ -673,7 +673,7 @@ static struct console_command *make_call(struct console *console, struct console
  * @return struct console*
  *   The program.
  */
-static struct console *create_program(int *run_count, struct console_command **resize) {
+static struct console* create_program(int *run_count, struct console_command **resize) {
   struct console *console = create_photos_console();
   // The run reports a command that can't be added.
   (void)console_add_command(console, "other", "does nothing", count_run, run_count);
@@ -1029,7 +1029,7 @@ static int compare_format(struct console *console, const struct console_input *i
  * @return struct console*
  *   The program.
  */
-static struct console *create_changed_program(int *is_default_right) {
+static struct console* create_changed_program(int *is_default_right) {
   char command_name[] = "show";
   char name[] = "format";
   char first_word[] = "jpeg";

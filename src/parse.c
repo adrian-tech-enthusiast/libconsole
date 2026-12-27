@@ -158,18 +158,18 @@ static int refuse_option(struct parser *parser, enum console_refusal_kind kind, 
  * @return const char*
  *   The name without hyphens; NULL when none is close.
  */
-static const char *find_closest_option(const struct console_command *command, const char *text, size_t length) {
+static const char* find_closest_option(const struct console_command *command, const char *text, size_t length) {
   struct console_closest closest;
-  console_closest_start(&closest, text, length);
+  console_internal_closest_start(&closest, text, length);
   for (size_t i = 0; i < command->items.count; i++) {
     const struct console_item *item = command->items.elements[i];
     if (item->role == CONSOLE_ROLE_OPTION) {
-      console_closest_compare(&closest, item->name);
+      console_internal_closest_compare(&closest, item->name);
     }
   }
-  console_closest_compare(&closest, CONSOLE_HELP_NAME);
-  console_closest_compare(&closest, CONSOLE_QUIET_NAME);
-  console_closest_compare(&closest, CONSOLE_VERBOSE_NAME);
+  console_internal_closest_compare(&closest, CONSOLE_HELP_NAME);
+  console_internal_closest_compare(&closest, CONSOLE_QUIET_NAME);
+  console_internal_closest_compare(&closest, CONSOLE_VERBOSE_NAME);
   return closest.name;
 }
 
@@ -188,10 +188,10 @@ static const char *find_closest_option(const struct console_command *command, co
  */
 static int refuse_unknown_option(struct parser *parser, const char *text, size_t length) {
   // Without a value it was answered before the first argument was read.
-  if (console_is_text(text, length, CONSOLE_HELP_OPTION)) {
+  if (console_internal_is_text(text, length, CONSOLE_HELP_OPTION)) {
     return refuse_option(parser, CONSOLE_REFUSAL_FLAG_VALUE, text, length);
   }
-  if (console_is_text(text, length, CONSOLE_VERSION_OPTION)) {
+  if (console_internal_is_text(text, length, CONSOLE_VERSION_OPTION)) {
     return refuse_option(parser, CONSOLE_REFUSAL_LATE_OPTION, text, length);
   }
   int status = refuse_option(parser, CONSOLE_REFUSAL_UNKNOWN_OPTION, text, length);
@@ -214,8 +214,8 @@ static int refuse_unknown_option(struct parser *parser, const char *text, size_t
  *   0 on success; 1 when it is refused.
  */
 static int read_library_option(struct parser *parser, const char *text, size_t length) {
-  int is_quiet = console_is_text(text, length, CONSOLE_QUIET_OPTION);
-  int is_verbose = console_is_text(text, length, CONSOLE_VERBOSE_OPTION);
+  int is_quiet = console_internal_is_text(text, length, CONSOLE_QUIET_OPTION);
+  int is_verbose = console_internal_is_text(text, length, CONSOLE_VERBOSE_OPTION);
   if (is_quiet == 0 && is_verbose == 0) {
     return refuse_unknown_option(parser, text, length);
   }
@@ -241,7 +241,7 @@ static int read_library_option(struct parser *parser, const char *text, size_t l
  */
 static int add_value(struct parser *parser, const struct console_item *item, const char *text) {
   struct console_value *value = &parser->values[parser->value_count];
-  enum console_value_status value_status = console_value_read(item, text, value);
+  enum console_value_status value_status = console_internal_value_read(item, text, value);
   if (value_status == CONSOLE_VALUE_NO_MEMORY) {
     parser->is_memory_missing = 1;
     return 1;
@@ -264,7 +264,7 @@ static int add_value(struct parser *parser, const struct console_item *item, con
  * @return const struct console_item*
  *   The argument; NULL when the command takes no more.
  */
-static const struct console_item *find_next_argument(const struct parser *parser) {
+static const struct console_item* find_next_argument(const struct parser *parser) {
   const struct console_list *items = &parser->command->items;
   for (size_t i = parser->next_item; i < items->count; i++) {
     const struct console_item *item = items->elements[i];
@@ -292,7 +292,7 @@ static int read_argument(struct parser *parser, const char *text) {
     return refuse(parser, CONSOLE_REFUSAL_UNEXPECTED_ARGUMENT, text, NULL);
   }
   // One that is repeated takes all the rest.
-  if (!console_is_repeated(argument->use)) {
+  if (!console_internal_is_repeated(argument->use)) {
     parser->next_item = argument->index + 1;
   }
   return add_value(parser, argument, text);
@@ -335,7 +335,7 @@ static int read_flag(struct parser *parser, const struct console_item *flag, con
  * @return const char*
  *   The value; NULL when there is none.
  */
-static const char *take_value_text(struct parser *parser, const char *text, size_t length) {
+static const char* take_value_text(struct parser *parser, const char *text, size_t length) {
   if (text[length] == '=') {
     return text + length + 1;
   }
@@ -366,7 +366,7 @@ static const char *take_value_text(struct parser *parser, const char *text, size
  */
 static int read_option(struct parser *parser, const char *text) {
   size_t length = strcspn(text, "=");
-  const struct console_item *option = console_find_option(parser->command, text, length);
+  const struct console_item *option = console_internal_find_option(parser->command, text, length);
   if (option == NULL) {
     return read_library_option(parser, text, length);
   }
@@ -392,7 +392,7 @@ static int read_option(struct parser *parser, const char *text) {
  *   0 on success; 1 when it is refused.
  */
 static int read_one(struct parser *parser, const char *text) {
-  if (parser->are_options_over != 0 || !console_is_option(text)) {
+  if (parser->are_options_over != 0 || !console_internal_is_option(text)) {
     return read_argument(parser, text);
   }
   if (strcmp(text, "--") == 0) {
@@ -469,7 +469,7 @@ static void group_values(const struct parser *parser, struct console_input *inpu
 }
 
 /** {@inheritdoc} */
-size_t console_count_values(const struct console_input *input, const struct console_item *item) {
+size_t console_internal_count_values(const struct console_input *input, const struct console_item *item) {
   return input->starts[item->index + 1] - input->starts[item->index];
 }
 
@@ -488,7 +488,7 @@ static int check_required(struct parser *parser, const struct console_input *inp
   const struct console_list *items = &parser->command->items;
   for (size_t i = 0; i < items->count; i++) {
     const struct console_item *item = items->elements[i];
-    if (console_is_required(item->use) && console_count_values(input, item) == 0) {
+    if (console_internal_is_required(item->use) && console_internal_count_values(input, item) == 0) {
       return refuse(parser, CONSOLE_REFUSAL_MISSING, NULL, item);
     }
   }
@@ -507,10 +507,10 @@ static int check_required(struct parser *parser, const struct console_input *inp
  *   1 when the other one is missing; otherwise 0.
  */
 static int is_need_missing(const struct console_input *input, const struct console_item *option) {
-  if (option->needed_item == NULL || console_count_values(input, option) == 0) {
+  if (option->needed_item == NULL || console_internal_count_values(input, option) == 0) {
     return 0;
   }
-  return console_count_values(input, option->needed_item) == 0;
+  return console_internal_count_values(input, option->needed_item) == 0;
 }
 
 /**
@@ -581,7 +581,7 @@ static enum console_parse_result parse_arguments(struct parser *parser, struct c
 }
 
 /** {@inheritdoc} */
-enum console_parse_result console_parse(const struct console_command *command, char *const *arguments, size_t argument_count, struct console_input *input, struct console_refusal *refusal) {
+enum console_parse_result console_internal_parse(const struct console_command *command, char *const *arguments, size_t argument_count, struct console_input *input, struct console_refusal *refusal) {
   struct parser parser = {.command = command, .arguments = arguments, .argument_count = argument_count, .refusal = refusal};
   // What is shown now: a run inside a run keeps what the outer one shows.
   parser.lowest_level = command->console->screen.destination.lowest_level;
@@ -593,13 +593,13 @@ enum console_parse_result console_parse(const struct console_command *command, c
   input->lowest_level = parser.lowest_level;
   allocator_free(parser.values);
   if (result != CONSOLE_PARSE_DONE) {
-    console_input_clear(input);
+    console_internal_input_clear(input);
   }
   return result;
 }
 
 /** {@inheritdoc} */
-void console_input_clear(struct console_input *input) {
+void console_internal_input_clear(struct console_input *input) {
   allocator_free(input->values);
   allocator_free(input->starts);
   input->values = NULL;

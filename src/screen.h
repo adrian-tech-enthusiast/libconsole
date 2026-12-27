@@ -38,12 +38,12 @@ struct console_screen {
 
 /**
  * Make a screen that is off, with the level of a command line that has neither
- * --quiet nor --verbose. It writes to stderr, or where console_set_streams() says.
+ * --quiet nor --verbose. It writes to stderr, or where console_internal_set_streams() says.
  *
  * @param struct console_screen *screen
  *   The screen.
  */
-void console_screen_init(struct console_screen *screen);
+void console_internal_screen_init(struct console_screen *screen);
 
 /**
  * Turn a screen on or off, and choose what it shows.
@@ -63,6 +63,6 @@ void console_screen_init(struct console_screen *screen);
  *   when the logger can't give it back, because one of its destinations runs this,
  *   and the screen stays as it was.
  */
-int console_screen_set(struct console_screen *screen, int is_on, enum logger_level lowest_level);
+int console_internal_screen_set(struct console_screen *screen, int is_on, enum logger_level lowest_level);
 
 #endif // SCREEN_H

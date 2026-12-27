@@ -305,7 +305,7 @@ static int run_keep(struct console *console, const struct console_input *input, 
  * @return struct console*
  *   The program.
  */
-static struct console *create_program(void) {
+static struct console* create_program(void) {
   struct console *console = create_photos_console();
   // The run reports a command that can't be added.
   (void)console_add_command(console, "grow", "prints a table that grows", run_grow, NULL);

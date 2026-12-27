@@ -285,7 +285,7 @@ static void keep_program_mistake(struct console *console, const char *text) {
  */
 static int check_describing(struct console *console) {
   if (console->running_command != NULL) {
-    console_report_mistake(console, "described something while it ran.");
+    console_internal_report_mistake(console, "described something while it ran.");
     return 1;
   }
   return (console->mistake[0] != '\0') ? 1 : 0;
@@ -323,7 +323,7 @@ static void destroy_item(struct console_item *item) {
  */
 static int is_described(const struct console_command *command, const char *name) {
   size_t length = strlen(name);
-  const struct console_item *item = console_find_item(command, name, length);
+  const struct console_item *item = console_internal_find_item(command, name, length);
   return item != NULL;
 }
 
@@ -336,7 +336,7 @@ static int is_described(const struct console_command *command, const char *name)
  * @return const struct console_item*
  *   The argument; NULL when there is none yet.
  */
-static const struct console_item *find_last_argument(const struct console_command *command) {
+static const struct console_item* find_last_argument(const struct console_command *command) {
   const struct console_item *last_argument = NULL;
   for (size_t i = 0; i < command->items.count; i++) {
     const struct console_item *item = command->items.elements[i];
@@ -365,11 +365,11 @@ static int is_in_order(const struct console_command *command, const struct item_
     return 1;
   }
   // A repeated one takes all the rest.
-  if (console_is_repeated(last_argument->use)) {
+  if (console_internal_is_repeated(last_argument->use)) {
     return 0;
   }
   // After one that may be left out, nobody could tell which of the two was given.
-  return last_argument->use != CONSOLE_OPTIONAL || !console_is_required(description->use);
+  return last_argument->use != CONSOLE_OPTIONAL || !console_internal_is_required(description->use);
 }
 
 /**
@@ -410,7 +410,7 @@ static int are_choices(const struct item_description *description) {
     return 0;
   }
   for (size_t i = 0; i < description->choice_count; i++) {
-    if (console_is_missing(description->choices[i]) || !is_new_choice(description->choices, i)) {
+    if (console_internal_is_missing(description->choices[i]) || !is_new_choice(description->choices, i)) {
       return 0;
     }
   }
@@ -462,10 +462,10 @@ static int has_value_name(const struct item_description *description) {
  *   1 when it has; otherwise 0.
  */
 static int has_texts(const struct item_description *description) {
-  if (console_is_missing(description->text)) {
+  if (console_internal_is_missing(description->text)) {
     return 0;
   }
-  return !has_value_name(description) || !console_is_missing(description->value_name);
+  return !has_value_name(description) || !console_internal_is_missing(description->value_name);
 }
 
 /**
@@ -535,7 +535,7 @@ static int is_default_allowed(const struct item_description *description) {
  * @return const char*
  *   The mistake, to be read behind the name; NULL when there is none.
  */
-static const char *find_text_mistake(const struct console_command *command, const struct item_description *description) {
+static const char* find_text_mistake(const struct console_command *command, const struct item_description *description) {
   if (!is_name(description->name)) {
     return "can't be a name.";
   }
@@ -560,7 +560,7 @@ static const char *find_text_mistake(const struct console_command *command, cons
  * @return const char*
  *   The mistake, to be read behind the name; NULL when there is none.
  */
-static const char *find_value_mistake(const struct console_command *command, const struct item_description *description) {
+static const char* find_value_mistake(const struct console_command *command, const struct item_description *description) {
   if (!is_known_use(description->use)) {
     return "has a use that doesn't exist.";
   }
@@ -588,7 +588,7 @@ static const char *find_value_mistake(const struct console_command *command, con
  * @return const char*
  *   The mistake, to be read behind the name; NULL when there is none, or it is no flag.
  */
-static const char *find_flag_mistake(const struct item_description *description) {
+static const char* find_flag_mistake(const struct item_description *description) {
   if (description->kind != CONSOLE_ITEM_FLAG) {
     return NULL;
   }
@@ -612,7 +612,7 @@ static const char *find_flag_mistake(const struct item_description *description)
  * @return const char*
  *   The mistake, to be read behind the name; NULL when there is none.
  */
-static const char *find_item_mistake(const struct console_command *command, const struct item_description *description) {
+static const char* find_item_mistake(const struct console_command *command, const struct item_description *description) {
   const char *mistake = find_text_mistake(command, description);
   if (mistake == NULL) {
     mistake = find_value_mistake(command, description);
@@ -738,7 +738,7 @@ static int copy_choices(struct console_item *item, const struct item_description
  *   The option or argument, which destroy_item() frees; NULL when there is no memory
  *   left.
  */
-static struct console_item *make_item(const struct item_description *description, size_t index) {
+static struct console_item* make_item(const struct item_description *description, size_t index) {
   struct console_item *item = allocator_allocate(1, sizeof(*item));
   if (item == NULL) {
     return NULL;
@@ -776,7 +776,7 @@ static int read_default(const struct console_command *command, struct console_it
   if (item->default_text == NULL) {
     return 0;
   }
-  enum console_value_status status = console_value_read(item, item->default_text, &item->default_value);
+  enum console_value_status status = console_internal_value_read(item, item->default_text, &item->default_value);
   if (status == CONSOLE_VALUE_READ) {
     return 0;
   }
@@ -812,7 +812,7 @@ static void add_item(struct console_command *command, const struct item_descript
     destroy_item(item);
     return;
   }
-  if (console_list_add(&command->items, item) != 0) {
+  if (console_internal_list_add(&command->items, item) != 0) {
     destroy_item(item);
     keep_program_mistake(command->console, CONSOLE_NO_MEMORY);
   }
@@ -831,14 +831,14 @@ static void add_item(struct console_command *command, const struct item_descript
  * @return const char*
  *   The mistake, to be read behind the name; NULL when there is none.
  */
-static const char *find_command_mistake(const struct console *console, const char *name, const char *description) {
+static const char* find_command_mistake(const struct console *console, const char *name, const char *description) {
   if (!is_name(name)) {
     return "can't be a name.";
   }
-  if (console_find_command(console, name) != NULL) {
+  if (console_internal_find_command(console, name) != NULL) {
     return "is described twice.";
   }
-  if (console_is_missing(description)) {
+  if (console_internal_is_missing(description)) {
     return TEXT_IS_EMPTY;
   }
   return NULL;
@@ -891,27 +891,27 @@ static int check_command(struct console *console, const char *name, const char *
  *   What it does.
  *
  * @return struct console_command*
- *   The command, which console_command_destroy() frees; NULL when there is no memory
+ *   The command, which console_internal_command_destroy() frees; NULL when there is no memory
  *   left.
  */
-static struct console_command *make_command(struct console *console, const char *name, const char *description) {
+static struct console_command* make_command(struct console *console, const char *name, const char *description) {
   struct console_command *command = allocator_allocate(1, sizeof(*command));
   if (command == NULL) {
     return NULL;
   }
   *command = (struct console_command){.console = console};
-  console_list_init(&command->items);
+  console_internal_list_init(&command->items);
   command->name = st_copy_string(name);
   command->description = st_copy_string(description);
   if (command->name == NULL || command->description == NULL) {
-    console_command_destroy(command);
+    console_internal_command_destroy(command);
     return NULL;
   }
   return command;
 }
 
 /** {@inheritdoc} */
-struct console_command *console_find_command(const struct console *console, const char *name) {
+struct console_command* console_internal_find_command(const struct console *console, const char *name) {
   for (size_t i = 0; i < console->commands.count; i++) {
     struct console_command *command = console->commands.elements[i];
     if (strcmp(command->name, name) == 0) {
@@ -922,10 +922,10 @@ struct console_command *console_find_command(const struct console *console, cons
 }
 
 /** {@inheritdoc} */
-struct console_item *console_find_item(const struct console_command *command, const char *name, size_t length) {
+struct console_item* console_internal_find_item(const struct console_command *command, const char *name, size_t length) {
   for (size_t i = 0; i < command->items.count; i++) {
     struct console_item *item = command->items.elements[i];
-    if (console_is_text(name, length, item->name)) {
+    if (console_internal_is_text(name, length, item->name)) {
       return item;
     }
   }
@@ -933,12 +933,12 @@ struct console_item *console_find_item(const struct console_command *command, co
 }
 
 /** {@inheritdoc} */
-const struct console_item *console_find_option(const struct console_command *command, const char *text, size_t length) {
+const struct console_item* console_internal_find_option(const struct console_command *command, const char *text, size_t length) {
   // The name follows two hyphens. One hyphen alone names no option.
   if (text[1] != '-') {
     return NULL;
   }
-  const struct console_item *item = console_find_item(command, text + 2, length - 2);
+  const struct console_item *item = console_internal_find_item(command, text + 2, length - 2);
   if (item == NULL || item->role == CONSOLE_ROLE_ARGUMENT) {
     return NULL;
   }
@@ -946,17 +946,17 @@ const struct console_item *console_find_option(const struct console_command *com
 }
 
 /** {@inheritdoc} */
-int console_is_required(enum console_use use) {
+int console_internal_is_required(enum console_use use) {
   return use == CONSOLE_REQUIRED || use == CONSOLE_AT_LEAST_ONCE;
 }
 
 /** {@inheritdoc} */
-int console_is_repeated(enum console_use use) {
+int console_internal_is_repeated(enum console_use use) {
   return use == CONSOLE_REPEATED || use == CONSOLE_AT_LEAST_ONCE;
 }
 
 /** {@inheritdoc} */
-void console_command_destroy(struct console_command *command) {
+void console_internal_command_destroy(struct console_command *command) {
   for (size_t i = 0; i < command->items.count; i++) {
     destroy_item(command->items.elements[i]);
   }
@@ -967,7 +967,7 @@ void console_command_destroy(struct console_command *command) {
 }
 
 /** {@inheritdoc} */
-struct console_command *console_add_command(struct console *console, const char *name, const char *description, console_command_function run, void *context) {
+struct console_command* console_add_command(struct console *console, const char *name, const char *description, console_command_function run, void *context) {
   if (console == NULL || check_describing(console) != 0) {
     return NULL;
   }
@@ -981,8 +981,8 @@ struct console_command *console_add_command(struct console *console, const char 
   }
   command->run = run;
   command->context = context;
-  if (console_list_add(&console->commands, command) != 0) {
-    console_command_destroy(command);
+  if (console_internal_list_add(&console->commands, command) != 0) {
+    console_internal_command_destroy(command);
     keep_program_mistake(console, CONSOLE_NO_MEMORY);
     return NULL;
   }
@@ -1005,7 +1005,7 @@ static int connect_need(const struct console_command *command, struct console_it
     return 0;
   }
   size_t length = strlen(item->needed_name);
-  const struct console_item *needed_item = console_find_item(command, item->needed_name, length);
+  const struct console_item *needed_item = console_internal_find_item(command, item->needed_name, length);
   if (needed_item == NULL) {
     keep_name_mistake(command->console, command->name, item->needed_name, "isn't described.");
     return 1;
@@ -1037,7 +1037,7 @@ static int connect_command(const struct console_command *command) {
 }
 
 /** {@inheritdoc} */
-void console_connect_needs(struct console *console) {
+void console_internal_connect_needs(struct console *console) {
   if (console->mistake[0] != '\0') {
     return;
   }

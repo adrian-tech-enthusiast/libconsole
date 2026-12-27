@@ -38,7 +38,7 @@ struct console_form {
  *   --width <n> for an option with a value, --force for a flag, and <photo> for
  *   an argument.
  */
-struct console_form console_form_of_item(const struct console_item *item);
+struct console_form console_internal_form_of_item(const struct console_item *item);
 
 /**
  * Count the characters of a form.
@@ -49,7 +49,7 @@ struct console_form console_form_of_item(const struct console_item *item);
  * @return size_t
  *   The number of characters. One of several bytes in UTF-8 counts once.
  */
-size_t console_form_width(const struct console_form *form);
+size_t console_internal_form_width(const struct console_form *form);
 
 /**
  * Write a form on one line.
@@ -59,6 +59,6 @@ size_t console_form_width(const struct console_form *form);
  * @param const struct console_form *form
  *   The form.
  */
-void console_form_write(FILE *stream, const struct console_form *form);
+void console_internal_form_write(FILE *stream, const struct console_form *form);
 
 #endif // FORM_H

@@ -230,12 +230,12 @@ static void describe_choices(FILE *stream, const struct console_item *item) {
     const char *separator = (i > 0) ? ", " : "";
     size_t length = strlen(item->choices[i]);
     fputs(separator, stream);
-    console_write_text(stream, item->choices[i], length);
+    console_internal_write_text(stream, item->choices[i], length);
   }
 }
 
 /** {@inheritdoc} */
-enum console_value_status console_value_read(const struct console_item *item, const char *text, struct console_value *value) {
+enum console_value_status console_internal_value_read(const struct console_item *item, const char *text, struct console_value *value) {
   *value = (struct console_value){.item = item, .text = text};
   switch (item->kind) {
     case CONSOLE_ITEM_NUMBER:
@@ -252,7 +252,7 @@ enum console_value_status console_value_read(const struct console_item *item, co
 }
 
 /** {@inheritdoc} */
-void console_value_describe(FILE *stream, const struct console_item *item, enum console_value_status status) {
+void console_internal_value_describe(FILE *stream, const struct console_item *item, enum console_value_status status) {
   switch (item->kind) {
     case CONSOLE_ITEM_NUMBER:
       describe_number(stream, item, status);

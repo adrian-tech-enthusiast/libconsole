@@ -432,12 +432,12 @@ static int check_unknown_refusal(void) {
   struct console_refusal refusal = {.kind = (enum console_refusal_kind)(CONSOLE_REFUSAL_NEED + 1)};
   FILE *stream = unit_test_open_text("", 0);
   if (stream == NULL) {
-    return unit_test_report("console_refusal_write()", 0, "a file for the refusal");
+    return unit_test_report("console_internal_refusal_write()", 0, "a file for the refusal");
   }
-  console_refusal_write(stream, &refusal);
+  console_internal_refusal_write(stream, &refusal);
   int is_right = unit_test_stream_holds(stream, "the command line is refused.", 28);
   (void)fclose(stream); // It was read already.
-  return unit_test_report("console_refusal_write()", is_right, "a kind that doesn't exist");
+  return unit_test_report("console_internal_refusal_write()", is_right, "a kind that doesn't exist");
 }
 
 /**

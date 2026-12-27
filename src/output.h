@@ -29,7 +29,7 @@
  * @param FILE *error_output
  *   Where errors and messages go. The caller closes it.
  */
-void console_set_streams(struct console *console, FILE *output, FILE *error_output);
+void console_internal_set_streams(struct console *console, FILE *output, FILE *error_output);
 
 /**
  * Tell whether results can still be printed. After a write that failed, the next one would
@@ -42,7 +42,7 @@ void console_set_streams(struct console *console, FILE *output, FILE *error_outp
  * @return int
  *   1 while every write of a result went well; otherwise 0.
  */
-int console_can_print(const struct console *console);
+int console_internal_can_print(const struct console *console);
 
 /**
  * Write a text with one space in place of each control character, also of one with two
@@ -55,7 +55,7 @@ int console_can_print(const struct console *console);
  * @param size_t length
  *   The number of its bytes to write.
  */
-void console_write_text(FILE *stream, const char *text, size_t length);
+void console_internal_write_text(FILE *stream, const char *text, size_t length);
 
 /**
  * Write one line on the error output, after "Error: ".
@@ -65,7 +65,7 @@ void console_write_text(FILE *stream, const char *text, size_t length);
  * @param const char *text
  *   The error, without a line break.
  */
-void console_write_error(const struct console *console, const char *text);
+void console_internal_write_error(const struct console *console, const char *text);
 
 /**
  * Write a character several times.
@@ -77,7 +77,7 @@ void console_write_error(const struct console *console, const char *text);
  * @param size_t count
  *   How often.
  */
-void console_write_repeated(FILE *stream, char character, size_t count);
+void console_internal_write_repeated(FILE *stream, char character, size_t count);
 
 /**
  * Write an error in one line. The run of the command that runs now ends in
@@ -88,7 +88,7 @@ void console_write_repeated(FILE *stream, char character, size_t count);
  * @param const char *error
  *   What is wrong, without "Error: " in front.
  */
-void console_fail_command(struct console *console, const char *error);
+void console_internal_fail_command(struct console *console, const char *error);
 
 /**
  * Report a mistake of the program at once. While a command runs, the error names
@@ -99,7 +99,7 @@ void console_fail_command(struct console *console, const char *error);
  * @param const char *mistake
  *   What was done, such as "printed a result that is NULL."; at most 150 bytes.
  */
-void console_report_mistake(struct console *console, const char *mistake);
+void console_internal_report_mistake(struct console *console, const char *mistake);
 
 /**
  * Check a text that the program gives.
@@ -110,7 +110,7 @@ void console_report_mistake(struct console *console, const char *mistake);
  * @return const char*
  *   NULL when it is there; otherwise what is wrong: "that is NULL".
  */
-const char *console_find_text_problem(const char *text);
+const char* console_internal_find_text_problem(const char *text);
 
 /**
  * Check a text that the program gives with the result of snprintf().
@@ -124,6 +124,6 @@ const char *console_find_text_problem(const char *text);
  *   NULL when the text is whole; otherwise what is wrong, such as "that was cut
  *   off".
  */
-const char *console_find_formatted_problem(const char *text, int length);
+const char* console_internal_find_formatted_problem(const char *text, int length);
 
 #endif // OUTPUT_H

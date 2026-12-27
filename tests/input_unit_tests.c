@@ -382,7 +382,7 @@ static void describe_missing_items(struct console_command *show) {
  * @return struct console*
  *   The program.
  */
-static struct console *create_question_program(struct question_record *record) {
+static struct console* create_question_program(struct question_record *record) {
   struct console *console = create_photos_console();
   struct console_command *show = console_add_command(console, "show", "asks a question", run_question, record);
   describe_given_items(show);

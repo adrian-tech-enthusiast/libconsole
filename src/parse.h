@@ -40,14 +40,14 @@ enum console_parse_result {
  *   The number of arguments.
  * @param struct console_input *input
  *   Receives the values when the result is CONSOLE_PARSE_DONE.
- *   console_input_clear() frees them.
+ *   console_internal_input_clear() frees them.
  * @param struct console_refusal *refusal
  *   Receives the reason when the result is CONSOLE_PARSE_REFUSED.
  *
  * @return enum console_parse_result
  *   What the command line is.
  */
-enum console_parse_result console_parse(const struct console_command *command, char *const *arguments, size_t argument_count, struct console_input *input, struct console_refusal *refusal);
+enum console_parse_result console_internal_parse(const struct console_command *command, char *const *arguments, size_t argument_count, struct console_input *input, struct console_refusal *refusal);
 
 /**
  * Count the values of an option or argument. A default isn't one of them.
@@ -60,7 +60,7 @@ enum console_parse_result console_parse(const struct console_command *command, c
  * @return size_t
  *   How many times it was given.
  */
-size_t console_count_values(const struct console_input *input, const struct console_item *item);
+size_t console_internal_count_values(const struct console_input *input, const struct console_item *item);
 
 /**
  * Free the values of an input, but not the input.
@@ -68,6 +68,6 @@ size_t console_count_values(const struct console_input *input, const struct cons
  * @param struct console_input *input
  *   The input.
  */
-void console_input_clear(struct console_input *input);
+void console_internal_input_clear(struct console_input *input);
 
 #endif // PARSE_H

@@ -77,7 +77,7 @@ struct console_table {
  *   The cell.
  */
 static void widen_column(struct console_table *table, size_t column, const char *text) {
-  size_t width = console_count_characters(text);
+  size_t width = console_internal_count_characters(text);
   if (width > table->widths[column]) {
     table->widths[column] = width;
   }
@@ -100,9 +100,9 @@ static int add_copy(struct console_table *table, const char *text) {
     return 1;
   }
   // A row stays one line.
-  console_replace_controls(copy);
+  console_internal_replace_controls(copy);
   size_t column = table->cells.count % table->column_count;
-  if (console_list_add(&table->cells, copy) != 0) {
+  if (console_internal_list_add(&table->cells, copy) != 0) {
     allocator_free(copy);
     return 1;
   }
@@ -170,13 +170,13 @@ static int add_header(struct console_table *table, const char *const *header) {
  * @return struct console_table*
  *   The table, which console_table_destroy() frees; NULL when there is no memory left.
  */
-static struct console_table *make_table(struct console *console, const char *const *header, size_t column_count) {
+static struct console_table* make_table(struct console *console, const char *const *header, size_t column_count) {
   struct console_table *table = allocator_allocate(1, sizeof(*table));
   if (table == NULL) {
     return NULL;
   }
   *table = (struct console_table){.console = console, .column_count = column_count};
-  console_list_init(&table->cells);
+  console_internal_list_init(&table->cells);
   if (add_header(table, header) != 0) {
     console_table_destroy(table);
     return NULL;
@@ -185,17 +185,17 @@ static struct console_table *make_table(struct console *console, const char *con
 }
 
 /** {@inheritdoc} */
-struct console_table *console_table_create(struct console *console, const char *const *header, size_t column_count) {
+struct console_table* console_table_create(struct console *console, const char *const *header, size_t column_count) {
   if (console == NULL) {
     return NULL;
   }
   if (!is_header_whole(header, column_count)) {
-    console_report_mistake(console, "has a table without a header.");
+    console_internal_report_mistake(console, "has a table without a header.");
     return NULL;
   }
   struct console_table *table = make_table(console, header, column_count);
   if (table == NULL) {
-    console_fail_command(console, CONSOLE_NO_MEMORY);
+    console_internal_fail_command(console, CONSOLE_NO_MEMORY);
   }
   return table;
 }
@@ -223,13 +223,13 @@ static void add_cell(struct console_table *table, const char *text, const char *
 
 /** {@inheritdoc} */
 void console_table_add(struct console_table *table, const char *text) {
-  const char *problem = console_find_text_problem(text);
+  const char *problem = console_internal_find_text_problem(text);
   add_cell(table, text, problem);
 }
 
 /** {@inheritdoc} */
 void console_table_add_formatted(struct console_table *table, const char *text, int length) {
-  const char *problem = console_find_formatted_problem(text, length);
+  const char *problem = console_internal_find_formatted_problem(text, length);
   add_cell(table, text, problem);
 }
 
@@ -243,7 +243,7 @@ void console_table_add_formatted(struct console_table *table, const char *text, 
  *   The part.
  */
 static void write_part(const struct console *console, const char *text) {
-  if (console_can_print(console)) {
+  if (console_internal_can_print(console)) {
     fputs(text, console->output);
   }
 }
@@ -259,7 +259,7 @@ static void write_part(const struct console *console, const char *text) {
  *   How often.
  */
 static void write_repeated(const struct console *console, char character, size_t count) {
-  for (size_t i = 0; i < count && console_can_print(console); i++) {
+  for (size_t i = 0; i < count && console_internal_can_print(console); i++) {
     fputc(character, console->output);
   }
 }
@@ -283,7 +283,7 @@ static void write_cell(const struct console_table *table, size_t index, size_t *
     *space_count = 0;
   }
   size_t width = table->widths[index % table->column_count];
-  *space_count += width - console_count_characters(text) + CONSOLE_COLUMN_GAP;
+  *space_count += width - console_internal_count_characters(text) + CONSOLE_COLUMN_GAP;
 }
 
 /**
@@ -331,7 +331,7 @@ static void write_line(const struct console_table *table) {
 static void report_wrong_cell(const struct console_table *table) {
   char mistake[MISTAKE_SIZE];
   (void)snprintf(mistake, sizeof(mistake), "has a table with a cell %s.", table->cell_problem);
-  console_report_mistake(table->console, mistake);
+  console_internal_report_mistake(table->console, mistake);
 }
 
 /**
@@ -346,7 +346,7 @@ static void report_short_row(const struct console_table *table, size_t cell_coun
   char mistake[MISTAKE_SIZE];
   const char *ending = (cell_count == 1) ? "" : "s";
   (void)snprintf(mistake, sizeof(mistake), "has a table with a row of %zu cell%s, and %zu columns.", cell_count, ending, table->column_count);
-  console_report_mistake(table->console, mistake);
+  console_internal_report_mistake(table->console, mistake);
 }
 
 /**
@@ -360,7 +360,7 @@ static void report_short_row(const struct console_table *table, size_t cell_coun
  */
 static int check_table(const struct console_table *table) {
   if (table->is_memory_missing != 0) {
-    console_fail_command(table->console, CONSOLE_NO_MEMORY);
+    console_internal_fail_command(table->console, CONSOLE_NO_MEMORY);
     return 1;
   }
   if (table->cell_problem != NULL) {

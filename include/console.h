@@ -267,7 +267,7 @@ typedef int (*console_command_function)(struct console *console, const struct co
  * @return struct console*
  *   The console, which console_destroy() frees; NULL when there is no memory left.
  */
-struct console *console_create(const struct console_program *program);
+struct console* console_create(const struct console_program *program);
 
 /**
  * Free a console and everything described in it.
@@ -302,7 +302,7 @@ void console_destroy(struct console *console);
  *   mistake, which console_run() reports, and while a command runs; every function
  *   below takes that NULL and does nothing.
  */
-struct console_command *console_add_command(struct console *console, const char *name, const char *description, console_command_function run, void *context);
+struct console_command* console_add_command(struct console *console, const char *name, const char *description, console_command_function run, void *context);
 
 /**
  * Describe an option without a value, such as --force. All options are long ones,
@@ -502,7 +502,7 @@ size_t console_input_count(const struct console_input *input, const char *name);
  *   The last value given, or the default; NULL without either. It is valid until
  *   the command returns.
  */
-const char *console_input_text(const struct console_input *input, const char *name);
+const char* console_input_text(const struct console_input *input, const char *name);
 
 /**
  * Get a whole number.
@@ -543,7 +543,7 @@ double console_input_decimal(const struct console_input *input, const char *name
  * @return const char*
  *   The value; NULL when there are not that many.
  */
-const char *console_input_text_at(const struct console_input *input, const char *name, size_t index);
+const char* console_input_text_at(const struct console_input *input, const char *name, size_t index);
 
 /**
  * Get one of the values of a repeated whole number.
@@ -631,7 +631,7 @@ void console_print_formatted(struct console *console, const char *text, int leng
  *   or there is no memory left. The error is printed, and console_run() ends in
  *   CONSOLE_FAILURE.
  */
-struct console_table *console_table_create(struct console *console, const char *const *header, size_t column_count);
+struct console_table* console_table_create(struct console *console, const char *const *header, size_t column_count);
 
 /**
  * Add the next cell. The cells fill one row after another, from left to right.

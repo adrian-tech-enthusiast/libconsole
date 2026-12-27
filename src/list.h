@@ -40,7 +40,7 @@ struct console_list {
  * @param struct console_list *list
  *   The list.
  */
-void console_list_init(struct console_list *list);
+void console_internal_list_init(struct console_list *list);
 
 /**
  * Add a pointer at the end of a list.
@@ -53,6 +53,6 @@ void console_list_init(struct console_list *list);
  * @return int
  *   0 on success; 1 when there is no memory left.
  */
-int console_list_add(struct console_list *list, void *element);
+int console_internal_list_add(struct console_list *list, void *element);
 
 #endif // LIST_H
