@@ -8,7 +8,6 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 #include <test.h>
 #include "capture.h"
 #include "sample_program.h"
