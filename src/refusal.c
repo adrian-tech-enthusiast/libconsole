@@ -4,6 +4,7 @@
  *   wrong is in mistake.c.
  */
 
+#include <stdio.h>
 #include "form.h"
 #include "output.h"
 #include "refusal.h"
@@ -87,6 +88,7 @@ static void write_wrong_value(FILE *stream, const struct console_refusal *refusa
   write_name(stream, refusal->item);
   fputs(" needs ", stream);
   console_internal_value_describe(stream, refusal->item, refusal->value_status);
+
   // A text is refused only when it is empty, so there is nothing to quote.
   if (refusal->item->kind != CONSOLE_ITEM_TEXT) {
     fputs(", not ", stream);

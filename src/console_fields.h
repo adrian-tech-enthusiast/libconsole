@@ -2,6 +2,7 @@
  * @file console_fields.h
  * @brief What the library knows about a program, and the names of its own options.
  */
+
 #ifndef CONSOLE_FIELDS_H
 #define CONSOLE_FIELDS_H
 

@@ -35,6 +35,7 @@
  * @see https://www.rfc-editor.org/rfc/rfc3629
  *   RFC 3629, UTF-8, a transformation format of ISO 10646 (2003), section 3.
  */
+
 #ifndef CONSOLE_H
 #define CONSOLE_H
 
@@ -80,7 +81,7 @@ enum console_exit_code {
    * The command line was refused. The usage line follows, so a command that returns
    * the exit code of a run inside it prints a second one.
    */
-  CONSOLE_INVALID = 2
+  CONSOLE_INVALID = 2,
 };
 
 /**
@@ -106,7 +107,7 @@ enum console_use {
   /**
    * Once or more.
    */
-  CONSOLE_AT_LEAST_ONCE
+  CONSOLE_AT_LEAST_ONCE,
 };
 
 /**

@@ -132,7 +132,7 @@ struct expected_run {
  * @param char *text
  *   The text that gets longer.
  * @param size_t size
- *   The room for it, with its closing NUL.
+ *   The room for it, with its closing zero byte.
  * @param const char *addition
  *   What is added.
  */

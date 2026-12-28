@@ -2,6 +2,7 @@
  * @file parse.h
  * @brief Turn a command line into the values that a command gets.
  */
+
 #ifndef PARSE_H
 #define PARSE_H
 
@@ -28,7 +29,7 @@ enum console_parse_result {
   /**
    * There is no memory left for its values.
    */
-  CONSOLE_PARSE_NO_MEMORY
+  CONSOLE_PARSE_NO_MEMORY,
 };
 
 /**

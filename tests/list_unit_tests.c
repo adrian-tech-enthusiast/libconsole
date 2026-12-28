@@ -76,6 +76,7 @@ static int check_largest_list(void) {
   const struct allocator_counter *counter = allocator_counter_of_program();
   struct console_list list;
   console_internal_list_init(&list);
+
   // Twice this number of pointers is more than SIZE_MAX bytes.
   list.capacity = (SIZE_MAX / sizeof(void *) / 2) + 1;
   list.count = list.capacity;

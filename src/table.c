@@ -3,6 +3,7 @@
  * @brief Print a table whose columns line up.
  */
 
+#include <stdio.h>
 #include <string.h>
 #include <allocator.h>
 #include <num.h>
@@ -100,6 +101,7 @@ static int add_copy(struct console_table *table, const char *text) {
   if (copy == NULL) {
     return 1;
   }
+
   // A row stays one line.
   st_replace_controls(copy);
   size_t column = table->cells.count % table->column_count;
@@ -311,6 +313,7 @@ static void write_line(const struct console_table *table) {
 static void report_short_row(const struct console_table *table, size_t cell_count) {
   char mistake[MISTAKE_SIZE];
   const char *ending = (cell_count == 1) ? "" : "s";
+
   // It fits: a number has at most 20 digits.
   (void)snprintf(mistake, sizeof(mistake), "has a table with a row of %zu cell%s, and %zu columns.", cell_count, ending, table->column_count);
   console_internal_report_mistake(table->console, mistake);

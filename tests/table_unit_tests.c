@@ -194,6 +194,7 @@ static int check_tables(void) {
   struct capture capture;
   struct console *console = create_photos_console();
   start_capture(&capture, SUBJECT, console);
+
   // The run reports a command that can't be added.
   (void)console_add_command(console, "show", "prints a table", run_show, &line);
   int failures = 0;
@@ -305,6 +306,7 @@ static int run_keep(struct console *console, const struct console_input *input, 
  */
 static struct console* create_program(void) {
   struct console *console = create_photos_console();
+
   // The run reports a command that can't be added.
   (void)console_add_command(console, "grow", "prints a table that grows", run_grow, NULL);
   (void)console_add_command(console, "copy", "prints a table whose texts change", run_copy, NULL);
@@ -325,7 +327,7 @@ static int check_growing_table(void) {
   const struct expected_run grown = {
     .exit_code = CONSOLE_FAILURE,
     .results = "Photo  Size\n-----  ----\nsea    1\nOther\n-----\nsea\nPhoto        Size\n-----------  ----\nsea          1\na long name  2\n",
-    .error = "the command 'grow': it has a table with a row of 1 cell, and 2 columns."
+    .error = "the command 'grow': it has a table with a row of 1 cell, and 2 columns.",
   };
   const struct expected_run copied = {.results = "Photo  Size\n-----  ----\nsea    1\n"};
   const struct expected_run nothing = {.exit_code = CONSOLE_SUCCESS};
@@ -357,6 +359,7 @@ static int check_missing_tables(void) {
   const struct expected_run expected = {.error = "the program has a table without a header."};
   failures += check_run(&capture, keep_arguments, &expected, "the program reports the missing header");
   end_capture(&capture);
+
   // These return only when NULL is taken for nothing to do.
   console_table_add(NULL, "1");
   console_table_add_formatted(NULL, "1", 1);
@@ -381,6 +384,7 @@ static int check_outside_command(void) {
   struct console_table *table = console_table_create(console, header, 2);
   console_table_add(table, "1");
   console_table_add(table, "2");
+
   // Printing only reads the table, so a pointer to const has to do.
   const struct console_table *const_table = table;
   console_table_print(const_table);

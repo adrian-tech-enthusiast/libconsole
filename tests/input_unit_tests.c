@@ -117,7 +117,7 @@ static int is_zero(double number) {
  */
 static int ask_unknown_text(const struct console_input *input) {
   const char *text = console_input_text(input, "titel");
-  return (text == NULL);
+  return text == NULL;
 }
 
 /**
@@ -131,7 +131,7 @@ static int ask_unknown_text(const struct console_input *input) {
  */
 static int ask_unknown_count(const struct console_input *input) {
   size_t count = console_input_count(input, "Width");
-  return (count == 0);
+  return count == 0;
 }
 
 /**
@@ -145,7 +145,7 @@ static int ask_unknown_count(const struct console_input *input) {
  */
 static int ask_unknown_number_at(const struct console_input *input) {
   uint64_t number = console_input_number_at(input, "widths", 0);
-  return (number == 0);
+  return number == 0;
 }
 
 /**
@@ -159,7 +159,7 @@ static int ask_unknown_number_at(const struct console_input *input) {
  */
 static int ask_without_name(const struct console_input *input) {
   const char *text = console_input_text(input, NULL);
-  return (text == NULL);
+  return text == NULL;
 }
 
 /**
@@ -173,7 +173,7 @@ static int ask_without_name(const struct console_input *input) {
  */
 static int ask_number_as_text(const struct console_input *input) {
   const char *text = console_input_text(input, "width");
-  return (text == NULL);
+  return text == NULL;
 }
 
 /**
@@ -187,7 +187,7 @@ static int ask_number_as_text(const struct console_input *input) {
  */
 static int ask_decimal_as_number(const struct console_input *input) {
   uint64_t number = console_input_number(input, "scale");
-  return (number == 0);
+  return number == 0;
 }
 
 /**
@@ -201,7 +201,7 @@ static int ask_decimal_as_number(const struct console_input *input) {
  */
 static int ask_long_name(const struct console_input *input) {
   const char *text = console_input_text(input, KEPT_LETTERS TEN_LETTERS);
-  return (text == NULL);
+  return text == NULL;
 }
 
 /**
@@ -229,7 +229,7 @@ static int ask_number_as_decimal(const struct console_input *input) {
  */
 static int ask_flag_as_text(const struct console_input *input) {
   const char *text = console_input_text_at(input, "force", 0);
-  return (text == NULL);
+  return text == NULL;
 }
 
 /**
@@ -249,6 +249,7 @@ static int ask_defaults(const struct console_input *input) {
   double shift = console_input_decimal(input, "shift");
   int are_texts_right = strcmp(title, "sea") == 0 && strcmp(format, "png") == 0 && strcmp(order, "size") == 0;
   int are_numbers_right = height == 4 && shift <= -0.25 && shift >= -0.25;
+
   // A default isn't given, so it has no place in the list of values.
   size_t count = console_input_count(input, "height");
   uint64_t first_height = console_input_number_at(input, "height", 0);
@@ -437,6 +438,7 @@ static int check_question(struct capture *capture, struct question_record *recor
   if (question->error[0] != '\0') {
     expected.exit_code = CONSOLE_FAILURE;
   }
+
   // The usage line helps the user, and a wrong question is the program's mistake.
   if (expected.exit_code == CONSOLE_INVALID) {
     expected.usage = "photos show [options] <photo> [<order>]";

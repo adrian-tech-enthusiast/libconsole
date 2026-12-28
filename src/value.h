@@ -2,6 +2,7 @@
  * @file value.h
  * @brief Turn a text into a checked value, and say what a value must be.
  */
+
 #ifndef VALUE_H
 #define VALUE_H
 
@@ -36,7 +37,7 @@ enum console_value_status {
   /**
    * There is no memory left to read it, so nobody knows whether the item takes it.
    */
-  CONSOLE_VALUE_NO_MEMORY
+  CONSOLE_VALUE_NO_MEMORY,
 };
 
 /**

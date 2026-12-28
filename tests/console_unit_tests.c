@@ -76,6 +76,7 @@ static int check_copies(void) {
   if (console == NULL) {
     return unit_test_report(SUBJECT, 0, "a console is created");
   }
+
   // What the program does with its texts afterwards doesn't reach the console.
   name[0] = 'X';
   version[0] = 'X';
@@ -124,6 +125,7 @@ static int check_mistake(const struct console_program *program, const char *erro
   struct capture capture;
   struct console *console = console_create(program);
   start_capture(&capture, SUBJECT, console);
+
   // The run reports a command that can't be added.
   (void)console_add_command(console, "show", "does nothing", NULL, NULL);
   int right_count = 0;
@@ -144,6 +146,7 @@ int run_console_unit_tests(void) {
     failures += check_mistake(&program, line->error, line->description);
   }
   failures += check_mistake(NULL, "the program has no name.", "the program is NULL");
+
   // This returns only when NULL is taken for nothing to free.
   console_destroy(NULL);
   failures += unit_test_report(SUBJECT, 1, "destroying NULL does nothing");

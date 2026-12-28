@@ -114,10 +114,12 @@ static int is_in_order(const struct console_command *command, const struct conso
   if (description->role == CONSOLE_ROLE_OPTION || last_argument == NULL) {
     return 1;
   }
+
   // A repeated one takes all the rest.
   if (console_internal_is_repeated(last_argument->use)) {
     return 0;
   }
+
   // After one that may be left out, nobody could tell which of the two was given.
   return last_argument->use != CONSOLE_OPTIONAL || !console_internal_is_required(description->use);
 }
@@ -164,7 +166,7 @@ static int are_limits(const struct console_item_description *description) {
   if (description->kind == CONSOLE_ITEM_DECIMAL) {
     // A NAN is neither smaller nor larger than another number. HUGE_VAL is
     // INFINITY as a double, and no number is as large, or as small as -HUGE_VAL.
-    int is_ordered = description->minimum_decimal <= description->maximum_decimal;
+    int is_ordered = (description->minimum_decimal <= description->maximum_decimal);
     return is_ordered != 0 && description->minimum_decimal < HUGE_VAL && description->maximum_decimal > -HUGE_VAL;
   }
   return 1;

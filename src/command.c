@@ -57,6 +57,7 @@ static int copy_choices(struct console_item *item, const struct console_item_des
     if (item->choices[i] == NULL) {
       return 1;
     }
+
     // Only the words that were copied are counted, and freed.
     item->choice_count++;
   }

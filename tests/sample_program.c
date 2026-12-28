@@ -88,6 +88,7 @@ static void see_text(struct sample_record *record, const struct console_input *i
     see(record, (i > 0) ? "," : "");
     see(record, text);
   }
+
   // The last value is the one that counts, and there is none after it.
   const char *text_at_end = console_input_text_at(input, name, count - 1);
   const char *text_after_end = console_input_text_at(input, name, count);

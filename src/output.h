@@ -2,6 +2,7 @@
  * @file output.h
  * @brief Where a console writes, and how an error looks.
  */
+
 #ifndef OUTPUT_H
 #define OUTPUT_H
 
@@ -51,7 +52,7 @@ int console_internal_can_print(const struct console *console);
  * @param FILE *stream
  *   Where the text goes.
  * @param const char *text
- *   The text, with its closing NUL.
+ *   The text, with its closing zero byte.
  * @param size_t length
  *   The number of its bytes to write.
  */

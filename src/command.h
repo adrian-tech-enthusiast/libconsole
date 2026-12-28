@@ -3,6 +3,7 @@
  * @brief A command with its options and arguments: what each of them is, and how it is made,
  *   found and freed.
  */
+
 #ifndef COMMAND_H
 #define COMMAND_H
 
@@ -29,7 +30,7 @@ enum console_item_role {
   /**
    * An argument: its place says which one it is.
    */
-  CONSOLE_ROLE_ARGUMENT
+  CONSOLE_ROLE_ARGUMENT,
 };
 
 /**
@@ -60,7 +61,7 @@ enum console_item_kind {
   /**
    * One of a list of words.
    */
-  CONSOLE_ITEM_CHOICE
+  CONSOLE_ITEM_CHOICE,
 };
 
 /**

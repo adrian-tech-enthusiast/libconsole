@@ -144,6 +144,7 @@ static int is_help_asked(char *const *arguments, size_t argument_count) {
     if (strcmp(arguments[i], CONSOLE_HELP_OPTION) == 0) {
       return 1;
     }
+
     // What follows are arguments, whatever they look like (POSIX, section 12.2,
     // guideline 10).
     if (strcmp(arguments[i], "--") == 0) {
@@ -249,6 +250,7 @@ static int answer_help(const struct console *console, char *const *arguments, si
       return refuse_command(console, arguments[0]);
     }
   }
+
   // "help resize --help" is one question asked twice.
   if (argument_count > 1 && !is_help_asked(arguments + 1, argument_count - 1)) {
     return refuse_help_argument(console, arguments[1]);
@@ -308,6 +310,7 @@ static int answer_command(struct console *console, const struct console_command 
  */
 static int answer(struct console *console, char *const *arguments, size_t argument_count) {
   const char *name = arguments[0];
+
   // What follows one of these two is ignored (GNU Coding Standards, sections 4.8.1 and
   // 4.8.2).
   if (strcmp(name, CONSOLE_HELP_OPTION) == 0) {
@@ -319,6 +322,7 @@ static int answer(struct console *console, char *const *arguments, size_t argume
   if (strcmp(name, CONSOLE_HELP_NAME) == 0) {
     return answer_help(console, arguments + 1, argument_count - 1);
   }
+
   // The options come after the command.
   if (console_internal_is_option(name)) {
     return refuse_first_option(console, name);
@@ -358,6 +362,7 @@ int console_run(struct console *console, int argc, char **argv) {
     console_internal_write_error(console, mistake);
     return CONSOLE_FAILURE;
   }
+
   // argv[0] is the program itself.
   if (argv == NULL || argc < 2) {
     // Nothing was asked for, so the help isn't the result.

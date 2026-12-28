@@ -4,6 +4,7 @@
  *   line.
  */
 
+#include <stdio.h>
 #include <string.h>
 #include <strutils.h>
 #include "console_fields.h"

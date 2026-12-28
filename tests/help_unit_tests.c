@@ -4,6 +4,7 @@
  */
 
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -450,6 +451,7 @@ static struct console* create_unclean_program(void) {
   char description[] = "does\nnothing";
   const struct console_program program = {.name = program_name, .version = version};
   struct console *console = console_create(&program);
+
   // The run reports a command that can't be added.
   (void)console_add_command(console, command_name, description, count_run, NULL);
   memset(program_name, 'X', sizeof(program_name) - 1);

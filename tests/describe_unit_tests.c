@@ -92,7 +92,7 @@ enum call_kind {
   /**
    * console_add_choice_argument().
    */
-  ADD_CHOICE_ARGUMENT
+  ADD_CHOICE_ARGUMENT,
 };
 
 /**
@@ -638,6 +638,7 @@ static const char *const other_arguments[] = {"other", NULL};
 static struct console_command* make_call(struct console *console, struct console_command *command, const struct call *call) {
   const struct console_option option = {.name = call->name, .value_name = call->value, .description = call->text, .use = call->use, .default_value = call->default_value, .needs = call->needs};
   const struct console_argument argument = {.name = call->name, .description = call->text, .use = call->use, .default_value = call->default_value};
+
   // One case for each function of the library.
   switch (call->kind) {
     case ADD_COMMAND:
@@ -685,6 +686,7 @@ static struct console_command* make_call(struct console *console, struct console
  */
 static struct console* create_program(int *run_count, struct console_command **resize) {
   struct console *console = create_photos_console();
+
   // The run reports a command that can't be added.
   (void)console_add_command(console, "other", "does nothing", count_run, run_count);
   *resize = console_add_command(console, "resize", "does nothing", count_run, run_count);
@@ -948,6 +950,7 @@ static int is_default_cut_right(const char *option_name, const char *value) {
   append_text(error, sizeof(error), "' can't have the default '");
   size_t room = KEPT_LENGTH - strlen(error);
   append_text(error, sizeof(error), value);
+
   // The last byte is the first half of a letter when the room is odd.
   error[KEPT_LENGTH - (room % 2)] = '\0';
   const struct expected_run expected = {.exit_code = CONSOLE_FAILURE, .error = error};
@@ -1099,6 +1102,7 @@ static int check_null(void) {
   console_add_choice_option(NULL, &(struct console_option){.name = "format", .value_name = "name", .description = "a word"}, words, 2);
   console_add_argument(NULL, &(struct console_argument){.name = "photo", .description = "a text"});
   console_add_choice_argument(NULL, &(struct console_argument){.name = "order", .description = "a word"}, words, 2);
+
   // This is reached only when none of them used the NULL.
   return unit_test_report(SUBJECT, command == NULL, "each takes NULL for a command");
 }

@@ -3,6 +3,7 @@
  * @brief How an option or argument is written in a message and in the help.
  */
 
+#include <stdio.h>
 #include <string.h>
 #include "form.h"
 

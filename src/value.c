@@ -5,6 +5,7 @@
 
 #include <inttypes.h>
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 #include <num.h>
 #include <strutils.h>
@@ -202,6 +203,7 @@ static void describe_number(FILE *stream, const struct console_item *item, enum 
   char maximum[NUMBER_TEXT_SIZE];
   write_whole_number(item->minimum_number, minimum);
   write_whole_number(item->maximum_number, maximum);
+
   // Somebody who wrote a number that is larger than any has to see the largest one.
   int has_maximum = item->maximum_number < UINT64_MAX || status == CONSOLE_VALUE_TOO_LARGE;
   const char *shown_minimum = (item->minimum_number > 0) ? minimum : NULL;
@@ -226,6 +228,7 @@ static void describe_decimal(FILE *stream, const struct console_item *item, enum
   char maximum[ST_DOUBLE_TEXT_SIZE];
   write_decimal_number(item->minimum_decimal, minimum);
   write_decimal_number(item->maximum_decimal, maximum);
+
   // An infinite number is no limit.
   const char *shown_minimum = isfinite(item->minimum_decimal) ? minimum : NULL;
   const char *shown_maximum = isfinite(item->maximum_decimal) ? maximum : NULL;

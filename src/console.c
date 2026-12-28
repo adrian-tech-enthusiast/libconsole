@@ -3,6 +3,7 @@
  * @brief Make a console, and free it with everything that it owns.
  */
 
+#include <stdio.h>
 #include <allocator.h>
 #include <strutils.h>
 #include "command.h"
@@ -44,6 +45,7 @@ struct console* console_create(const struct console_program *program) {
   if (console == NULL) {
     return NULL;
   }
+
   // There is no command, no mistake, and nothing runs.
   *console = (struct console){.running_command = NULL};
   console_internal_list_init(&console->commands);
@@ -61,6 +63,7 @@ void console_destroy(struct console *console) {
   if (console == NULL) {
     return;
   }
+
   // The run goes on after its command, and still needs the console.
   if (console->running_command != NULL) {
     console_internal_report_mistake(console, "freed its own console.");

@@ -302,6 +302,7 @@ static void send_outer_messages(void) {
 static int run_outer(struct console *console, const struct console_input *input, void *context) {
   struct message_record *record = context;
   (void)input;
+
   // main() gets texts that a program may change.
   char program_name[] = "photos";
   char words[3][WORD_SIZE];
@@ -331,6 +332,7 @@ static struct console* create_program(struct message_record *record) {
   struct console *console = create_photos_console();
   struct console_command *talk = console_add_command(console, "talk", "sends messages", run_talk, record);
   console_add_argument(talk, &(struct console_argument){.name = "word", .description = "a word", .use = CONSOLE_OPTIONAL});
+
   // The run reports a command that can't be added.
   (void)console_add_command(console, "fail", "prints a wrong result", run_fail, record);
   (void)console_add_command(console, "outer", "runs another command", run_outer, record);

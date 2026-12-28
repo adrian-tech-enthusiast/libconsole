@@ -3,6 +3,7 @@
  * @brief Write the help, the version and the usage lines from what the program has described.
  */
 
+#include <stdio.h>
 #include <string.h>
 #include <num.h>
 #include "command.h"

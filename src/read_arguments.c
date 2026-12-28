@@ -177,6 +177,7 @@ static int read_argument(struct console_parser *parser, const char *text) {
   if (argument == NULL) {
     return refuse(parser, CONSOLE_REFUSAL_UNEXPECTED_ARGUMENT, text, NULL);
   }
+
   // One that is repeated takes all the rest.
   if (!console_internal_is_repeated(argument->use)) {
     parser->next_item = argument->index + 1;
@@ -229,6 +230,7 @@ static const char* take_value_text(struct console_parser *parser, const char *te
     return NULL;
   }
   const char *next_text = parser->arguments[parser->position];
+
   // The next option isn't a value: the value was forgotten.
   if (st_text_after(next_text, "--") != NULL) {
     return NULL;

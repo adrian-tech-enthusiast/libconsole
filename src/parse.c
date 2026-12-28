@@ -170,6 +170,7 @@ static enum console_parse_result parse_arguments(struct console_parser *parser, 
 /** {@inheritdoc} */
 enum console_parse_result console_internal_parse(const struct console_command *command, char *const *arguments, size_t argument_count, struct console_input *input, struct console_refusal *refusal) {
   struct console_parser parser = {.command = command, .arguments = arguments, .argument_count = argument_count, .refusal = refusal};
+
   // What is shown now: a run inside a run keeps what the outer one shows.
   parser.lowest_level = command->console->screen.destination.lowest_level;
   *input = (struct console_input){.command = command};
@@ -184,4 +185,3 @@ enum console_parse_result console_internal_parse(const struct console_command *c
   }
   return result;
 }
-

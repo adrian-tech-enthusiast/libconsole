@@ -7,6 +7,7 @@
  * console_internal_keep_...() function needs a console without a mistake. A mistake while a
  * command runs is reported at once.
  */
+
 #ifndef MISTAKE_H
 #define MISTAKE_H
 

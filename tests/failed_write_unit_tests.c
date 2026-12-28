@@ -99,6 +99,7 @@ static int run_table(struct console *console, const struct console_input *input,
  */
 static struct console* create_program(void) {
   struct console *console = create_photos_console();
+
   // The run reports a command that can't be added.
   (void)console_add_command(console, "print", "prints a line", run_print, NULL);
   (void)console_add_command(console, "table", "prints a table", run_table, NULL);
@@ -185,11 +186,11 @@ int run_failed_write_unit_tests(void) {
     {"a table", {"table", NULL}},
     {"the help of the program", {"--help", NULL}},
     {"the help of a command", {"table", "--help", NULL}},
-    {"the version", {"--version", NULL}}
+    {"the version", {"--version", NULL}},
   };
   static const struct late_case half_cases[] = {
     {"nothing follows half a line", {"print", NULL}},
-    {"nothing follows half a table", {"table", NULL}}
+    {"nothing follows half a table", {"table", NULL}},
   };
   int failures = 0;
   for (size_t i = 0; i < sizeof(late_cases) / sizeof(late_cases[0]); i++) {

@@ -3,6 +3,7 @@
  * @brief Show the messages of liblogger on stderr while a command runs.
  */
 
+#include <stdio.h>
 #include "screen.h"
 
 /** {@inheritdoc} */

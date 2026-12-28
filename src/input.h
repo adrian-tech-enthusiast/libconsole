@@ -3,6 +3,7 @@
  * @brief The values of one command line, as parse.c puts them together and a command asks for
  *   them.
  */
+
 #ifndef INPUT_H
 #define INPUT_H
 
