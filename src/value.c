@@ -5,6 +5,7 @@
 
 #include <inttypes.h>
 #include <math.h>
+#include <num.h>
 #include <string.h>
 #include <strutils.h>
 #include "output.h"
@@ -67,7 +68,7 @@ static enum console_value_status read_number(const struct console_item *item, co
     return status;
   }
   *number = result;
-  int is_inside = result >= item->minimum_number && result <= item->maximum_number;
+  int is_inside = num_is_size_between(result, item->minimum_number, item->maximum_number);
   return (is_inside != 0) ? CONSOLE_VALUE_READ : CONSOLE_VALUE_WRONG;
 }
 
@@ -117,7 +118,7 @@ static enum console_value_status read_decimal(const struct console_item *item, c
   if (*number == 0 && !is_written_as_0(text)) {
     return CONSOLE_VALUE_TOO_SMALL;
   }
-  int is_inside = *number >= item->minimum_decimal && *number <= item->maximum_decimal;
+  int is_inside = num_is_between(*number, item->minimum_decimal, item->maximum_decimal);
   return (is_inside != 0) ? CONSOLE_VALUE_READ : CONSOLE_VALUE_WRONG;
 }
 
@@ -133,12 +134,8 @@ static enum console_value_status read_decimal(const struct console_item *item, c
  *   1 when it is; otherwise 0.
  */
 static int is_choice(const struct console_item *item, const char *text) {
-  for (size_t i = 0; i < item->choice_count; i++) {
-    if (strcmp(item->choices[i], text) == 0) {
-      return 1;
-    }
-  }
-  return 0;
+  const char *const *choices = (const char *const *)item->choices;
+  return st_find_text(text, choices, item->choice_count) < item->choice_count;
 }
 
 /**

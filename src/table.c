@@ -4,6 +4,7 @@
  */
 
 #include <allocator.h>
+#include <num.h>
 #include <string.h>
 #include <strutils.h>
 #include "console_fields.h"
@@ -11,7 +12,6 @@
 #include "mistake.h"
 #include "output.h"
 #include "print.h"
-#include "text.h"
 
 /**
  * The room for what is wrong with a table, without the name of the command: more
@@ -80,10 +80,8 @@ struct console_table {
  *   The cell.
  */
 static void widen_column(struct console_table *table, size_t column, const char *text) {
-  size_t width = console_internal_count_characters(text);
-  if (width > table->widths[column]) {
-    table->widths[column] = width;
-  }
+  size_t width = st_count_characters(text);
+  table->widths[column] = num_larger_size(table->widths[column], width);
 }
 
 /**
@@ -103,7 +101,7 @@ static int add_copy(struct console_table *table, const char *text) {
     return 1;
   }
   // A row stays one line.
-  console_internal_replace_controls(copy);
+  st_replace_controls(copy);
   size_t column = table->cells.count % table->column_count;
   if (console_internal_list_add(&table->cells, copy) != 0) {
     allocator_free(copy);
@@ -111,29 +109,6 @@ static int add_copy(struct console_table *table, const char *text) {
   }
   widen_column(table, column, copy);
   return 0;
-}
-
-/**
- * Tell whether every column has a name.
- *
- * @param const char *const *header
- *   The names, or NULL.
- * @param size_t column_count
- *   The number of columns.
- *
- * @return int
- *   1 when there is a column, and none is without a name; otherwise 0.
- */
-static int is_header_whole(const char *const *header, size_t column_count) {
-  if (header == NULL || column_count == 0) {
-    return 0;
-  }
-  for (size_t i = 0; i < column_count; i++) {
-    if (header[i] == NULL) {
-      return 0;
-    }
-  }
-  return 1;
 }
 
 /**
@@ -192,7 +167,7 @@ struct console_table* console_table_create(struct console *console, const char *
   if (console == NULL) {
     return NULL;
   }
-  if (!is_header_whole(header, column_count)) {
+  if (column_count == 0 || !st_are_given(header, column_count)) {
     console_internal_report_mistake(console, "has a table without a header.");
     return NULL;
   }
@@ -286,7 +261,7 @@ static void write_cell(const struct console_table *table, size_t index, size_t *
     *space_count = 0;
   }
   size_t width = table->widths[index % table->column_count];
-  *space_count += width - console_internal_count_characters(text) + CONSOLE_COLUMN_GAP;
+  *space_count += width - st_count_characters(text) + CONSOLE_COLUMN_GAP;
 }
 
 /**

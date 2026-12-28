@@ -5,7 +5,6 @@
 
 #include <float.h>
 #include <inttypes.h>
-#include <locale.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -391,17 +390,16 @@ static int check_decimals(const char *language) {
  *
  * @param const char *language
  *   The language, as setlocale() takes it.
+ * @param const char *half
+ *   How it writes 0.5.
  *
  * @return int
  *   The number of checks that failed.
  */
-static int check_language(const char *language) {
-  if (setlocale(LC_ALL, language) == NULL) {
-    printf("There is no language %s.\n", language);
-    return unit_test_report(SUBJECT, 0, "the language isn't on this machine");
-  }
-  int failures = check_decimals(language);
-  (void)setlocale(LC_ALL, "C");
+static int check_language(const char *language, const char *half) {
+  int failures = unit_test_enter_language(language, half);
+  failures += check_decimals(language);
+  unit_test_leave_language();
   return failures;
 }
 
@@ -412,7 +410,7 @@ int run_value_unit_tests(void) {
     failures += check_number(&number_cases[i]);
   }
   failures += check_decimals("C");
-  failures += check_language("es_ES.utf8");
-  failures += check_language("ps_AF.utf8");
+  failures += check_language("es_ES.utf8", "0,5");
+  failures += check_language("ps_AF.utf8", "0\xD9\xAB" "5");
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
