@@ -65,10 +65,7 @@ static int copy_choices(struct console_item *item, const struct console_item_des
 
 /** {@inheritdoc} */
 void console_internal_item_destroy(struct console_item *item) {
-  for (size_t i = 0; i < item->choice_count; i++) {
-    allocator_free(item->choices[i]);
-  }
-  allocator_free(item->choices);
+  st_free_texts(item->choices, item->choice_count);
   allocator_free(item->name);
   allocator_free(item->value_name);
   allocator_free(item->description);
