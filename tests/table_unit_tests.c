@@ -3,9 +3,7 @@
  * @brief Test the tables that a command prints.
  */
 
-#include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 #include <test.h>
 #include "capture.h"
 #include "sample_program.h"

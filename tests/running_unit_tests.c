@@ -3,7 +3,6 @@
  * @brief Test a command that uses its console while it runs.
  */
 
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <test.h>
