@@ -57,28 +57,13 @@ static int connect_command(const struct console_command *command) {
   return 0;
 }
 
-/**
- * Find a command that is going to be changed.
- *
- * @param struct console *console
- *   The console, which owns the command.
- * @param size_t index
- *   The command's place in the console's list.
- *
- * @return struct console_command*
- *   The command.
- */
-static struct console_command* command_at(struct console *console, size_t index) {
-  return console->commands.elements[index];
-}
-
 /** {@inheritdoc} */
 void console_internal_connect_needs(struct console *console) {
   if (console->mistake[0] != '\0') {
     return;
   }
   for (size_t i = 0; i < console->commands.count; i++) {
-    const struct console_command *command = command_at(console, i);
+    const struct console_command *command = console->commands.elements[i];
     if (connect_command(command) != 0) {
       return;
     }

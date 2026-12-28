@@ -5,6 +5,7 @@
 
 #include <num.h>
 #include <string.h>
+#include <strutils.h>
 #include "closest.h"
 #include "command.h"
 #include "console_fields.h"
@@ -13,60 +14,6 @@
  * The most letters that may be wrong in a long name.
  */
 #define MAX_CHANGE_COUNT 3
-
-/**
- * Read one more letter of the text: from the changes that the text before it needs, work
- * out the ones that the text with it needs.
- *
- * @param size_t *counts
- *   counts[j] is the number of changes that turn the text so far into the first j letters
- *   of the name.
- * @param char letter
- *   The next letter of the text.
- * @param const char *name
- *   The name.
- */
-static void count_with_letter(size_t *counts, char letter, const char *name) {
-  // The count before this letter of the text, and before the name's.
-  size_t count_before_both = counts[0];
-  // Nothing of the name needs every letter of the text dropped.
-  counts[0]++;
-  for (size_t j = 0; name[j] != '\0'; j++) {
-    size_t dropped = counts[j + 1] + 1;
-    size_t added = counts[j] + 1;
-    size_t changed = count_before_both + ((letter == name[j]) ? 0 : 1);
-    count_before_both = counts[j + 1];
-    size_t fewest = num_smaller_size(dropped, added);
-    counts[j + 1] = num_smaller_size(fewest, changed);
-  }
-}
-
-/**
- * Count the letters to add, drop or change to turn a text into a name: the
- * Levenshtein distance.
- *
- * @param const char *text
- *   The text. It needs no zero byte at its end.
- * @param size_t length
- *   The number of its bytes.
- * @param const char *name
- *   The name.
- *
- * @return size_t
- *   The smallest number of changes.
- */
-static size_t count_changes(const char *text, size_t length, const char *name) {
-  size_t name_length = strlen(name);
-  // No text at all needs each letter of the name added.
-  size_t counts[CONSOLE_MAX_NAME_LENGTH + 1];
-  for (size_t j = 0; j <= name_length; j++) {
-    counts[j] = j;
-  }
-  for (size_t i = 0; i < length; i++) {
-    count_with_letter(counts, text[i], name);
-  }
-  return counts[name_length];
-}
 
 /** {@inheritdoc} */
 void console_internal_closest_start(struct console_closest *closest, const char *text, size_t length) {
@@ -79,7 +26,9 @@ void console_internal_closest_start(struct console_closest *closest, const char 
 
 /** {@inheritdoc} */
 void console_internal_closest_compare(struct console_closest *closest, const char *name) {
-  size_t change_count = count_changes(closest->text, closest->length, name);
+  // A longer name is refused when it is described, so the counts have room for each one.
+  size_t counts[CONSOLE_MAX_NAME_LENGTH + 1];
+  size_t change_count = st_count_edits(closest->text, closest->length, name, counts, CONSOLE_MAX_NAME_LENGTH + 1);
   if (change_count < closest->change_limit) {
     closest->name = name;
     closest->change_limit = change_count;
