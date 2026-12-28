@@ -87,7 +87,7 @@ void console_internal_report_mistake(struct console *console, const char *mistak
 /** {@inheritdoc} */
 void console_internal_report_problem(struct console *console, const char *thing, const char *problem) {
   char mistake[PROBLEM_SIZE];
-  // It fits: both are short texts of the library, with at most 59 bytes together.
+  // It fits: both are short texts of the library.
   (void)snprintf(mistake, sizeof(mistake), "%s %s.", thing, problem);
   console_internal_report_mistake(console, mistake);
 }

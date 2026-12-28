@@ -63,7 +63,7 @@ You need a C compiler with C11 atomics, such as `gcc` or `clang`. These librarie
 | Library | Version | What it does here |
 |---|---|---|
 | [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.1.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.1.0) or later | gives the memory, and lets your program replace where it comes from |
-| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [5.2.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v5.2.0) or later | copies, compares and cuts the texts, and reads and writes the numbers |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [5.2.1](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v5.2.1) or later | copies, compares and cuts the texts, and reads and writes the numbers |
 | [liblogger](https://github.com/adrian-tech-enthusiast/liblogger#installation) | [2.0.1](https://github.com/adrian-tech-enthusiast/liblogger/releases/tag/v2.0.1) or later | takes the messages of your program and of its libraries |
 
 The build also needs this one, which is only a header. `.github/build.sh` fetches it. A program

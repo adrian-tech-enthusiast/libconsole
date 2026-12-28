@@ -3,6 +3,7 @@
  * @brief Run a console, and read what it wrote.
  */
 
+#include <num.h>
 #include <string.h>
 #include <test.h>
 #include "../src/output.h"
@@ -121,7 +122,7 @@ void append_text(char *text, size_t size, const char *addition) {
   size_t length = strlen(text);
   size_t room = size - length - 1;
   size_t addition_length = strlen(addition);
-  size_t copied_length = (addition_length < room) ? addition_length : room;
+  size_t copied_length = num_smaller_size(addition_length, room);
   memcpy(&text[length], addition, copied_length);
   text[length + copied_length] = '\0';
 }
