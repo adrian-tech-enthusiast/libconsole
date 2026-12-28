@@ -3,8 +3,8 @@
  * @brief Find the name that a user probably meant.
  */
 
-#include <num.h>
 #include <string.h>
+#include <num.h>
 #include <strutils.h>
 #include "closest.h"
 #include "command.h"

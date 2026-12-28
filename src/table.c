@@ -3,9 +3,9 @@
  * @brief Print a table whose columns line up.
  */
 
+#include <string.h>
 #include <allocator.h>
 #include <num.h>
-#include <string.h>
 #include <strutils.h>
 #include "console_fields.h"
 #include "list.h"
