@@ -3,6 +3,7 @@
  * @brief Give a command the values of its command line.
  */
 
+#include <stdint.h>
 #include <string.h>
 #include <allocator.h>
 #include "command.h"

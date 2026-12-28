@@ -2,6 +2,7 @@
  * @file description_check.h
  * @brief Find what is wrong with a new command, option or argument.
  */
+
 #ifndef DESCRIPTION_CHECK_H
 #define DESCRIPTION_CHECK_H
 

@@ -3,6 +3,7 @@
  * @brief How an option or argument is written in a message and in the help:
  *   --width <n>, <photo>.
  */
+
 #ifndef FORM_H
 #define FORM_H
 

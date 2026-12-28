@@ -3,6 +3,7 @@
  * @brief What the user did wrong, so that the command line is refused. What the program did wrong
  *   is in mistake.h.
  */
+
 #ifndef REFUSAL_H
 #define REFUSAL_H
 
@@ -63,7 +64,7 @@ enum console_refusal_kind {
   /**
    * An option is given without the one it needs.
    */
-  CONSOLE_REFUSAL_NEED
+  CONSOLE_REFUSAL_NEED,
 };
 
 /**

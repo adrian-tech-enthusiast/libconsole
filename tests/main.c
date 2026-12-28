@@ -40,7 +40,7 @@ static const struct unit_test_group groups[] = {
   {"messages", run_messages_unit_tests},
   {"random command lines", run_random_unit_tests},
   {"the list", run_list_unit_tests},
-  {"missing memory", run_allocation_unit_tests}
+  {"missing memory", run_allocation_unit_tests},
 };
 
 /**

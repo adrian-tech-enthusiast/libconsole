@@ -3,6 +3,7 @@
  * @brief Run a console, and read what it wrote.
  */
 
+#include <stdio.h>
 #include <string.h>
 #include <num.h>
 #include <test.h>

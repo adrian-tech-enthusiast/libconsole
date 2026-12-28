@@ -2,6 +2,7 @@
  * @file closest.h
  * @brief Find the name that a user probably meant.
  */
+
 #ifndef CLOSEST_H
 #define CLOSEST_H
 

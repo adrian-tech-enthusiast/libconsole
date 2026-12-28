@@ -2,6 +2,7 @@
  * @file list.h
  * @brief A list of pointers that grows.
  */
+
 #ifndef LIST_H
 #define LIST_H
 

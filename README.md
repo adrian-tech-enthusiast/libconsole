@@ -71,7 +71,7 @@ that uses libconsole doesn't need it:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.3.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.3.0) or later | compares sizes, and tells whether a number is between its limits |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.4.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.4.0) or later | compares sizes, and tells whether a number is between its limits |
 
 ## Installation
 

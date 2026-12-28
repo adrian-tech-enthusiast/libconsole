@@ -65,6 +65,7 @@ static int call_command(struct console *console, const struct console_command *c
  */
 static void write_logger_error(const struct console *console) {
   char text[CONSOLE_MISTAKE_SIZE];
+
   // It fits: the text has about 90 characters.
   (void)snprintf(text, sizeof(text), "the logger can't take the messages: it has %d destinations, or one of them started this run.", LOGGER_DESTINATION_LIMIT);
   console_internal_write_error(console, text);
@@ -81,6 +82,7 @@ int console_internal_run_command(struct console *console, const struct console_c
   } else {
     write_logger_error(console);
   }
+
   // When the logger refuses this, messages are missing or shown too long. The command has run,
   // and its exit code stays.
   (void)console_internal_screen_set(&console->screen, is_outer_on, outer_level);

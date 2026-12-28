@@ -280,6 +280,7 @@ static int check_random_lines(void) {
   end_capture(&capture);
   printf("%d of the random command lines ran a command, and %d asked for help.\n", ends.run_count, ends.help_count);
   int failures = unit_test_report(SUBJECT, ends.wrong_count == 0 && record.has_wrong_value == 0, "100,000 random command lines");
+
   // Lines that are all refused would show nothing about the values.
   failures += unit_test_report(SUBJECT, ends.run_count > (LINE_COUNT / 100), "enough of them run a command");
   failures += unit_test_report(SUBJECT, ends.help_count > (LINE_COUNT / 100), "enough of them ask for help");

@@ -152,6 +152,7 @@ static enum allocator_job_result describe_and_run(void *context) {
   int exit_code = run_captured(&capture, arguments);
   enum allocator_job_result result = find_job_result(&capture, "");
   end_capture(&capture);
+
   // The command ran when there was enough memory, and only then.
   int is_done = result == ALLOCATOR_JOB_DONE && exit_code == CONSOLE_SUCCESS && record.run_count == 1;
   int is_failed = result == ALLOCATOR_JOB_FAILED && exit_code == CONSOLE_FAILURE && record.run_count == 0;
@@ -216,7 +217,7 @@ static int check_job(const struct allocating_job *job) {
   char text[ALLOCATOR_COUNTER_TEXT_SIZE];
   int is_right = allocator_counter_fail_both_ways(counter, &counted_job, text, sizeof(text));
   char name[MAX_NAME_LENGTH];
-  (void)snprintf(name, sizeof(name), "%s: %s", job->name, text);  // The room is enough for both.
+  (void)snprintf(name, sizeof(name), "%s: %s", job->name, text); // The room is enough for both.
   failures += unit_test_report(job->subject, is_right, name);
   unit_test_leave_language();
   return failures;
@@ -281,7 +282,7 @@ int run_allocation_unit_tests(void) {
     {"console_create()", "a console", create_console, 3, "C", "0.5"},
     {SUBJECT, "a program is described and run", describe_and_run, 86, "C", "0.5"},
     {SUBJECT, "a program is described and run in Spanish", describe_and_run, 88, "es_ES.utf8", "0,5"},
-    {"console_table_print()", "a table is made and printed", print_table, 27, "C", "0.5"}
+    {"console_table_print()", "a table is made and printed", print_table, 27, "C", "0.5"},
   };
   int failures = 0;
   for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); i++) {

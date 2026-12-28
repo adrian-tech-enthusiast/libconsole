@@ -3,6 +3,7 @@
  * @brief The place on stderr where the messages of liblogger go while a command
  *   runs.
  */
+
 #ifndef SCREEN_H
 #define SCREEN_H
 

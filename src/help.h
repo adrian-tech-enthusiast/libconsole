@@ -3,6 +3,7 @@
  * @brief Write the help, the version and the usage lines from what the program has
  *   described.
  */
+
 #ifndef HELP_H
 #define HELP_H
 

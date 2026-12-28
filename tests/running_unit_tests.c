@@ -238,7 +238,7 @@ static int check_refused_descriptions(struct capture *capture, struct work_recor
   const struct expected_run expected = {
     .exit_code = CONSOLE_FAILURE,
     .errors = FOUR_LATE_ERRORS FOUR_LATE_ERRORS,
-    .error = "the command 'work': it asked for 'extra', which isn't described."
+    .error = "the command 'work': it asked for 'extra', which isn't described.",
   };
   record->is_describing = 1;
   int is_refused = run_and_compare(capture, work_arguments, &expected);
@@ -344,6 +344,7 @@ static int check_nested_run(const struct nested_case *line) {
   struct console *console = create_photos_console();
   start_capture(&capture, SUBJECT, console);
   record.outer_command = console_add_command(console, "outer", "runs the other one", run_outer, &record);
+
   // The run reports a command that can't be added.
   (void)console_add_command(console, "inner", "does nothing", run_inner, &record);
   int is_right = run_and_compare(&capture, arguments, &expected);
@@ -385,6 +386,7 @@ static int check_early_end(void) {
   struct capture capture;
   struct console *console = create_photos_console();
   start_capture(&capture, "console_destroy()", console);
+
   // The run reports a command that can't be added.
   (void)console_add_command(console, "free", "frees its console", run_free, NULL);
   int failures = check_run(&capture, arguments, &expected, "a command can't free its own console");
