@@ -10,6 +10,7 @@
 #include "command.h"
 #include "console_fields.h"
 #include "description_check.h"
+#include "library_options.h"
 #include "mistake.h"
 
 /**
@@ -28,19 +29,33 @@
 #define VALUE_NAME_CHARACTERS NAME_CHARACTERS "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 /**
- * What is wrong when an option or argument has no name.
- */
-#define NAME_IS_MISSING "an option or argument has no name."
-
-/**
  * What is wrong with a name whose second text is missing.
  */
 #define TEXT_IS_EMPTY "has an empty text."
 
 /**
- * The names of the options that the library has itself.
+ * What is wrong with a name that the library has itself.
  */
-static const char *const library_options[] = {CONSOLE_HELP_NAME, CONSOLE_QUIET_NAME, CONSOLE_VERBOSE_NAME};
+#define NAME_IS_TAKEN "is taken by the library."
+
+/**
+ * Tell whether every command has an option of the library with a name.
+ *
+ * @param const char *name
+ *   The name.
+ *
+ * @return int
+ *   1 when it has; otherwise 0.
+ */
+static int is_library_name(const char *name) {
+  const struct console_library_option *options = console_internal_get_library_options();
+  for (size_t i = 0; i < CONSOLE_LIBRARY_OPTION_COUNT; i++) {
+    if (options[i].is_of_every_command != 0 && strcmp(options[i].name, name) == 0) {
+      return 1;
+    }
+  }
+  return 0;
+}
 
 /**
  * Tell whether a text can be a name.
@@ -269,6 +284,9 @@ static int is_default_allowed(const struct console_item_description *description
  *   The mistake, to be read behind the name; NULL when there is none.
  */
 static const char* find_text_mistake(const struct console_command *command, const struct console_item_description *description) {
+  if (is_library_name(description->name)) {
+    return NAME_IS_TAKEN;
+  }
   if (!is_name(description->name)) {
     return "can't be a name.";
   }
@@ -365,13 +383,18 @@ static const char* find_item_mistake(const struct console_command *command, cons
  *   The command's name.
  * @param const char *description
  *   What it does.
+ * @param console_command_function run
+ *   The function that does it.
  *
  * @return const char*
  *   The mistake, to be read behind the name; NULL when there is none.
  */
-static const char* find_command_mistake(const struct console *console, const char *name, const char *description) {
+static const char* find_command_mistake(const struct console *console, const char *name, const char *description, console_command_function run) {
+  if (strcmp(name, CONSOLE_HELP_NAME) == 0) {
+    return NAME_IS_TAKEN;
+  }
   if (!is_name(name)) {
-    return "can't be a name.";
+    return "can't have this name.";
   }
   if (console_internal_find_command(console, name) != NULL) {
     return "is described twice.";
@@ -379,7 +402,7 @@ static const char* find_command_mistake(const struct console *console, const cha
   if (st_is_empty(description)) {
     return TEXT_IS_EMPTY;
   }
-  return NULL;
+  return (run == NULL) ? "has no function to run." : NULL;
 }
 
 /** {@inheritdoc} */
@@ -388,17 +411,9 @@ int console_internal_check_command(struct console *console, const char *name, co
     console_internal_keep_mistake(console, "a command has no name.");
     return 1;
   }
-  if (strcmp(name, CONSOLE_HELP_NAME) == 0) {
-    console_internal_keep_taken_name(console, name, name);
-    return 1;
-  }
-  const char *mistake = find_command_mistake(console, name, description);
+  const char *mistake = find_command_mistake(console, name, description, run);
   if (mistake != NULL) {
-    console_internal_keep_name_mistake(console, name, name, mistake);
-    return 1;
-  }
-  if (run == NULL) {
-    console_internal_keep_command_mistake(console, name, "it has no function to run.");
+    console_internal_keep_command_mistake(console, name, mistake);
     return 1;
   }
   return 0;
@@ -407,21 +422,16 @@ int console_internal_check_command(struct console *console, const char *name, co
 /** {@inheritdoc} */
 int console_internal_check_item(const struct console_command *command, const struct console_item_description *description) {
   if (description->name == NULL) {
-    console_internal_keep_command_mistake(command->console, command->name, NAME_IS_MISSING);
-    return 1;
-  }
-  size_t option_count = sizeof(library_options) / sizeof(library_options[0]);
-  if (st_find_text(description->name, library_options, option_count) < option_count) {
-    console_internal_keep_taken_name(command->console, command->name, description->name);
+    console_internal_keep_command_mistake(command->console, command->name, "has an option or argument without a name.");
     return 1;
   }
   const char *mistake = find_item_mistake(command, description);
   if (mistake != NULL) {
-    console_internal_keep_name_mistake(command->console, command->name, description->name, mistake);
+    console_internal_keep_item_mistake(command, description->name, mistake, NULL);
     return 1;
   }
   if (!is_value_name_allowed(description)) {
-    console_internal_keep_pair_mistake(command, description->name, "can't have the value name", description->value_name);
+    console_internal_keep_item_mistake(command, description->name, "can't have the value name", description->value_name);
     return 1;
   }
   return 0;

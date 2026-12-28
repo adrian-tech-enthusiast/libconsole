@@ -1,6 +1,7 @@
 /**
  * @file console_fields.h
- * @brief What the library knows about a program, and the names of its own options.
+ * @brief What the library knows about a program, and the names that can stand in the place of a
+ *   command.
  */
 
 #ifndef CONSOLE_FIELDS_H
@@ -13,7 +14,7 @@
 #include "screen.h"
 
 /**
- * The library's own command, and its option of every command.
+ * The library's own command, and an option of it. library_options.h has all of them.
  */
 #define CONSOLE_HELP_NAME "help"
 
@@ -21,26 +22,6 @@
  * That option as the user writes it.
  */
 #define CONSOLE_HELP_OPTION "--" CONSOLE_HELP_NAME
-
-/**
- * The option of every command that shows errors only.
- */
-#define CONSOLE_QUIET_NAME "quiet"
-
-/**
- * That option as the user writes it.
- */
-#define CONSOLE_QUIET_OPTION "--" CONSOLE_QUIET_NAME
-
-/**
- * The option of every command that shows details too.
- */
-#define CONSOLE_VERBOSE_NAME "verbose"
-
-/**
- * That option as the user writes it.
- */
-#define CONSOLE_VERBOSE_OPTION "--" CONSOLE_VERBOSE_NAME
 
 /**
  * The library's option that stands without a command.

@@ -48,7 +48,7 @@ struct console_form console_internal_form_of_item(const struct console_item *ite
  *   The form.
  *
  * @return size_t
- *   The number of characters. One of several bytes in UTF-8 counts once.
+ *   The number of its bytes, which are its characters: a name and the word for a value are ASCII.
  */
 size_t console_internal_form_width(const struct console_form *form);
 

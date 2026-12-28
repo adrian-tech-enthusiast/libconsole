@@ -57,7 +57,7 @@ static int read_default(const struct console_command *command, struct console_it
     console_internal_keep_mistake(command->console, CONSOLE_NO_MEMORY);
     return 1;
   }
-  console_internal_keep_pair_mistake(command, item->name, "can't have the default", item->default_text);
+  console_internal_keep_item_mistake(command, item->name, "can't have the default", item->default_text);
   return 1;
 }
 

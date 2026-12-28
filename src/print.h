@@ -26,8 +26,8 @@ const char* console_internal_find_text_problem(const char *text);
  *   The result.
  *
  * @return const char*
- *   NULL when the text is whole; otherwise what is wrong, such as "that was cut
- *   off".
+ *   NULL when the text is whole and has this length; otherwise what is wrong, such as "that was
+ *   cut off".
  */
 const char* console_internal_find_formatted_problem(const char *text, int length);
 

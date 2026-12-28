@@ -12,6 +12,7 @@
 #include "console_fields.h"
 #include "help.h"
 #include "input.h"
+#include "library_options.h"
 #include "needs.h"
 #include "output.h"
 #include "parse.h"
@@ -33,8 +34,8 @@
  * @return int
  *   CONSOLE_INVALID.
  */
-static int refuse(const struct console *console, const struct console_command *command, const struct console_refusal *refusal) {
-  fputs("Error: ", console->error_output);
+static int print_refusal(const struct console *console, const struct console_command *command, const struct console_refusal *refusal) {
+  console_internal_start_error(console->error_output);
   console_internal_refusal_write(console->error_output, refusal);
   fputc('\n', console->error_output);
   console_internal_help_write_usage(console->error_output, console, command);
@@ -56,12 +57,11 @@ static int refuse_command(const struct console *console, const char *name) {
   size_t length = strlen(name);
   struct console_refusal refusal = {.kind = CONSOLE_REFUSAL_UNKNOWN_COMMAND, .text = name, .text_length = length};
   refusal.closest_name = console_internal_find_closest_command(console, name, length);
-  return refuse(console, NULL, &refusal);
+  return print_refusal(console, NULL, &refusal);
 }
 
 /**
- * Tell whether an option belongs behind a command: every command has it, or one that the
- * program describes.
+ * Tell whether one of the commands has an option.
  *
  * @param const struct console *console
  *   The console.
@@ -74,9 +74,6 @@ static int refuse_command(const struct console *console, const char *name) {
  *   1 when it does; otherwise 0.
  */
 static int is_command_option(const struct console *console, const char *text, size_t length) {
-  if (st_is_same_text(text, length, CONSOLE_QUIET_OPTION) || st_is_same_text(text, length, CONSOLE_VERBOSE_OPTION)) {
-    return 1;
-  }
   for (size_t i = 0; i < console->commands.count; i++) {
     if (console_internal_find_option(console->commands.elements[i], text, length) != NULL) {
       return 1;
@@ -99,16 +96,17 @@ static int is_command_option(const struct console *console, const char *text, si
 static int refuse_first_option(const struct console *console, const char *text) {
   size_t length = strcspn(text, "=");
   struct console_refusal refusal = {.text = text, .text_length = length};
-  if (st_is_same_text(text, length, CONSOLE_HELP_OPTION) || st_is_same_text(text, length, CONSOLE_VERSION_OPTION)) {
-    // Without a value, these two were answered already.
+  const struct console_library_option *option = console_internal_find_library_option(text, length);
+  if (option != NULL && option->replaces_command != 0) {
+    // Without a value, it was answered already.
     refusal.kind = CONSOLE_REFUSAL_FLAG_VALUE;
-  } else if (is_command_option(console, text, length)) {
+  } else if (option != NULL || is_command_option(console, text, length)) {
     refusal.kind = CONSOLE_REFUSAL_EARLY_OPTION;
   } else {
     refusal.kind = CONSOLE_REFUSAL_UNKNOWN_OPTION;
     refusal.closest_name = console_internal_find_closest_first_option(text, length);
   }
-  return refuse(console, NULL, &refusal);
+  return print_refusal(console, NULL, &refusal);
 }
 
 /**
@@ -125,7 +123,7 @@ static int refuse_first_option(const struct console *console, const char *text) 
 static int refuse_help_argument(const struct console *console, const char *text) {
   size_t length = strlen(text);
   struct console_refusal refusal = {.kind = CONSOLE_REFUSAL_UNEXPECTED_ARGUMENT, .text = text, .text_length = length};
-  return refuse(console, NULL, &refusal);
+  return print_refusal(console, NULL, &refusal);
 }
 
 /**
@@ -155,7 +153,8 @@ static int is_help_asked(char *const *arguments, size_t argument_count) {
 }
 
 /**
- * Write out the results that are still in the buffer.
+ * Write out the results that are still in the buffer. When some can't be written, the outermost
+ * run says so. A run inside it only ends in CONSOLE_FAILURE, so that the user reads it once.
  *
  * @param const struct console *console
  *   The console.
@@ -172,7 +171,9 @@ static int finish_output(const struct console *console, int exit_code) {
   if (ferror(console->output) == 0) {
     return exit_code;
   }
-  console_internal_write_error(console, "the results can't be written.");
+  if (console->running_command == NULL) {
+    console_internal_write_error(console->error_output, "the results can't be written.");
+  }
   return (exit_code == CONSOLE_SUCCESS) ? CONSOLE_FAILURE : exit_code;
 }
 
@@ -281,10 +282,10 @@ static int answer_command(struct console *console, const struct console_command 
   struct console_refusal refusal;
   enum console_parse_result result = console_internal_parse(command, arguments, argument_count, &input, &refusal);
   if (result == CONSOLE_PARSE_REFUSED) {
-    return refuse(console, command, &refusal);
+    return print_refusal(console, command, &refusal);
   }
   if (result == CONSOLE_PARSE_NO_MEMORY) {
-    console_internal_write_error(console, CONSOLE_NO_MEMORY);
+    console_internal_write_error(console->error_output, CONSOLE_NO_MEMORY);
     return CONSOLE_FAILURE;
   }
   int exit_code = console_internal_run_command(console, command, &input);
@@ -353,13 +354,13 @@ static const char* find_program_mistake(const struct console *console) {
 /** {@inheritdoc} */
 int console_run(struct console *console, int argc, char **argv) {
   if (console == NULL) {
-    fputs("Error: there is no console.\n", stderr);
+    console_internal_write_error(stderr, "there is no console.");
     return CONSOLE_FAILURE;
   }
   console_internal_connect_needs(console);
   const char *mistake = find_program_mistake(console);
   if (mistake != NULL) {
-    console_internal_write_error(console, mistake);
+    console_internal_write_error(console->error_output, mistake);
     return CONSOLE_FAILURE;
   }
 

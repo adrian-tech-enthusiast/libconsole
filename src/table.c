@@ -15,12 +15,6 @@
 #include "print.h"
 
 /**
- * The room for what is wrong with a table, without the name of the command: more
- * than two numbers of 20 digits need.
- */
-#define MISTAKE_SIZE 96
-
-/**
  * A table: its cells, and how wide its columns are.
  */
 struct console_table {
@@ -311,7 +305,7 @@ static void write_line(const struct console_table *table) {
  *   The number of cells in that row.
  */
 static void report_short_row(const struct console_table *table, size_t cell_count) {
-  char mistake[MISTAKE_SIZE];
+  char mistake[CONSOLE_MISTAKE_SIZE];
   const char *ending = (cell_count == 1) ? "" : "s";
 
   // It fits: a number has at most 20 digits.

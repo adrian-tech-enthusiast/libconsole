@@ -92,7 +92,31 @@ static int run_table(struct console *console, const struct console_input *input,
 }
 
 /**
- * Create the program with both commands.
+ * Run the command "print" as a run inside a run, as the command "outer".
+ *
+ * @param struct console *console
+ *   The console.
+ * @param const struct console_input *input
+ *   Not used.
+ * @param void *context
+ *   Not used.
+ *
+ * @return int
+ *   CONSOLE_SUCCESS when the inner run failed, so that the outer one has to find out itself that
+ *   the results can't be written. Otherwise CONSOLE_INVALID, which no check expects.
+ */
+static int run_outer(struct console *console, const struct console_input *input, void *context) {
+  (void)input;
+  (void)context;
+  char program_name[] = "photos";
+  char command_name[] = "print";
+  char *argv[] = {program_name, command_name, NULL};
+  int exit_code = console_run(console, 2, argv);
+  return (exit_code == CONSOLE_FAILURE) ? CONSOLE_SUCCESS : CONSOLE_INVALID;
+}
+
+/**
+ * Create the program with all three commands.
  *
  * @return struct console*
  *   The program, which console_destroy() frees.
@@ -103,6 +127,7 @@ static struct console* create_program(void) {
   // The run reports a command that can't be added.
   (void)console_add_command(console, "print", "prints a line", run_print, NULL);
   (void)console_add_command(console, "table", "prints a table", run_table, NULL);
+  (void)console_add_command(console, "outer", "runs the first one", run_outer, NULL);
   return console;
 }
 
@@ -191,6 +216,7 @@ int run_failed_write_unit_tests(void) {
   static const struct late_case half_cases[] = {
     {"nothing follows half a line", {"print", NULL}},
     {"nothing follows half a table", {"table", NULL}},
+    {"a run inside a run fails too, and the user reads it once", {"outer", NULL}},
   };
   int failures = 0;
   for (size_t i = 0; i < sizeof(late_cases) / sizeof(late_cases[0]); i++) {

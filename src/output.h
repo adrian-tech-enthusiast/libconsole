@@ -59,14 +59,22 @@ int console_internal_can_print(const struct console *console);
 void console_internal_write_text(FILE *stream, const char *text, size_t length);
 
 /**
- * Write one line on the error output, after "Error: ".
+ * Begin the line of an error: write "Error: ". The caller writes the rest and the line break.
  *
- * @param const struct console *console
- *   The console.
+ * @param FILE *stream
+ *   Where errors go.
+ */
+void console_internal_start_error(FILE *stream);
+
+/**
+ * Write an error as one line, after "Error: ".
+ *
+ * @param FILE *stream
+ *   Where errors go.
  * @param const char *text
  *   The error, without a line break.
  */
-void console_internal_write_error(const struct console *console, const char *text);
+void console_internal_write_error(FILE *stream, const char *text);
 
 /**
  * Write a character several times.

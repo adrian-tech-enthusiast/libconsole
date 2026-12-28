@@ -101,8 +101,8 @@ const char* console_internal_find_closest_command(const struct console *console,
 const char* console_internal_find_closest_option(const struct console_command *command, const char *text, size_t length);
 
 /**
- * Find the option that the user probably meant in the place of the command. Only two can
- * stand there.
+ * Find the option that the user probably meant in the place of the command. Only some of the
+ * library's own can stand there.
  *
  * @param const char *text
  *   What the user wrote, with the hyphens.

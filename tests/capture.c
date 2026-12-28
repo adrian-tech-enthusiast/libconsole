@@ -214,3 +214,14 @@ void end_capture(struct capture *capture) {
     (void)fclose(capture->error_output);
   }
 }
+
+/** {@inheritdoc} */
+int check_kept_errors(const char *subject, const char *expected, const char *name) {
+  char errors[MAX_CAPTURE_LENGTH];
+  long length = unit_test_take_errors(errors, sizeof(errors));
+  int is_same = (strcmp(errors, expected) == 0);
+  if (length < 0 || is_same == 0) {
+    printf("The standard error got \"%s\".\n", errors);
+  }
+  return unit_test_report(subject, length >= 0 && is_same != 0, name);
+}

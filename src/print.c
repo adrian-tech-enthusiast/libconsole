@@ -25,11 +25,13 @@ const char* console_internal_find_formatted_problem(const char *text, int length
     return "that couldn't be written as a text";
   }
 
-  // snprintf() tells how long the text would be with enough room.
-  if ((size_t)length > strlen(text)) {
+  // snprintf() tells how long the text would be with enough room. So a number below the length of
+  // the text is another one, such as a value that belongs into the text.
+  size_t text_length = strlen(text);
+  if ((size_t)length > text_length) {
     return "that was cut off";
   }
-  return NULL;
+  return ((size_t)length < text_length) ? "that is longer than the given length" : NULL;
 }
 
 /**

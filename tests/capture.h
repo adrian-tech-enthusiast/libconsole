@@ -246,4 +246,26 @@ int check_run(struct capture *capture, const char *const *arguments, const struc
  */
 void end_capture(struct capture *capture);
 
+/**
+ * The folder for the file that keeps the real standard error for a moment. The tests start in the
+ * folder above it.
+ */
+#define ERROR_FOLDER "build"
+
+/**
+ * Take what the real standard error got since unit_test_keep_errors(), and compare it: for a call
+ * without a console, whose errors no capture has.
+ *
+ * @param const char *subject
+ *   The function that the check is about.
+ * @param const char *expected
+ *   What it should have got.
+ * @param const char *name
+ *   What the check shows.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+int check_kept_errors(const char *subject, const char *expected, const char *name);
+
 #endif // CAPTURE_H

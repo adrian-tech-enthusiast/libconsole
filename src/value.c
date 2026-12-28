@@ -38,7 +38,7 @@ static enum console_value_status find_status(enum st_number_status status) {
     case ST_NUMBER_READ:
       return CONSOLE_VALUE_READ;
     case ST_NUMBER_TOO_LARGE:
-      return CONSOLE_VALUE_TOO_LARGE;
+      return CONSOLE_VALUE_OUT_OF_RANGE;
     case ST_NUMBER_NO_MEMORY:
       return CONSOLE_VALUE_NO_MEMORY;
     case ST_NUMBER_WRONG:
@@ -117,7 +117,7 @@ static enum console_value_status read_decimal(const struct console_item *item, c
     return status;
   }
   if (*number == 0 && !is_written_as_0(text)) {
-    return CONSOLE_VALUE_TOO_SMALL;
+    return CONSOLE_VALUE_OUT_OF_RANGE;
   }
   int is_inside = num_is_between(*number, item->minimum_decimal, item->maximum_decimal);
   return (is_inside != 0) ? CONSOLE_VALUE_READ : CONSOLE_VALUE_WRONG;
@@ -205,7 +205,7 @@ static void describe_number(FILE *stream, const struct console_item *item, enum 
   write_whole_number(item->maximum_number, maximum);
 
   // Somebody who wrote a number that is larger than any has to see the largest one.
-  int has_maximum = item->maximum_number < UINT64_MAX || status == CONSOLE_VALUE_TOO_LARGE;
+  int has_maximum = item->maximum_number < UINT64_MAX || status == CONSOLE_VALUE_OUT_OF_RANGE;
   const char *shown_minimum = (item->minimum_number > 0) ? minimum : NULL;
   const char *shown_maximum = (has_maximum != 0) ? maximum : NULL;
   fputs("a whole number", stream);
@@ -234,11 +234,8 @@ static void describe_decimal(FILE *stream, const struct console_item *item, enum
   const char *shown_maximum = isfinite(item->maximum_decimal) ? maximum : NULL;
   fputs("a number", stream);
   write_limits(stream, shown_minimum, shown_maximum);
-  if (status == CONSOLE_VALUE_TOO_SMALL) {
-    fputs(" that isn't too small for a double", stream);
-  }
-  if (status == CONSOLE_VALUE_TOO_LARGE) {
-    fputs(" that isn't too large for a double", stream);
+  if (status == CONSOLE_VALUE_OUT_OF_RANGE) {
+    fputs(" that a double can hold", stream);
   }
 }
 

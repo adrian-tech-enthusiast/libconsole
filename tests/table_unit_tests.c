@@ -126,6 +126,7 @@ static const struct table_case table_cases[] = {
   {"a cell is NULL", {"A", "B"}, 2, {{"1", 1}, {NULL, 0}}, 2, "", COMMAND_ERROR "with a cell that is NULL.\n"},
   {"a formatted cell is NULL", {"A", "B"}, 2, {{"1", 1}, {NULL, 4}}, 2, "", COMMAND_ERROR "with a cell that is NULL.\n"},
   {"a cell was cut off", {"A", "B"}, 2, {{"1", 2}, {"2", 1}}, 2, "", COMMAND_ERROR "with a cell that was cut off.\n"},
+  {"a cell is longer than the program says", {"A", "B"}, 2, {{"%d", 1}, {"2", 1}}, 2, "", COMMAND_ERROR "with a cell that is longer than the given length.\n"},
   {"snprintf() failed for a cell", {"A", "B"}, 2, {{"1", -1}, {"2", 1}}, 2, "", COMMAND_ERROR "with a cell that couldn't be written as a text.\n"},
   {"the first of three mistakes counts", {"A", "B"}, 2, {{"1", 1}, {"2", -1}, {NULL, 0}, {"1", 5}, {"1", 1}}, 5, "", COMMAND_ERROR "with a cell that couldn't be written as a text.\n"},
   {"a row of one cell", {"A", "B"}, 2, {{"1", 1}, {"2", 1}, {"3", 1}}, 3, "", COMMAND_ERROR "with a row of 1 cell, and 2 columns.\n"},
@@ -360,12 +361,12 @@ static int check_missing_tables(void) {
   failures += check_run(&capture, keep_arguments, &expected, "the program reports the missing header");
   end_capture(&capture);
 
-  // These return only when NULL is taken for nothing to do.
+  (void)unit_test_keep_errors(ERROR_FOLDER); // When it fails, the check of the errors does too.
   console_table_add(NULL, "1");
   console_table_add_formatted(NULL, "1", 1);
   console_table_print(NULL);
   console_table_destroy(NULL);
-  failures += unit_test_report(SUBJECT, 1, "the table is NULL");
+  failures += check_kept_errors(SUBJECT, "", "the table is NULL");
   return failures;
 }
 
