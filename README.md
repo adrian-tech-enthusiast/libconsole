@@ -118,8 +118,7 @@ static int run_resize(struct console *console, const struct console_input *input
   for (size_t i = 0; i < photo_count; i++) {
     const char *path = console_input_text_at(input, "photo", i);
     logger_log(LOGGER_INFO, "resize", path);
-    int length =
-      snprintf(text, sizeof(text), "%s: %" PRIu64 " pixels wide, as %s", path, pixels, type);
+    int length = snprintf(text, sizeof(text), "%s: %" PRIu64 " pixels wide, as %s", path, pixels, type);
     console_print_formatted(console, text, length);
   }
   if (pixels < 100) {
@@ -130,27 +129,27 @@ static int run_resize(struct console *console, const struct console_input *input
 
 static const struct console_program program = {
   .name = "photos",
-  .version = "1.2.0"
+  .version = "1.2.0",
 };
 
 static const struct console_argument photo = {
   .name = "photo",
   .description = "the photos to copy",
-  .use = CONSOLE_AT_LEAST_ONCE
+  .use = CONSOLE_AT_LEAST_ONCE,
 };
 
 static const struct console_option width = {
   .name = "width",
   .value_name = "n",
   .description = "the width in pixels",
-  .use = CONSOLE_REQUIRED
+  .use = CONSOLE_REQUIRED,
 };
 
 static const struct console_option format = {
   .name = "format",
   .value_name = "name",
   .description = "how the copies are stored",
-  .default_value = "jpeg"
+  .default_value = "jpeg",
 };
 
 static const char *const formats[] = {"jpeg", "png", "webp"};
@@ -161,8 +160,7 @@ int main(int argc, char **argv) {
     fprintf(stderr, "Error: there is no memory left.\n");
     return CONSOLE_FAILURE;
   }
-  struct console_command *resize =
-    console_add_command(console, "resize", "writes smaller copies of photos", run_resize, NULL);
+  struct console_command *resize = console_add_command(console, "resize", "writes smaller copies of photos", run_resize, NULL);
   console_add_argument(resize, &photo);
   console_add_number_option(resize, &width, 1, 20000);
   console_add_choice_option(resize, &format, formats, 3);
@@ -174,7 +172,7 @@ int main(int argc, char **argv) {
 
 This is what it answers:
 
-```
+```console
 $ ./photos resize --width 800 sea.jpg sun.jpg
 sea.jpg: 800 pixels wide, as jpeg
 sun.jpg: 800 pixels wide, as jpeg
@@ -292,7 +290,7 @@ static void print_sizes(struct console *console, const struct photo *photos, siz
 }
 ```
 
-```
+```text
 Photo      Size
 ---------  ------
 café.jpeg  0.9 MB
