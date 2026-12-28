@@ -123,10 +123,11 @@ static const struct print_case plain_cases[] = {
  */
 static const struct print_case formatted_cases[] = {
   {"a whole line", "3 photos.", 9, "3 photos.\n", ""},
-  {"a text that is longer than the program says", "3 photos.", 8, "3 photos.\n", ""},
   {"an empty line from snprintf()", "", 0, "\n", ""},
   {"a % in the text means nothing", "100 % %s %n %% %d", 17, "100 % %s %n %% %d\n", ""},
-  {"every byte is printed as snprintf() wrote it", "a\tb\nc\x1B[m caf\xC3\xA9 \xFF", 15, "a\tb\nc\x1B[m caf\xC3\xA9 \xFF\n", ""},
+  {"every byte is printed as snprintf() wrote it", "a\tb\nc\x1B[m caf\xC3\xA9 \xFF", 16, "a\tb\nc\x1B[m caf\xC3\xA9 \xFF\n", ""},
+  {"a text that is one byte longer than the program says", "3 photos.", 8, "", "Error: the command 'print': it printed a result that is longer than the given length.\n"},
+  {"a value in place of the length", "%d photos.", 3, "", "Error: the command 'print': it printed a result that is longer than the given length.\n"},
   {"one byte is missing", "3 photos.", 10, "", "Error: the command 'print': it printed a result that was cut off.\n"},
   {"nothing is left of the text", "", 1, "", "Error: the command 'print': it printed a result that was cut off.\n"},
   {"snprintf() failed", "3 photos.", -1, "", "Error: the command 'print': it printed a result that couldn't be written as a text.\n"},
@@ -248,11 +249,14 @@ static int check_texts(void) {
  *   The number of checks that failed.
  */
 static int check_outside_command(void) {
-  // These two return only when NULL is taken for nothing to do.
+  (void)unit_test_keep_errors(ERROR_FOLDER); // When it fails, the check of the errors does too.
   console_print(NULL, "3 photos.");
-  int failures = unit_test_report(SUBJECT, 1, "the console is NULL");
+  console_print(NULL, NULL);
+  int failures = check_kept_errors(SUBJECT, "", "the console is NULL");
+  (void)unit_test_keep_errors(ERROR_FOLDER); // When it fails, the check of the errors does too.
   console_print_formatted(NULL, "3 photos.", 9);
-  failures += unit_test_report(FORMATTED_SUBJECT, 1, "the console is NULL for a formatted text");
+  console_print_formatted(NULL, "3 photos.", -1);
+  failures += check_kept_errors(FORMATTED_SUBJECT, "", "the console is NULL for a formatted text");
 
   struct print_order order = {.text = "3 photos.", .exit_code = CONSOLE_SUCCESS};
   struct capture capture;

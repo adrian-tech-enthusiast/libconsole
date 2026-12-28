@@ -131,8 +131,8 @@ static const struct line_case line_cases[] = {
   {{"--width=5", "resize"}, "", "the option '--width' comes after the command."},
   {{"--all", "list", "here"}, "", "the option '--all' comes after the command."},
   {{"--folder", "list"}, "", "unknown option '--folder'."},
-  {{"-quiet", "list"}, "", "unknown option '-quiet'."},
-  {{"-w", "list"}, "", "unknown option '-w'."},
+  {{"-quiet", "list"}, "", "unknown option '-quiet'. See --help, or write -- before an argument that begins with a hyphen."},
+  {{"-w", "list"}, "", "unknown option '-w'. See --help, or write -- before an argument that begins with a hyphen."},
   {{"--resize"}, "", "unknown option '--resize'."},
   {{"--hepl"}, "", "unknown option '--hepl'. Did you mean '--help'?"},
   {{"-help"}, "", "unknown option '-help'. Did you mean '--help'?"},
@@ -158,18 +158,21 @@ static const struct line_case line_cases[] = {
   {{"resize", "--quite"}, "", "unknown option '--quite'. Did you mean '--quiet'?"},
   {{"resize", "--verbos"}, "", "unknown option '--verbos'. Did you mean '--verbose'?"},
   {{"resize", "-quiet"}, "", "unknown option '-quiet'. Did you mean '--quiet'?"},
+  {{"resize", "-xquiet"}, "", "unknown option '-xquiet'. Did you mean '--quiet'?"},
+  {{"resize", "--quilit", "1"}, "", "unknown option '--quilit'. Did you mean '--quality'?"},
+  {{"resize", "--width", "1", "-5.jpeg"}, "", "unknown option '-5.jpeg'. See --help, or write -- before an argument that begins with a hyphen."},
   {{"resize", "--quiet=1", "--width", "5", "a"}, "", "--quiet takes no value."},
   {{"resize", "--verbose=", "--width", "5", "a"}, "", "--verbose takes no value."},
   {{"resize", "--width", "--quiet", "a"}, "", "--width needs a value: --width <n>."},
   {{"resize", "--version"}, "", "the option '--version' comes without a command."},
   {{"resize", "--version=2"}, "", "the option '--version' comes without a command."},
-  {{"resize", "-version"}, "", "unknown option '-version'."},
+  {{"resize", "-version"}, "", "unknown option '-version'. See --help, or write -- before an argument that begins with a hyphen."},
   {{"resize", "--zebra"}, "", "unknown option '--zebra'."},
-  {{"resize", "-w", "5"}, "", "unknown option '-w'."},
-  {{"resize", "-w=5"}, "", "unknown option '-w'."},
+  {{"resize", "-w", "5"}, "", "unknown option '-w'. See --help, or write -- before an argument that begins with a hyphen."},
+  {{"resize", "-w=5"}, "", "unknown option '-w'. See --help, or write -- before an argument that begins with a hyphen."},
   {{"resize", "-width", "5"}, "", "unknown option '-width'. Did you mean '--width'?"},
   {{"resize", "--=5"}, "", "unknown option '--'."},
-  {{"resize", "-=5"}, "", "unknown option '-'."},
+  {{"resize", "-=5"}, "", "unknown option '-'. See --help, or write -- before an argument that begins with a hyphen."},
   {{"resize", "-xforce"}, "", "unknown option '-xforce'. Did you mean '--force'?"},
   {{"resize", "--photo", "a"}, "", "unknown option '--photo'."},
   {{"list", "--orders", "size"}, "", "unknown option '--orders'."},
@@ -389,8 +392,10 @@ static int check_exit_code(const struct exit_case *line) {
  */
 static int check_empty_programs(void) {
   const struct expected_run expected = {.exit_code = CONSOLE_FAILURE, .error = "the program has no commands."};
+  (void)unit_test_keep_errors(ERROR_FOLDER); // When it fails, the check of the errors does too.
   int exit_code = console_run(NULL, 0, NULL);
-  int failures = unit_test_report(SUBJECT, exit_code == CONSOLE_FAILURE, "the console is NULL");
+  int failures = check_kept_errors(SUBJECT, "Error: there is no console.\n", "a missing console is said on stderr");
+  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_FAILURE, "the console is NULL");
   struct capture capture;
   struct console *console = create_photos_console();
   start_capture(&capture, SUBJECT, console);

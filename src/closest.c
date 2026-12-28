@@ -9,6 +9,7 @@
 #include "closest.h"
 #include "command.h"
 #include "console_fields.h"
+#include "library_options.h"
 
 /**
  * The most letters that may be wrong in a long name.
@@ -57,9 +58,12 @@ const char* console_internal_find_closest_option(const struct console_command *c
       console_internal_closest_compare(&closest, item->name);
     }
   }
-  console_internal_closest_compare(&closest, CONSOLE_HELP_NAME);
-  console_internal_closest_compare(&closest, CONSOLE_QUIET_NAME);
-  console_internal_closest_compare(&closest, CONSOLE_VERBOSE_NAME);
+  const struct console_library_option *options = console_internal_get_library_options();
+  for (size_t i = 0; i < CONSOLE_LIBRARY_OPTION_COUNT; i++) {
+    if (options[i].is_of_every_command != 0) {
+      console_internal_closest_compare(&closest, options[i].name);
+    }
+  }
   return closest.name;
 }
 
@@ -67,7 +71,11 @@ const char* console_internal_find_closest_option(const struct console_command *c
 const char* console_internal_find_closest_first_option(const char *text, size_t length) {
   struct console_closest closest;
   console_internal_closest_start(&closest, text, length);
-  console_internal_closest_compare(&closest, CONSOLE_HELP_NAME);
-  console_internal_closest_compare(&closest, CONSOLE_VERSION_NAME);
+  const struct console_library_option *options = console_internal_get_library_options();
+  for (size_t i = 0; i < CONSOLE_LIBRARY_OPTION_COUNT; i++) {
+    if (options[i].replaces_command != 0) {
+      console_internal_closest_compare(&closest, options[i].name);
+    }
+  }
   return closest.name;
 }

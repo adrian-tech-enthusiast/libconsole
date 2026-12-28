@@ -28,11 +28,11 @@ static int connect_need(const struct console_command *command, struct console_it
   size_t length = strlen(item->needed_name);
   const struct console_item *needed_item = console_internal_find_item(command, item->needed_name, length);
   if (needed_item == NULL) {
-    console_internal_keep_name_mistake(command->console, command->name, item->needed_name, "isn't described.");
+    console_internal_keep_item_mistake(command, item->needed_name, "isn't described.", NULL);
     return 1;
   }
   if (needed_item == item || needed_item->role == CONSOLE_ROLE_ARGUMENT) {
-    console_internal_keep_pair_mistake(command, item->name, "can't need", item->needed_name);
+    console_internal_keep_item_mistake(command, item->name, "can't need", item->needed_name);
     return 1;
   }
   item->needed_item = needed_item;

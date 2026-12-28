@@ -68,7 +68,7 @@ static void write_logger_error(const struct console *console) {
 
   // It fits: the text has about 90 characters.
   (void)snprintf(text, sizeof(text), "the logger can't take the messages: it has %d destinations, or one of them started this run.", LOGGER_DESTINATION_LIMIT);
-  console_internal_write_error(console, text);
+  console_internal_write_error(console->error_output, text);
 }
 
 /** {@inheritdoc} */

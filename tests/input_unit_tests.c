@@ -23,10 +23,9 @@
 #define TEN_LETTERS "\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9"
 
 /**
- * As many of them as an error has room for behind "the command 'show': it asked for '". One
- * byte is left, which is too little for the next letter.
+ * As many of them as an error shows of a name: 80 bytes. The rest of a longer name is cut.
  */
-#define KEPT_LETTERS TEN_LETTERS TEN_LETTERS TEN_LETTERS TEN_LETTERS TEN_LETTERS TEN_LETTERS TEN_LETTERS TEN_LETTERS TEN_LETTERS TEN_LETTERS TEN_LETTERS
+#define KEPT_LETTERS TEN_LETTERS TEN_LETTERS TEN_LETTERS TEN_LETTERS
 
 /**
  * Asks a command's values one question.
@@ -191,7 +190,7 @@ static int ask_decimal_as_number(const struct console_input *input) {
 }
 
 /**
- * Ask for a name that is longer than an error.
+ * Ask for a name that is too long for an error.
  *
  * @param const struct console_input *input
  *   The values.
@@ -326,7 +325,7 @@ static const struct question_case question_cases[] = {
   {"the text of an unknown name", ask_unknown_text, "the command 'show': it asked for 'titel', which isn't described."},
   {"the count of an unknown name", ask_unknown_count, "the command 'show': it asked for 'Width', which isn't described."},
   {"a number of an unknown name", ask_unknown_number_at, "the command 'show': it asked for 'widths', which isn't described."},
-  {"a name that is cut behind a whole letter", ask_long_name, "the command 'show': it asked for '" KEPT_LETTERS},
+  {"a name that is cut behind a whole letter", ask_long_name, "the command 'show': it asked for '" KEPT_LETTERS "...', which isn't described."},
   {"a value without a name", ask_without_name, "the command 'show': it asked for a value without a name."},
   {"a whole number as a text", ask_number_as_text, "the command 'show': it asked for 'width' as another kind of value."},
   {"a decimal number as a whole one", ask_decimal_as_number, "the command 'show': it asked for 'scale' as another kind of value."},

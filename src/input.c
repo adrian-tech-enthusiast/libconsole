@@ -26,7 +26,7 @@ static const struct console_item* find_item(const struct console_input *input, c
     return NULL;
   }
   if (name == NULL) {
-    console_internal_report_missing_name(input->command);
+    console_internal_report_mistake(input->command->console, "asked for a value without a name.");
     return NULL;
   }
   size_t length = strlen(name);

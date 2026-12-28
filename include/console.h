@@ -86,26 +86,31 @@ enum console_exit_code {
 
 /**
  * How many times an option or an argument is given.
+ *
+ * An argument is refused when it is given once more than that. An option never is: the user can
+ * give each one again, all its values are kept, and the last one counts. So for an option,
+ * CONSOLE_REPEATED and CONSOLE_AT_LEAST_ONCE change two things only: the help calls it repeatable,
+ * and it can't have a default.
  */
 enum console_use {
 
   /**
-   * Once or not at all.
+   * It can be left out. An argument is given at most once.
    */
   CONSOLE_OPTIONAL,
 
   /**
-   * Once.
+   * It has to be given. An argument is given exactly once.
    */
   CONSOLE_REQUIRED,
 
   /**
-   * Any number of times, or not at all.
+   * It can be left out, or given any number of times.
    */
   CONSOLE_REPEATED,
 
   /**
-   * Once or more.
+   * It has to be given, once or more.
    */
   CONSOLE_AT_LEAST_ONCE,
 };
@@ -170,8 +175,7 @@ struct console_option {
   const char *description;
 
   /**
-   * How many times it is given; CONSOLE_OPTIONAL when it is left out here. When an option
-   * that isn't repeated is given again, the last one counts.
+   * How many times it is given; CONSOLE_OPTIONAL when it is left out here.
    *
    * @var enum console_use use.
    */
@@ -442,8 +446,8 @@ void console_add_choice_argument(struct console_command *command, const struct c
  *
  * To show them, this function adds a destination to the logger, and removes it when
  * the command returns. So no other thread may use the logger at those two moments:
- * a command waits for its threads before it returns. And the function of a
- * destination can't call this one: the logger lets it add none.
+ * a command waits for its threads before it returns, and also before it runs another
+ * command. And the function of a destination can't call this one: the logger lets it add none.
  *
  * A command that runs can't describe anything: that comes before. Every function
  * that describes then changes nothing and prints an error, and the run ends in
@@ -577,7 +581,7 @@ uint64_t console_input_number_at(const struct console_input *input, const char *
 double console_input_decimal_at(const struct console_input *input, const char *name, size_t index);
 
 /**
- * Print one line of results to stdout. The library ends it with a line break.
+ * Print a result to stdout, and end it with a line break.
  *
  * The bytes are printed as they are, and a % means nothing here. A text that is NULL is
  * never printed as a result: an error takes its place, and while a command runs,
@@ -591,13 +595,13 @@ double console_input_decimal_at(const struct console_input *input, const char *n
  * @param struct console *console
  *   The console; NULL does nothing.
  * @param const char *text
- *   The line.
+ *   The result.
  */
 void console_print(struct console *console, const char *text);
 
 /**
- * Print one line of results that snprintf() built. The command hands over what snprintf()
- * gave, and doesn't have to check it:
+ * Print a finished text that snprintf() wrote, and format nothing here: a % means nothing. The
+ * command hands over what snprintf() gave, and doesn't have to check it:
  *
  *   int length = snprintf(text, sizeof(text), "%zu photos.", photo_count);
  *   console_print_formatted(console, text, length);
@@ -608,11 +612,12 @@ void console_print(struct console *console, const char *text);
  * @param struct console *console
  *   The console; NULL does nothing.
  * @param const char *text
- *   The line.
+ *   The result.
  * @param int length
- *   What snprintf() gave, and nothing else: it isn't the size of the text's array.
- *   When it is larger than the length of the text, the text was cut off. When it is
- *   negative, snprintf() failed, and nobody reads the text.
+ *   What snprintf() gave, and nothing else: neither the size of the text's array nor a value for
+ *   the text. When it is larger than the length of the text, the text was cut off. When it is
+ *   smaller, it isn't what snprintf() gave. When it is negative, snprintf() failed, and nobody
+ *   reads the text. An error takes the place of the text each time.
  */
 void console_print_formatted(struct console *console, const char *text, int length);
 
@@ -648,7 +653,7 @@ struct console_table* console_table_create(struct console *console, const char *
 void console_table_add(struct console_table *table, const char *text);
 
 /**
- * Add the next cell, whose text snprintf() built.
+ * Add the next cell, a finished text that snprintf() wrote, and format nothing here.
  *
  * @param struct console_table *table
  *   The table.
@@ -663,10 +668,11 @@ void console_table_add_formatted(struct console_table *table, const char *text, 
  * Print a table to stdout: the header, a line under it, and the rows, in columns
  * that line up.
  *
- * It prints all of the table or nothing. After a cell that was refused, a row that
- * isn't full, or memory that was missing, it prints the error, and console_run()
+ * It looks at the whole table first. After a cell that was refused, a row that isn't full, or
+ * memory that was missing, it prints the error and nothing of the table, and console_run()
  * ends in CONSOLE_FAILURE. After a write to stdout that failed it prints nothing, as
- * console_print().
+ * console_print(). When stdout fails in the middle of the table, the rest of it is missing, and
+ * the run reports that.
  *
  * @param const struct console_table *table
  *   The table. It stays, and can get more rows. A second call prints the header

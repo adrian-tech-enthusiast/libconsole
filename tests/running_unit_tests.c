@@ -353,6 +353,29 @@ static int check_nested_run(const struct nested_case *line) {
 }
 
 /**
+ * Run a command line that is refused, and return its exit code, as the command "ask".
+ *
+ * @param struct console *console
+ *   The console.
+ * @param const struct console_input *input
+ *   Not used.
+ * @param void *context
+ *   Not used.
+ *
+ * @return int
+ *   CONSOLE_INVALID, as the inner run.
+ */
+static int run_ask(struct console *console, const struct console_input *input, void *context) {
+  (void)input;
+  (void)context;
+  char program_name[] = "photos";
+  char command_name[] = "free";
+  char option[] = "--zebra";
+  char *argv[] = {program_name, command_name, option, NULL};
+  return console_run(console, 3, argv);
+}
+
+/**
  * Free the own console, and print a result afterwards, as the command "free".
  *
  * @param struct console *console
@@ -395,6 +418,32 @@ static int check_early_end(void) {
   return failures;
 }
 
+/**
+ * Check that a command which returns the exit code of a refused run inside it prints its own usage
+ * line behind the one of the inner command.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_two_usage_lines(void) {
+  const char *const arguments[] = {"ask", NULL};
+  const struct expected_run expected = {
+    .exit_code = CONSOLE_INVALID,
+    .errors = "Error: unknown option '--zebra'.\nUsage: photos free [options]\n",
+    .usage = "photos ask [options]",
+  };
+  struct capture capture;
+  struct console *console = create_photos_console();
+  start_capture(&capture, SUBJECT, console);
+
+  // The run reports a command that can't be added.
+  (void)console_add_command(console, "free", "frees its console", run_free, NULL);
+  (void)console_add_command(console, "ask", "runs a wrong command line", run_ask, NULL);
+  int failures = check_run(&capture, arguments, &expected, "a refused run inside a run prints a usage line of each");
+  end_capture(&capture);
+  return failures;
+}
+
 /** {@inheritdoc} */
 int run_running_unit_tests(void) {
   int failures = check_late_descriptions();
@@ -402,5 +451,6 @@ int run_running_unit_tests(void) {
     failures += check_nested_run(&nested_cases[i]);
   }
   failures += check_early_end();
+  failures += check_two_usage_lines();
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

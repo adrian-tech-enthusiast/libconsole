@@ -9,12 +9,13 @@
 #include "closest.h"
 #include "command.h"
 #include "console_fields.h"
+#include "library_options.h"
 #include "read_arguments.h"
 #include "refusal.h"
 #include "value.h"
 
 /**
- * Refuse the command line.
+ * Keep why the command line is refused. console_run() prints it.
  *
  * @param struct console_parser *parser
  *   The parser.
@@ -28,7 +29,7 @@
  * @return int
  *   1.
  */
-static int refuse(struct console_parser *parser, enum console_refusal_kind kind, const char *text, const struct console_item *item) {
+static int record_refusal(struct console_parser *parser, enum console_refusal_kind kind, const char *text, const struct console_item *item) {
   parser->refusal->kind = kind;
   parser->refusal->text = text;
   parser->refusal->text_length = (text == NULL) ? 0 : strlen(text);
@@ -39,7 +40,7 @@ static int refuse(struct console_parser *parser, enum console_refusal_kind kind,
 }
 
 /**
- * Refuse an option because of its name.
+ * Keep that an option is refused because of its name.
  *
  * @param struct console_parser *parser
  *   The parser.
@@ -53,35 +54,9 @@ static int refuse(struct console_parser *parser, enum console_refusal_kind kind,
  * @return int
  *   1.
  */
-static int refuse_option(struct console_parser *parser, enum console_refusal_kind kind, const char *text, size_t length) {
-  int status = refuse(parser, kind, text, NULL);
+static int record_option_refusal(struct console_parser *parser, enum console_refusal_kind kind, const char *text, size_t length) {
+  int status = record_refusal(parser, kind, text, NULL);
   parser->refusal->text_length = length;
-  return status;
-}
-
-/**
- * Refuse an option that isn't described.
- *
- * @param struct console_parser *parser
- *   The parser.
- * @param const char *text
- *   The argument that holds the option.
- * @param size_t length
- *   The length of its name, with the hyphens.
- *
- * @return int
- *   1.
- */
-static int refuse_unknown_option(struct console_parser *parser, const char *text, size_t length) {
-  // Without a value it was answered before the first argument was read.
-  if (st_is_same_text(text, length, CONSOLE_HELP_OPTION)) {
-    return refuse_option(parser, CONSOLE_REFUSAL_FLAG_VALUE, text, length);
-  }
-  if (st_is_same_text(text, length, CONSOLE_VERSION_OPTION)) {
-    return refuse_option(parser, CONSOLE_REFUSAL_LATE_OPTION, text, length);
-  }
-  int status = refuse_option(parser, CONSOLE_REFUSAL_UNKNOWN_OPTION, text, length);
-  parser->refusal->closest_name = console_internal_find_closest_option(parser->command, text, length);
   return status;
 }
 
@@ -100,15 +75,21 @@ static int refuse_unknown_option(struct console_parser *parser, const char *text
  *   0 on success; 1 when it is refused.
  */
 static int read_library_option(struct console_parser *parser, const char *text, size_t length) {
-  int is_quiet = st_is_same_text(text, length, CONSOLE_QUIET_OPTION);
-  int is_verbose = st_is_same_text(text, length, CONSOLE_VERBOSE_OPTION);
-  if (is_quiet == 0 && is_verbose == 0) {
-    return refuse_unknown_option(parser, text, length);
+  const struct console_library_option *option = console_internal_find_library_option(text, length);
+  if (option == NULL) {
+    int status = record_option_refusal(parser, CONSOLE_REFUSAL_UNKNOWN_OPTION, text, length);
+    parser->refusal->closest_name = console_internal_find_closest_option(parser->command, text, length);
+    return status;
+  }
+  if (option->is_of_every_command == 0) {
+    return record_option_refusal(parser, CONSOLE_REFUSAL_LATE_OPTION, text, length);
   }
   if (text[length] == '=') {
-    return refuse_option(parser, CONSOLE_REFUSAL_FLAG_VALUE, text, length);
+    return record_option_refusal(parser, CONSOLE_REFUSAL_FLAG_VALUE, text, length);
   }
-  parser->lowest_level = (is_quiet != 0) ? LOGGER_ERROR : LOGGER_DEBUG;
+
+  // Without a value, --help was answered before the first argument was read.
+  parser->lowest_level = option->lowest_level;
   return 0;
 }
 
@@ -133,7 +114,7 @@ static int add_value(struct console_parser *parser, const struct console_item *i
     return 1;
   }
   if (value_status != CONSOLE_VALUE_READ) {
-    int status = refuse(parser, CONSOLE_REFUSAL_WRONG_VALUE, text, item);
+    int status = record_refusal(parser, CONSOLE_REFUSAL_WRONG_VALUE, text, item);
     parser->refusal->value_status = value_status;
     return status;
   }
@@ -175,7 +156,7 @@ static const struct console_item* find_next_argument(const struct console_parser
 static int read_argument(struct console_parser *parser, const char *text) {
   const struct console_item *argument = find_next_argument(parser);
   if (argument == NULL) {
-    return refuse(parser, CONSOLE_REFUSAL_UNEXPECTED_ARGUMENT, text, NULL);
+    return record_refusal(parser, CONSOLE_REFUSAL_UNEXPECTED_ARGUMENT, text, NULL);
   }
 
   // One that is repeated takes all the rest.
@@ -202,7 +183,7 @@ static int read_argument(struct console_parser *parser, const char *text) {
  */
 static int read_flag(struct console_parser *parser, const struct console_item *flag, const char *text, size_t length) {
   if (text[length] == '=') {
-    return refuse_option(parser, CONSOLE_REFUSAL_FLAG_VALUE, text, length);
+    return record_option_refusal(parser, CONSOLE_REFUSAL_FLAG_VALUE, text, length);
   }
   parser->values[parser->value_count] = (struct console_value){.item = flag, .text = text};
   parser->value_count++;
@@ -263,7 +244,7 @@ static int read_option(struct console_parser *parser, const char *text) {
   }
   const char *value_text = take_value_text(parser, text, length);
   if (value_text == NULL) {
-    return refuse(parser, CONSOLE_REFUSAL_NO_VALUE, NULL, option);
+    return record_refusal(parser, CONSOLE_REFUSAL_NO_VALUE, NULL, option);
   }
   return add_value(parser, option, value_text);
 }

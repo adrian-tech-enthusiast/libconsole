@@ -232,16 +232,18 @@ GNU Coding Standards ask for. `photos help` is a command, so it refuses a word t
 | `sea.jpg`, `-` | the next argument without a name |
 | `--title=--force` | a value that starts with two hyphens; without the `=`, it would be an option |
 | `--` | the end of the options: everything after it is an argument |
+| `-- -x.jpg`, `-- -5` | an argument that begins with a hyphen; without the `--`, it would be an unknown option |
 
-Options and arguments can come in any order after the command. When an option that isn't repeated is
-given twice, the last one counts, and both are checked.
+Options and arguments can come in any order after the command. When an option is given twice, both
+values are checked, and the last one counts. A repeated one gives all its values to the command.
 
 ### Results and messages
 
-A **result** is what the user asked for. `console_print()` writes a finished text to stdout, as one
-line. For a text that you built with `snprintf()`, call `console_print_formatted()` with what
-`snprintf()` gave. So a text that didn't fit is never taken for a whole one: an error takes its
-place, and the program ends in 1.
+A **result** is what the user asked for. `console_print()` writes a finished text to stdout, and a
+line break behind it. For a text that you built with `snprintf()`, call `console_print_formatted()`
+with what `snprintf()` gave. It formats nothing itself. A text that didn't fit is never taken for a
+whole one: an error takes its place, and the program ends in 1. The same happens to a number that
+isn't the length of the text.
 
 A **message** tells the user about the work. Send it with `logger_log()` of
 [liblogger](https://github.com/adrian-tech-enthusiast/liblogger), and so does every library that
@@ -262,8 +264,8 @@ your command calls. While a command runs, `console_run()` shows the messages on 
 - Don't add stderr to liblogger yourself: each message of a command would stand there twice.
 - Seven destinations of your own are the most. With eight, there is no place for the messages, and
   the command doesn't start.
-- A command that starts threads waits for them before it returns, because liblogger can't change its
-  destinations while another thread sends a message.
+- A command that starts threads waits for them before it returns, and before it runs another
+  command, because liblogger can't change its destinations while another thread sends a message.
 
 ### Tables
 
@@ -299,8 +301,8 @@ sea.jpeg   2.1 MB
 
 - Two spaces stand between columns. A line break or a tab in a cell is printed as a space, so that a
   row stays one line.
-- The whole table is printed, or nothing of it. After a cell that was cut off, a row that isn't full
-  or memory that was missing, an error takes its place, and the program ends in 1.
+- The table is looked at before the first line is printed. After a cell that was cut off, a row that
+  isn't full or memory that was missing, an error takes its place, and the program ends in 1.
 - None of these functions needs a check: they take the `NULL` of a table that couldn't be made.
 - A column counts one place for each character. A Chinese letter or an emoji takes two places on
   most screens, and an accent that is a character of its own takes none, so a row with them doesn't
@@ -356,7 +358,7 @@ Each function is described in [`include/console.h`](include/console.h):
 | `console_input_count()` | says how many times a flag, an option or an argument was given |
 | `console_input_text()`, `console_input_number()`, `console_input_decimal()` | give a command the last value of an option, or its default |
 | `console_input_text_at()`, `console_input_number_at()`, `console_input_decimal_at()` | give one of the values of a repeated option or argument |
-| `console_print()`, `console_print_formatted()` | print one line of results |
+| `console_print()`, `console_print_formatted()` | print a result and a line break |
 | `console_table_create()`, `console_table_destroy()` | start a table with the names of its columns, and free it |
 | `console_table_add()`, `console_table_add_formatted()` | add the next cell |
 | `console_table_print()` | prints the table |
@@ -365,7 +367,8 @@ Each function is described in [`include/console.h`](include/console.h):
 
 Each file of `src/` is one part, and each one calls only those above it. A program calls the
 functions of `console.c`, `describe.c`, `input.c`, `run.c`, `print.c` and `table.c`; the others are
-for the library itself.
+for the library itself. The structs of a console and of a command stand in `console_fields.h` and
+`command.h`, and every file reads them there, also one above `command.c`.
 
 | File | What it does |
 |---|---|
@@ -373,8 +376,9 @@ for the library itself.
 | `list.c` | has a list of pointers that grows |
 | `output.c` | writes to the two streams: how an error looks, and how a text stays on its line |
 | `mistake.c` | says what the program did wrong: keeps the first mistake of its description, or reports the one of a command that runs |
+| `library_options.c` | has the library's own options in one table: `--help`, `--quiet`, `--verbose` and `--version` |
+| `screen.c` | shows the messages of liblogger during a run: `console.c` makes it, and `run_command.c` turns it on |
 | **What a program describes** | |
-| `screen.c` | shows the messages of liblogger while a command runs |
 | `command.c` | has a command with its options and arguments: makes them, finds them and frees them |
 | `console.c` | makes a console, and frees it with its commands |
 | `value.c` | turns a text into a checked value, and says what a value must be |
@@ -431,7 +435,7 @@ Here the compiler finds nothing, but the library does something else:
 - **A command that frees its own console** gets an error, and ends in 1. Version 1 read freed
   memory.
 - **Two errors say more:** `photos --quiet resize` was an unknown option, and now it "comes after
-  the command"; `1e999` is a number "that isn't too large for a double".
+  the command"; for `1e999`, the option needs a number "that a double can hold".
 
 ## Contributing
 

@@ -77,6 +77,22 @@ static void write_unknown(FILE *stream, const struct console_refusal *refusal, c
 }
 
 /**
+ * Write an option that doesn't exist, and what to do. Somebody who wrote only one hyphen may have
+ * meant an option, or an argument that begins with one.
+ *
+ * @param FILE *stream
+ *   Where it goes.
+ * @param const struct console_refusal *refusal
+ *   The refusal.
+ */
+static void write_unknown_option(FILE *stream, const struct console_refusal *refusal) {
+  write_unknown(stream, refusal, "option", "--");
+  if (refusal->closest_name == NULL && refusal->text[1] != '-') {
+    fputs(" See --help, or write -- before an argument that begins with a hyphen.", stream);
+  }
+}
+
+/**
  * Write what is wrong with a value.
  *
  * @param FILE *stream
@@ -191,7 +207,7 @@ void console_internal_refusal_write(FILE *stream, const struct console_refusal *
       write_unknown(stream, refusal, "command", "");
       break;
     case CONSOLE_REFUSAL_UNKNOWN_OPTION:
-      write_unknown(stream, refusal, "option", "--");
+      write_unknown_option(stream, refusal);
       break;
     case CONSOLE_REFUSAL_EARLY_OPTION:
       write_wrong_place(stream, refusal, "after the command");

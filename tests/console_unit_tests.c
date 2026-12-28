@@ -147,8 +147,8 @@ int run_console_unit_tests(void) {
   }
   failures += check_mistake(NULL, "the program has no name.", "the program is NULL");
 
-  // This returns only when NULL is taken for nothing to free.
+  (void)unit_test_keep_errors(ERROR_FOLDER); // When it fails, the check of the errors does too.
   console_destroy(NULL);
-  failures += unit_test_report(SUBJECT, 1, "destroying NULL does nothing");
+  failures += check_kept_errors(SUBJECT, "", "destroying NULL does nothing");
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -25,14 +25,10 @@ enum console_value_status {
   CONSOLE_VALUE_WRONG,
 
   /**
-   * It is larger than the largest uint64_t, or than the largest double.
+   * It is a number that its type can't hold: larger than the largest uint64_t, farther from 0 than
+   * the largest double, or so close to 0 that a double would become 0.
    */
-  CONSOLE_VALUE_TOO_LARGE,
-
-  /**
-   * It isn't 0, and no double is that close to 0.
-   */
-  CONSOLE_VALUE_TOO_SMALL,
+  CONSOLE_VALUE_OUT_OF_RANGE,
 
   /**
    * There is no memory left to read it, so nobody knows whether the item takes it.
@@ -63,8 +59,8 @@ enum console_value_status console_internal_value_read(const struct console_item 
  * @param const struct console_item *item
  *   The option or argument; not a flag.
  * @param enum console_value_status status
- *   Why a value was refused; CONSOLE_VALUE_READ when none was. When it was too large or
- *   too small for its type, the text says so.
+ *   Why a value was refused; CONSOLE_VALUE_READ when none was. When its type can't hold it, the
+ *   text says so.
  */
 void console_internal_value_describe(FILE *stream, const struct console_item *item, enum console_value_status status);
 

@@ -10,42 +10,9 @@
 #include "console_fields.h"
 #include "form.h"
 #include "help.h"
+#include "library_options.h"
 #include "output.h"
 #include "value.h"
-
-/**
- * An option that every command has.
- */
-struct library_option {
-
-  /**
-   * The option as the user writes it.
-   *
-   * @var struct console_form form.
-   */
-  struct console_form form;
-
-  /**
-   * What it does.
-   *
-   * @var const char *description.
-   */
-  const char *description;
-};
-
-/**
- * The options that every command has, in the order of the help.
- */
-static const struct library_option library_options[] = {
-  {{{CONSOLE_HELP_OPTION, "", "", "", ""}}, "shows this help"},
-  {{{CONSOLE_QUIET_OPTION, "", "", "", ""}}, "shows errors only"},
-  {{{CONSOLE_VERBOSE_OPTION, "", "", "", ""}}, "shows details too"},
-};
-
-/**
- * The number of those options.
- */
-#define LIBRARY_OPTION_COUNT (sizeof(library_options) / sizeof(library_options[0]))
 
 /**
  * Write a text of the program on one line.
@@ -329,6 +296,24 @@ static void write_exit_codes(FILE *stream) {
   fprintf(stream, "  %d  refused command line\n", CONSOLE_INVALID);
 }
 
+/**
+ * Write a line for each option that only the program has, and no command.
+ *
+ * @param FILE *stream
+ *   Where it goes.
+ * @param const struct console *console
+ *   The console.
+ */
+static void write_program_options(FILE *stream, const struct console *console) {
+  const struct console_library_option *options = console_internal_get_library_options();
+  for (size_t i = 0; i < CONSOLE_LIBRARY_OPTION_COUNT; i++) {
+    if (options[i].is_of_every_command == 0) {
+      write_line_part(stream, console->name);
+      fprintf(stream, " --%s %s.\n", options[i].name, options[i].description);
+    }
+  }
+}
+
 /** {@inheritdoc} */
 void console_internal_help_write_program(FILE *stream, const struct console *console) {
   console_internal_help_write_usage(stream, console, NULL);
@@ -336,9 +321,22 @@ void console_internal_help_write_program(FILE *stream, const struct console *con
   fputc('\n', stream);
   write_line_part(stream, console->name);
   fputs(" <command> --help shows what a command takes.\n", stream);
-  write_line_part(stream, console->name);
-  fputs(" --version shows the version.\n", stream);
+  write_program_options(stream, console);
   write_exit_codes(stream);
+}
+
+/**
+ * Give the form of an option of the library.
+ *
+ * @param const struct console_library_option *option
+ *   The option.
+ *
+ * @return struct console_form
+ *   The form, such as --quiet.
+ */
+static struct console_form make_library_form(const struct console_library_option *option) {
+  struct console_form form = {.parts = {"--", option->name, "", "", ""}};
+  return form;
 }
 
 /**
@@ -352,9 +350,13 @@ void console_internal_help_write_program(FILE *stream, const struct console *con
  */
 static size_t find_form_width(const struct console_command *command) {
   size_t width = 0;
-  for (size_t i = 0; i < LIBRARY_OPTION_COUNT; i++) {
-    size_t form_width = console_internal_form_width(&library_options[i].form);
-    width = num_larger_size(width, form_width);
+  const struct console_library_option *options = console_internal_get_library_options();
+  for (size_t i = 0; i < CONSOLE_LIBRARY_OPTION_COUNT; i++) {
+    if (options[i].is_of_every_command != 0) {
+      struct console_form form = make_library_form(&options[i]);
+      size_t form_width = console_internal_form_width(&form);
+      width = num_larger_size(width, form_width);
+    }
   }
   for (size_t i = 0; i < command->items.count; i++) {
     struct console_form form = make_listed_form(command->items.elements[i]);
@@ -374,9 +376,13 @@ static size_t find_form_width(const struct console_command *command) {
  */
 static void write_library_options(FILE *stream, size_t width) {
   fputs("\nOptions of every command:\n", stream);
-  for (size_t i = 0; i < LIBRARY_OPTION_COUNT; i++) {
-    write_first_column(stream, &library_options[i].form, width);
-    fprintf(stream, "%s\n", library_options[i].description);
+  const struct console_library_option *options = console_internal_get_library_options();
+  for (size_t i = 0; i < CONSOLE_LIBRARY_OPTION_COUNT; i++) {
+    if (options[i].is_of_every_command != 0) {
+      struct console_form form = make_library_form(&options[i]);
+      write_first_column(stream, &form, width);
+      fprintf(stream, "%s\n", options[i].description);
+    }
   }
 }
 

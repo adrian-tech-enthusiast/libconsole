@@ -33,11 +33,16 @@ void console_internal_write_text(FILE *stream, const char *text, size_t length) 
 }
 
 /** {@inheritdoc} */
-void console_internal_write_error(const struct console *console, const char *text) {
+void console_internal_start_error(FILE *stream) {
+  fputs("Error: ", stream);
+}
+
+/** {@inheritdoc} */
+void console_internal_write_error(FILE *stream, const char *text) {
   size_t length = strlen(text);
-  fputs("Error: ", console->error_output);
-  console_internal_write_text(console->error_output, text, length);
-  fputc('\n', console->error_output);
+  console_internal_start_error(stream);
+  console_internal_write_text(stream, text, length);
+  fputc('\n', stream);
 }
 
 /** {@inheritdoc} */

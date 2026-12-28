@@ -25,14 +25,26 @@
 #define TOO_LONG_NAME LONGEST_NAME "4"
 
 /**
- * The room for a mistake that the console keeps, without its zero byte.
+ * The most bytes of a name that a mistake shows. Three dots stand behind a longer one.
  */
-#define KEPT_LENGTH 255
+#define SHOWN_LENGTH 80
 
 /**
- * The number of lengths in which a default is cut.
+ * The length of a name that is much too long, and the room for one with a zero byte.
  */
-#define CUT_COUNT 50
+#define LONG_LENGTH 249
+#define LONG_SIZE (LONG_LENGTH + 1)
+
+/**
+ * The room for a whole mistake.
+ */
+#define ERROR_SIZE 400
+
+/**
+ * The lengths of the defaults that are refused: some are shown whole, and others are cut.
+ */
+#define FIRST_LENGTH 56
+#define LENGTH_COUNT 50
 
 /**
  * The most calls that a mistake takes.
@@ -243,42 +255,42 @@ static const struct mistake_case mistake_cases[] = {
   {
     "a command with a capital",
     {{.kind = ADD_COMMAND, .name = "Show", .text = "does nothing"}},
-    "the command 'Show': 'Show' can't be a name.",
+    "the command 'Show' can't have this name.",
   },
   {
     "a command with an empty name",
     {{.kind = ADD_COMMAND, .name = "", .text = "does nothing"}},
-    "the command '': '' can't be a name.",
+    "the command '' can't have this name.",
   },
   {
     "a command named help",
     {{.kind = ADD_COMMAND, .name = "help", .text = "does nothing"}},
-    "the command 'help': the name 'help' is taken by the library.",
+    "the command 'help' is taken by the library.",
   },
   {
     "a command described twice",
     {{.kind = ADD_COMMAND, .name = "other", .text = "does nothing"}},
-    "the command 'other': 'other' is described twice.",
+    "the command 'other' is described twice.",
   },
   {
     "a command without a description",
     {{.kind = ADD_COMMAND, .name = "show"}},
-    "the command 'show': 'show' has an empty text.",
+    "the command 'show' has an empty text.",
   },
   {
     "a command with an empty description",
     {{.kind = ADD_COMMAND, .name = "show", .text = ""}},
-    "the command 'show': 'show' has an empty text.",
+    "the command 'show' has an empty text.",
   },
   {
     "a command without a function",
     {{.kind = ADD_IDLE_COMMAND, .name = "show", .text = "does nothing"}},
-    "the command 'show': it has no function to run.",
+    "the command 'show' has no function to run.",
   },
   {
     "an option without a name",
     {{.kind = ADD_FLAG, .text = "a flag"}},
-    "the command 'resize': an option or argument has no name.",
+    "the command 'resize' has an option or argument without a name.",
   },
   {
     "a name of 64 characters",
@@ -303,17 +315,17 @@ static const struct mistake_case mistake_cases[] = {
   {
     "an option named help",
     {{.kind = ADD_FLAG, .name = "help", .text = "a flag"}},
-    "the command 'resize': the name 'help' is taken by the library.",
+    "the command 'resize': 'help' is taken by the library.",
   },
   {
     "an option named quiet",
     {{.kind = ADD_TEXT, .name = "quiet", .value = "text", .text = "a text"}},
-    "the command 'resize': the name 'quiet' is taken by the library.",
+    "the command 'resize': 'quiet' is taken by the library.",
   },
   {
     "an argument named verbose",
     {{.kind = ADD_ARGUMENT, .name = "verbose", .text = "a text"}},
-    "the command 'resize': the name 'verbose' is taken by the library.",
+    "the command 'resize': 'verbose' is taken by the library.",
   },
   {
     "an option named as an argument",
@@ -730,22 +742,29 @@ static int check_mistake(const struct mistake_case *line) {
 }
 
 /**
- * Check that a program without a mistake runs, with the longest name there is.
+ * Check that a program without a mistake runs, with a certain name of an option.
+ *
+ * @param const char *option_name
+ *   The name of the option, which takes no value.
+ * @param const char *argument
+ *   The option as the user writes it.
+ * @param const char *name
+ *   What the check shows.
  *
  * @return int
  *   The number of checks that failed.
  */
-static int check_right_program(void) {
-  const char *const arguments[] = {"resize", "--" LONGEST_NAME, "a", NULL};
+static int check_right_program(const char *option_name, const char *argument, const char *name) {
+  const char *const arguments[] = {"resize", argument, "a", NULL};
   int run_count = 0;
   struct console_command *resize = NULL;
   struct capture capture;
   struct console *console = create_program(&run_count, &resize);
   start_capture(&capture, SUBJECT, console);
-  console_add_flag(resize, &(struct console_option){.name = LONGEST_NAME, .description = "a flag"});
+  console_add_flag(resize, &(struct console_option){.name = option_name, .description = "a flag"});
   int is_right = run_and_compare(&capture, arguments, &success);
   end_capture(&capture);
-  return unit_test_report(SUBJECT, is_right != 0 && run_count == 1, "a name of 63 characters");
+  return unit_test_report(SUBJECT, is_right != 0 && run_count == 1, name);
 }
 
 /**
@@ -815,19 +834,22 @@ static int check_later_need(void) {
 }
 
 /**
- * Check a mistake that is longer than its room.
+ * Check what the console says about a name that no option can have.
  *
  * @param const char *option_name
- *   A name that no option can have, longer than the room.
- * @param const char *error
- *   What is left of the mistake.
+ *   The name.
+ * @param const char *shown_name
+ *   What the mistake shows of it.
  * @param const char *name
  *   What the check shows.
  *
  * @return int
  *   The number of checks that failed.
  */
-static int check_cut_mistake(const char *option_name, const char *error, const char *name) {
+static int check_shown_name(const char *option_name, const char *shown_name, const char *name) {
+  char error[ERROR_SIZE] = "the command 'resize': '";
+  append_text(error, sizeof(error), shown_name);
+  append_text(error, sizeof(error), "' can't be a name.");
   const struct expected_run expected = {.exit_code = CONSOLE_FAILURE, .error = error};
   int run_count = 0;
   struct console_command *resize = NULL;
@@ -841,19 +863,74 @@ static int check_cut_mistake(const char *option_name, const char *error, const c
 }
 
 /**
- * Check that a mistake that is longer than its room is cut, and stays one line.
+ * Check that a long name of an option is cut, that what is wrong with it stays, and that the
+ * mistake is one line.
  *
  * @return int
  *   The number of checks that failed.
  */
-static int check_long_mistake(void) {
-  char name[2 * KEPT_LENGTH];
-  memset(name, 'x', sizeof(name));
+static int check_long_name(void) {
+  char name[LONG_SIZE] = "";
+  memset(name, 'x', LONG_LENGTH);
   name[3] = '\n';
-  name[sizeof(name) - 1] = '\0';
-  char error[KEPT_LENGTH + 1] = "the command 'resize': 'xxx ";
-  append_text(error, sizeof(error), &name[4]);
-  return check_cut_mistake(name, error, "a mistake that is cut stays one line");
+  char shown_name[LONG_SIZE] = "xxx ";
+  memset(&shown_name[4], 'x', SHOWN_LENGTH - 4);
+  append_text(shown_name, sizeof(shown_name), "...");
+  return check_shown_name(name, shown_name, "a mistake with a long name says what is wrong, on one line");
+}
+
+/**
+ * Check that a long name of a command is cut too.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_long_command(void) {
+  char name[LONG_SIZE] = "";
+  memset(name, 'x', LONG_LENGTH);
+  char error[ERROR_SIZE] = "the command '";
+  size_t start = strlen(error);
+  memset(&error[start], 'x', SHOWN_LENGTH);
+  append_text(error, sizeof(error), "...' can't have this name.");
+  const struct expected_run expected = {.exit_code = CONSOLE_FAILURE, .error = error};
+  int run_count = 0;
+  struct console_command *resize = NULL;
+  struct capture capture;
+  struct console *console = create_program(&run_count, &resize);
+  start_capture(&capture, SUBJECT, console);
+
+  // The run reports it.
+  (void)console_add_command(console, name, "does nothing", count_run, &run_count);
+  int failures = check_run(&capture, other_arguments, &expected, "a mistake with a long name of a command says what is wrong");
+  end_capture(&capture);
+  return failures;
+}
+
+/**
+ * Check that the longest mistake is whole: the names of the command and of the option are as long
+ * as they can be, and the word for the value is cut.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_longest_mistake(void) {
+  char value_name[LONG_SIZE] = "";
+  memset(value_name, 'v', LONG_LENGTH);
+  char error[ERROR_SIZE] = "the command '" LONGEST_NAME "': '" LONGEST_NAME "' can't have the value name '";
+  size_t start = strlen(error);
+  memset(&error[start], 'v', SHOWN_LENGTH);
+  append_text(error, sizeof(error), "...'.");
+  const struct expected_run expected = {.exit_code = CONSOLE_FAILURE, .error = error};
+  int run_count = 0;
+  struct console_command *resize = NULL;
+  struct capture capture;
+  struct console *console = create_program(&run_count, &resize);
+  start_capture(&capture, SUBJECT, console);
+  struct console_command *command = console_add_command(console, LONGEST_NAME, "does nothing", count_run, &run_count);
+  console_add_text_option(command, &(struct console_option){.name = LONGEST_NAME, .value_name = value_name, .description = "a text"});
+  int failures = check_run(&capture, other_arguments, &expected, "the longest mistake is whole");
+  end_capture(&capture);
+  return failures;
 }
 
 /**
@@ -915,76 +992,85 @@ static void add_nothing(struct console_command *command, int kind) {
 }
 
 /**
- * Check that a mistake is cut in front of a letter that has no room for all of its bytes.
+ * Fill a text with letters of two bytes. When its length is odd, a letter of one byte stands in
+ * front of them.
+ *
+ * @param char *text
+ *   Receives the text and a zero byte.
+ * @param size_t length
+ *   The number of its bytes, at least 1.
+ */
+static void fill_with_letters(char *text, size_t length) {
+  text[0] = 'x';
+  for (size_t i = length % 2; i < length; i += 2) {
+    memcpy(&text[i], "\xC3\xA9", 2);
+  }
+  text[length] = '\0';
+}
+
+/**
+ * Check that a name is cut in front of a letter that has no room for all of its bytes.
  *
  * @return int
  *   The number of checks that failed.
  */
 static int check_cut_letter(void) {
-  // One letter of one byte, and then letters of two: the room ends inside one of them.
-  char name[2 * KEPT_LENGTH] = "x";
-  for (size_t i = 1; i < sizeof(name) - 2; i += 2) {
-    memcpy(&name[i], "\xC3\xA9", 3);
-  }
-  char error[KEPT_LENGTH + 1] = "the command 'resize': '";
-  append_text(error, sizeof(error), name);
-  error[KEPT_LENGTH - 1] = '\0';
-  return check_cut_mistake(name, error, "a mistake that is cut keeps whole letters");
+  char name[LONG_SIZE];
+  char shown_name[LONG_SIZE];
+  fill_with_letters(name, LONG_LENGTH);
+  fill_with_letters(shown_name, SHOWN_LENGTH - 1);
+  append_text(shown_name, sizeof(shown_name), "...");
+  return check_shown_name(name, shown_name, "a mistake that is cut keeps whole letters");
 }
 
 /**
- * Tell whether a default that is refused, and that is longer than the room for the mistake,
- * is cut behind a whole letter.
+ * Tell whether the mistake about a default that is refused shows it as it should: whole, or cut
+ * behind a whole letter.
  *
- * @param const char *option_name
- *   The name of the option, which stands in front of the default.
- * @param const char *value
- *   The default: only letters of two bytes, and more than there is room for.
+ * @param size_t length
+ *   The number of bytes of the default.
  *
  * @return int
- *   1 when it is; otherwise 0.
+ *   1 when it does; otherwise 0.
  */
-static int is_default_cut_right(const char *option_name, const char *value) {
-  char error[KEPT_LENGTH + 1] = "the command 'resize': '";
-  append_text(error, sizeof(error), option_name);
-  append_text(error, sizeof(error), "' can't have the default '");
-  size_t room = KEPT_LENGTH - strlen(error);
-  append_text(error, sizeof(error), value);
-
-  // The last byte is the first half of a letter when the room is odd.
-  error[KEPT_LENGTH - (room % 2)] = '\0';
+static int is_default_shown_right(size_t length) {
+  char value[LONG_SIZE];
+  char shown_value[LONG_SIZE];
+  fill_with_letters(value, length);
+  fill_with_letters(shown_value, length);
+  if (length > SHOWN_LENGTH) {
+    fill_with_letters(shown_value, SHOWN_LENGTH - length % 2);
+    append_text(shown_value, sizeof(shown_value), "...");
+  }
+  char error[ERROR_SIZE] = "the command 'resize': 'depth' can't have the default '";
+  append_text(error, sizeof(error), shown_value);
+  append_text(error, sizeof(error), "'.");
   const struct expected_run expected = {.exit_code = CONSOLE_FAILURE, .error = error};
   int run_count = 0;
   struct console_command *resize = NULL;
   struct capture capture;
   struct console *console = create_program(&run_count, &resize);
   start_capture(&capture, SUBJECT, console);
-  console_add_number_option(resize, &(struct console_option){.name = option_name, .value_name = "n", .description = "a number", .default_value = value}, 0, 9);
+  console_add_number_option(resize, &(struct console_option){.name = "depth", .value_name = "n", .description = "a number", .default_value = value}, 0, 9);
   int is_right = run_and_compare(&capture, other_arguments, &expected);
   end_capture(&capture);
   return is_right;
 }
 
 /**
- * Check that a default which is cut keeps whole letters, wherever its room ends. Each name
- * is one letter longer than the one before it, so the room is one byte shorter.
+ * Check that a default is shown whole as long as there is room for it, and that a longer one
+ * keeps whole letters.
  *
  * @return int
  *   The number of checks that failed.
  */
 static int check_cut_defaults(void) {
-  char value[2 * KEPT_LENGTH] = "";
-  for (size_t i = 0; i < sizeof(value) - 2; i += 2) {
-    memcpy(&value[i], "\xC3\xA9", 3);
-  }
-  char option_name[CUT_COUNT + 1] = "";
   size_t right_count = 0;
-  for (size_t i = 0; i < CUT_COUNT; i++) {
-    append_text(option_name, sizeof(option_name), "x");
-    int is_right = is_default_cut_right(option_name, value);
+  for (size_t i = 0; i < LENGTH_COUNT; i++) {
+    int is_right = is_default_shown_right(FIRST_LENGTH + i);
     right_count += (is_right != 0);
   }
-  return unit_test_report(SUBJECT, right_count == CUT_COUNT, "a default that is cut keeps whole letters, in 50 lengths");
+  return unit_test_report(SUBJECT, right_count == LENGTH_COUNT, "a default that is cut keeps whole letters, in 50 lengths");
 }
 
 /**
@@ -997,7 +1083,7 @@ static int check_cut_defaults(void) {
  *   The number of checks that failed.
  */
 static int check_missing_description(int kind) {
-  const struct expected_run expected = {.exit_code = CONSOLE_FAILURE, .error = "the command 'resize': an option or argument has no name."};
+  const struct expected_run expected = {.exit_code = CONSOLE_FAILURE, .error = "the command 'resize' has an option or argument without a name."};
   int run_count = 0;
   struct console_command *resize = NULL;
   struct capture capture;
@@ -1122,8 +1208,11 @@ int run_describe_unit_tests(void) {
   for (int kind = 0; kind < 7; kind++) {
     failures += check_missing_description(kind);
   }
-  failures += check_right_program();
-  failures += check_long_mistake();
+  failures += check_right_program(LONGEST_NAME, "--" LONGEST_NAME, "a name of 63 characters");
+  failures += check_right_program("version", "--version", "an option named version, which no command has from the library");
+  failures += check_long_name();
+  failures += check_long_command();
+  failures += check_longest_mistake();
   failures += check_cut_letter();
   failures += check_cut_defaults();
   failures += check_copies();
