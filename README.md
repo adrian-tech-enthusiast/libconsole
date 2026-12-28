@@ -62,9 +62,16 @@ You need a C compiler with C11 atomics, such as `gcc` or `clang`. These librarie
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.0.0) or later | gives the memory, and lets your program replace where it comes from |
-| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [5.1.1](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v5.1.1) or later | copies the texts, and reads and writes the numbers |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.1.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.1.0) or later | gives the memory, and lets your program replace where it comes from |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [5.2.1](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v5.2.1) or later | copies, compares and cuts the texts, and reads and writes the numbers |
 | [liblogger](https://github.com/adrian-tech-enthusiast/liblogger#installation) | [2.0.1](https://github.com/adrian-tech-enthusiast/liblogger/releases/tag/v2.0.1) or later | takes the messages of your program and of its libraries |
+
+The build also needs this one, which is only a header. `.github/build.sh` fetches it. A program
+that uses libconsole doesn't need it:
+
+| Library | Version | What it does here |
+|---|---|---|
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.0.0) or later | compares sizes, and tells whether a number is between its limits |
 
 ## Installation
 
@@ -365,7 +372,6 @@ for the library itself.
 | File | What it does |
 |---|---|
 | **For all of them** | |
-| `text.c` | looks at a text, measures it and changes it |
 | `list.c` | has a list of pointers that grows |
 | `output.c` | writes to the two streams: how an error looks, and how a text stays on its line |
 | `mistake.c` | says what the program did wrong: keeps the first mistake of its description, or reports the one of a command that runs |

@@ -6,8 +6,8 @@
  * Each function writes the whole text at once, so that nothing follows a name that had no room.
  */
 
+#include <stdint.h>
 #include <stdio.h>
-#include <string.h>
 #include <strutils.h>
 #include "command.h"
 #include "console_fields.h"
@@ -15,52 +15,53 @@
 #include "output.h"
 
 /**
- * Take the last letter off a mistake that had no room for all of its bytes. A name of the
- * program can be that long, and the beginning of a mistake says the most.
+ * The room for what was done and what is wrong with it.
+ */
+#define PROBLEM_SIZE 100
+
+/**
+ * End a mistake with a whole letter when it had no room for all of its bytes. A name of the
+ * program can be that long.
  *
  * @param char *mistake
  *   The mistake, as snprintf() wrote it into CONSOLE_MISTAKE_SIZE bytes.
  * @param int length
  *   What snprintf() gave back.
  */
-static void drop_half_letter(char *mistake, int length) {
-  if ((size_t)length < CONSOLE_MISTAKE_SIZE) {
-    return;
-  }
-  size_t cut_length = strlen(mistake);
-  size_t whole_length = st_text_start(mistake, cut_length);
-  mistake[whole_length] = '\0';
+static void end_mistake(char *mistake, int length) {
+  // A mistake that is cut is still reported: its beginning says the most.
+  (void)st_end_cut_text(mistake, CONSOLE_MISTAKE_SIZE, length);
 }
 
 /** {@inheritdoc} */
 void console_internal_keep_mistake(struct console *console, const char *text) {
-  int length = snprintf(console->mistake, sizeof(console->mistake), "%s", text);
-  drop_half_letter(console->mistake, length);
+  // It fits: the text is a short one of the library.
+  (void)st_copy_start(text, SIZE_MAX, console->mistake, sizeof(console->mistake));
 }
 
 /** {@inheritdoc} */
 void console_internal_keep_command_mistake(struct console *console, const char *command_name, const char *text) {
   int length = snprintf(console->mistake, sizeof(console->mistake), "the command '%s': %s", command_name, text);
-  drop_half_letter(console->mistake, length);
+  end_mistake(console->mistake, length);
 }
 
 /** {@inheritdoc} */
 void console_internal_keep_name_mistake(struct console *console, const char *command_name, const char *name, const char *text) {
   int length = snprintf(console->mistake, sizeof(console->mistake), "the command '%s': '%s' %s", command_name, name, text);
-  drop_half_letter(console->mistake, length);
+  end_mistake(console->mistake, length);
 }
 
 /** {@inheritdoc} */
 void console_internal_keep_pair_mistake(const struct console_command *command, const char *name, const char *text, const char *second_text) {
   struct console *console = command->console;
   int length = snprintf(console->mistake, sizeof(console->mistake), "the command '%s': '%s' %s '%s'.", command->name, name, text, second_text);
-  drop_half_letter(console->mistake, length);
+  end_mistake(console->mistake, length);
 }
 
 /** {@inheritdoc} */
 void console_internal_keep_taken_name(struct console *console, const char *command_name, const char *name) {
   int length = snprintf(console->mistake, sizeof(console->mistake), "the command '%s': the name '%s' is taken by the library.", command_name, name);
-  drop_half_letter(console->mistake, length);
+  end_mistake(console->mistake, length);
 }
 
 /** {@inheritdoc} */
@@ -79,15 +80,15 @@ void console_internal_report_mistake(struct console *console, const char *mistak
   } else {
     length = snprintf(text, sizeof(text), "the command '%s': it %s", console->running_command->name, mistake);
   }
-  drop_half_letter(text, length);
+  end_mistake(text, length);
   console_internal_fail_command(console, text);
 }
 
 /** {@inheritdoc} */
 void console_internal_report_problem(struct console *console, const char *thing, const char *problem) {
-  char mistake[CONSOLE_MISTAKE_SIZE];
-  int length = snprintf(mistake, sizeof(mistake), "%s %s.", thing, problem);
-  drop_half_letter(mistake, length);
+  char mistake[PROBLEM_SIZE];
+  // It fits: both are short texts of the library.
+  (void)snprintf(mistake, sizeof(mistake), "%s %s.", thing, problem);
   console_internal_report_mistake(console, mistake);
 }
 
@@ -95,7 +96,7 @@ void console_internal_report_problem(struct console *console, const char *thing,
 void console_internal_report_wrong_question(const struct console_command *command, const char *name, const char *text) {
   char mistake[CONSOLE_MISTAKE_SIZE];
   int length = snprintf(mistake, sizeof(mistake), "the command '%s': it asked for '%s'%s", command->name, name, text);
-  drop_half_letter(mistake, length);
+  end_mistake(mistake, length);
   console_internal_fail_command(command->console, mistake);
 }
 
@@ -103,6 +104,6 @@ void console_internal_report_wrong_question(const struct console_command *comman
 void console_internal_report_missing_name(const struct console_command *command) {
   char mistake[CONSOLE_MISTAKE_SIZE];
   int length = snprintf(mistake, sizeof(mistake), "the command '%s': it asked for a value without a name.", command->name);
-  drop_half_letter(mistake, length);
+  end_mistake(mistake, length);
   console_internal_fail_command(command->console, mistake);
 }

@@ -3,6 +3,7 @@
  * @brief Write the help, the version and the usage lines from what the program has described.
  */
 
+#include <num.h>
 #include <string.h>
 #include "command.h"
 #include "console_fields.h"
@@ -289,7 +290,7 @@ static size_t find_name_width(const struct console *console) {
   for (size_t i = 0; i < console->commands.count; i++) {
     const struct console_command *command = console->commands.elements[i];
     size_t length = strlen(command->name);
-    width = (length > width) ? length : width;
+    width = num_larger_size(width, length);
   }
   return width;
 }
@@ -352,12 +353,12 @@ static size_t find_form_width(const struct console_command *command) {
   size_t width = 0;
   for (size_t i = 0; i < LIBRARY_OPTION_COUNT; i++) {
     size_t form_width = console_internal_form_width(&library_options[i].form);
-    width = (form_width > width) ? form_width : width;
+    width = num_larger_size(width, form_width);
   }
   for (size_t i = 0; i < command->items.count; i++) {
     struct console_form form = make_listed_form(command->items.elements[i]);
     size_t form_width = console_internal_form_width(&form);
-    width = (form_width > width) ? form_width : width;
+    width = num_larger_size(width, form_width);
   }
   return width;
 }

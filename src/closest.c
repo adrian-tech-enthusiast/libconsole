@@ -3,6 +3,7 @@
  * @brief Find the name that a user probably meant.
  */
 
+#include <num.h>
 #include <string.h>
 #include "closest.h"
 #include "command.h"
@@ -12,21 +13,6 @@
  * The most letters that may be wrong in a long name.
  */
 #define MAX_CHANGE_COUNT 3
-
-/**
- * Give the smaller one of two sizes.
- *
- * @param size_t first
- *   The one number.
- * @param size_t second
- *   The other number.
- *
- * @return size_t
- *   The smaller one.
- */
-static size_t smaller_size(size_t first, size_t second) {
-  return (first < second) ? first : second;
-}
 
 /**
  * Read one more letter of the text: from the changes that the text before it needs, work
@@ -50,8 +36,8 @@ static void count_with_letter(size_t *counts, char letter, const char *name) {
     size_t added = counts[j] + 1;
     size_t changed = count_before_both + ((letter == name[j]) ? 0 : 1);
     count_before_both = counts[j + 1];
-    size_t fewest = smaller_size(dropped, added);
-    counts[j + 1] = smaller_size(fewest, changed);
+    size_t fewest = num_smaller_size(dropped, added);
+    counts[j + 1] = num_smaller_size(fewest, changed);
   }
 }
 
@@ -88,7 +74,7 @@ void console_internal_closest_start(struct console_closest *closest, const char 
   closest->text = text + hyphen_count;
   closest->length = length - hyphen_count;
   closest->name = NULL;
-  closest->change_limit = smaller_size(closest->length / 2, MAX_CHANGE_COUNT) + 1;
+  closest->change_limit = num_smaller_size(closest->length / 2, MAX_CHANGE_COUNT) + 1;
 }
 
 /** {@inheritdoc} */

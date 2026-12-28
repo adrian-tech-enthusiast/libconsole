@@ -227,6 +227,11 @@ static const char *const words_with_null[] = {NULL, "jpeg"};
 static const char *const words_with_double[] = {"jpeg", "png", "jpeg"};
 
 /**
+ * A list with the same word twice, side by side.
+ */
+static const char *const words_with_pair[] = {"jpeg", "png", "png"};
+
+/**
  * The mistakes, each with the text that every run reports.
  */
 static const struct mistake_case mistake_cases[] = {
@@ -437,6 +442,11 @@ static const struct mistake_case mistake_cases[] = {
   {
     "the same word twice",
     {{.kind = ADD_CHOICE, .name = "format", .value = "name", .text = "a word", .words = words_with_double, .word_count = 3}},
+    "the command 'resize': 'format' has a list of words that is empty or wrong.",
+  },
+  {
+    "the same word twice, side by side",
+    {{.kind = ADD_CHOICE, .name = "format", .value = "name", .text = "a word", .words = words_with_pair, .word_count = 3}},
     "the command 'resize': 'format' has a list of words that is empty or wrong.",
   },
   {

@@ -11,7 +11,6 @@
 #include "mistake.h"
 #include "output.h"
 #include "screen.h"
-#include "text.h"
 
 /**
  * Copy the name and the version of a program. When one is missing, that is kept as the
@@ -26,11 +25,11 @@
  *   0 on success, also after a mistake. 1 when there is no memory left.
  */
 static int copy_texts(struct console *console, const struct console_program *program) {
-  if (program == NULL || console_internal_is_missing(program->name)) {
+  if (program == NULL || st_is_empty(program->name)) {
     console_internal_keep_mistake(console, "the program has no name.");
     return 0;
   }
-  if (console_internal_is_missing(program->version)) {
+  if (st_is_empty(program->version)) {
     console_internal_keep_mistake(console, "the program has no version.");
     return 0;
   }

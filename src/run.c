@@ -6,6 +6,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <strutils.h>
 #include "closest.h"
 #include "command.h"
 #include "console_fields.h"
@@ -14,9 +15,9 @@
 #include "needs.h"
 #include "output.h"
 #include "parse.h"
+#include "read_arguments.h"
 #include "refusal.h"
 #include "run_command.h"
-#include "text.h"
 
 /**
  * Print why the command line is refused, and how to use the command.
@@ -73,7 +74,7 @@ static int refuse_command(const struct console *console, const char *name) {
  *   1 when it does; otherwise 0.
  */
 static int is_command_option(const struct console *console, const char *text, size_t length) {
-  if (console_internal_is_text(text, length, CONSOLE_QUIET_OPTION) || console_internal_is_text(text, length, CONSOLE_VERBOSE_OPTION)) {
+  if (st_is_same_text(text, length, CONSOLE_QUIET_OPTION) || st_is_same_text(text, length, CONSOLE_VERBOSE_OPTION)) {
     return 1;
   }
   for (size_t i = 0; i < console->commands.count; i++) {
@@ -98,7 +99,7 @@ static int is_command_option(const struct console *console, const char *text, si
 static int refuse_first_option(const struct console *console, const char *text) {
   size_t length = strcspn(text, "=");
   struct console_refusal refusal = {.text = text, .text_length = length};
-  if (console_internal_is_text(text, length, CONSOLE_HELP_OPTION) || console_internal_is_text(text, length, CONSOLE_VERSION_OPTION)) {
+  if (st_is_same_text(text, length, CONSOLE_HELP_OPTION) || st_is_same_text(text, length, CONSOLE_VERSION_OPTION)) {
     // Without a value, these two were answered already.
     refusal.kind = CONSOLE_REFUSAL_FLAG_VALUE;
   } else if (is_command_option(console, text, length)) {

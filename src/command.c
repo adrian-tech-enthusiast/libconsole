@@ -10,26 +10,6 @@
 #include "command.h"
 #include "console_fields.h"
 #include "list.h"
-#include "text.h"
-
-/**
- * Copy a text that may be missing.
- *
- * @param const char *text
- *   The text, or NULL.
- * @param char **copy
- *   Receives the copy. It stays as it is when there is no text.
- *
- * @return int
- *   0 on success, also without a text; 1 when there is no memory left.
- */
-static int copy_text(const char *text, char **copy) {
-  if (text == NULL) {
-    return 0;
-  }
-  *copy = st_copy_string(text);
-  return (*copy == NULL) ? 1 : 0;
-}
 
 /**
  * Copy the texts of an option or argument.
@@ -44,11 +24,11 @@ static int copy_text(const char *text, char **copy) {
  *   that could be made.
  */
 static int copy_texts(struct console_item *item, const struct console_item_description *description) {
-  int missing_count = copy_text(description->name, &item->name);
-  missing_count += copy_text(description->text, &item->description);
-  missing_count += copy_text(description->value_name, &item->value_name);
-  missing_count += copy_text(description->default_value, &item->default_text);
-  missing_count += copy_text(description->needed_name, &item->needed_name);
+  int missing_count = st_copy_optional_string(description->name, &item->name);
+  missing_count += st_copy_optional_string(description->text, &item->description);
+  missing_count += st_copy_optional_string(description->value_name, &item->value_name);
+  missing_count += st_copy_optional_string(description->default_value, &item->default_text);
+  missing_count += st_copy_optional_string(description->needed_name, &item->needed_name);
   return (missing_count > 0) ? 1 : 0;
 }
 
@@ -163,7 +143,7 @@ struct console_command* console_internal_find_command(const struct console *cons
 const struct console_item* console_internal_find_item(const struct console_command *command, const char *name, size_t length) {
   for (size_t i = 0; i < command->items.count; i++) {
     const struct console_item *item = command->items.elements[i];
-    if (console_internal_is_text(name, length, item->name)) {
+    if (st_is_same_text(name, length, item->name)) {
       return item;
     }
   }

@@ -3,7 +3,6 @@
  * @brief Test what the library does when there is no memory.
  */
 
-#include <locale.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,7 +28,7 @@
 /**
  * The room for the name of a check.
  */
-#define MAX_NAME_LENGTH 128
+#define MAX_NAME_LENGTH (ALLOCATOR_COUNTER_TEXT_SIZE + 80)
 
 /**
  * The rows of the table that is printed: with its cells it has more elements than a new
@@ -82,6 +81,13 @@ struct allocating_job {
    * @var const char *language.
    */
   const char *language;
+
+  /**
+   * How that language writes 0.5.
+   *
+   * @var const char *half.
+   */
+  const char *half;
 };
 
 /**
@@ -195,68 +201,28 @@ static enum allocator_job_result print_table(void *context) {
 }
 
 /**
- * Check that a job gives its result, and count its requests for memory.
+ * Report whether a job has told each time that its memory was missing.
  *
  * @param const struct allocating_job *job
  *   The job.
+ * @param const struct allocator_counter_report *report
+ *   What the counter has seen.
+ * @param const char *way
+ *   How the requests failed, for the line of the check.
  *
  * @return int
  *   The number of checks that failed.
  */
-static int check_whole_job(const struct allocating_job *job) {
-  const struct allocator_counter *counter = allocator_counter_of_program();
-  size_t earlier_call_count = allocator_counter_calls(counter);
-  enum allocator_job_result result = job->run(NULL);
-  size_t call_count = allocator_counter_calls(counter) - earlier_call_count;
+static int report_failures(const struct allocating_job *job, const struct allocator_counter_report *report, const char *way) {
+  char text[ALLOCATOR_COUNTER_TEXT_SIZE];
+  int is_right = allocator_counter_describe(report, job->call_count, text, sizeof(text));
   char name[MAX_NAME_LENGTH];
-  (void)snprintf(name, sizeof(name), "%s: %zu requests for memory of %zu", job->name, call_count, job->call_count);
-  return unit_test_report(job->subject, result == ALLOCATOR_JOB_DONE && call_count == job->call_count, name);
+  (void)snprintf(name, sizeof(name), "%s: %s, each one %s", job->name, text, way);  // The room is enough for all of it.
+  return unit_test_report(job->subject, is_right, name);
 }
 
 /**
- * Check that a job reports each request that fails alone.
- *
- * @param const struct allocating_job *job
- *   The job.
- *
- * @return int
- *   The number of checks that failed.
- */
-static int check_single_failures(const struct allocating_job *job) {
-  struct allocator_counter *counter = allocator_counter_of_program();
-  struct allocator_counter_report report = allocator_counter_fail_each(counter, job->run, NULL, job->call_count + 1);
-  char name[MAX_NAME_LENGTH];
-  (void)snprintf(name, sizeof(name), "%s: each request fails alone (%zu wrong, the first is %zu)", job->name, report.wrong_count, report.first_wrong);
-  return unit_test_report(job->subject, report.wrong_count == 0 && report.failed_count == job->call_count, name);
-}
-
-/**
- * Check that a job reports each request that fails together with all after it, and leaves
- * no block.
- *
- * @param const struct allocating_job *job
- *   The job.
- *
- * @return int
- *   The number of checks that failed.
- */
-static int check_last_failures(const struct allocating_job *job) {
-  struct allocator_counter *counter = allocator_counter_of_program();
-  size_t block_count = allocator_counter_blocks(counter);
-  size_t wrong_count = 0;
-  for (size_t request = 1; request <= job->call_count; request++) {
-    allocator_counter_fail_from(counter, request);
-    enum allocator_job_result result = job->run(NULL);
-    allocator_counter_fail_none(counter);
-    wrong_count += result != ALLOCATOR_JOB_FAILED || allocator_counter_blocks(counter) != block_count;
-  }
-  char name[MAX_NAME_LENGTH];
-  (void)snprintf(name, sizeof(name), "%s: each request fails with all after it (%zu wrong)", job->name, wrong_count);
-  return unit_test_report(job->subject, wrong_count == 0, name);
-}
-
-/**
- * Do one job in its language, with enough memory and with too little.
+ * Do one job in its language, with too little memory in every way.
  *
  * @param const struct allocating_job *job
  *   The job.
@@ -265,13 +231,14 @@ static int check_last_failures(const struct allocating_job *job) {
  *   The number of checks that failed.
  */
 static int check_job(const struct allocating_job *job) {
-  if (setlocale(LC_ALL, job->language) == NULL) {
-    return unit_test_report(job->subject, 0, "the language isn't on this machine");
-  }
-  int failures = check_whole_job(job);
-  failures += check_single_failures(job);
-  failures += check_last_failures(job);
-  (void)setlocale(LC_ALL, "C"); // Every machine has this one.
+  int failures = unit_test_enter_language(job->language, job->half);
+  struct allocator_counter *counter = allocator_counter_of_program();
+  // The last round of each way has enough memory.
+  struct allocator_counter_report report = allocator_counter_fail_each(counter, job->run, NULL, job->call_count + 1);
+  failures += report_failures(job, &report, "alone");
+  report = allocator_counter_fail_from_each(counter, job->run, NULL, job->call_count + 1);
+  failures += report_failures(job, &report, "with all after it");
+  unit_test_leave_language();
   return failures;
 }
 
@@ -331,10 +298,10 @@ int run_allocation_unit_tests(void) {
   // option, and the value in the command line. The table takes itself, the widths, a copy
   // of each of its 20 cells, and its list twice, because a new list has room for 16.
   static const struct allocating_job jobs[] = {
-    {"console_create()", "a console", create_console, 3, "C"},
-    {SUBJECT, "a program is described and run", describe_and_run, 86, "C"},
-    {SUBJECT, "a program is described and run in Spanish", describe_and_run, 88, "es_ES.utf8"},
-    {"console_table_print()", "a table is made and printed", print_table, 27, "C"}
+    {"console_create()", "a console", create_console, 3, "C", "0.5"},
+    {SUBJECT, "a program is described and run", describe_and_run, 86, "C", "0.5"},
+    {SUBJECT, "a program is described and run in Spanish", describe_and_run, 88, "es_ES.utf8", "0,5"},
+    {"console_table_print()", "a table is made and printed", print_table, 27, "C", "0.5"}
   };
   int failures = 0;
   for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); i++) {

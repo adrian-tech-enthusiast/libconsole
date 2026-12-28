@@ -5,12 +5,12 @@
  */
 
 #include <string.h>
+#include <strutils.h>
 #include "closest.h"
 #include "command.h"
 #include "console_fields.h"
 #include "read_arguments.h"
 #include "refusal.h"
-#include "text.h"
 #include "value.h"
 
 /**
@@ -74,10 +74,10 @@ static int refuse_option(struct console_parser *parser, enum console_refusal_kin
  */
 static int refuse_unknown_option(struct console_parser *parser, const char *text, size_t length) {
   // Without a value it was answered before the first argument was read.
-  if (console_internal_is_text(text, length, CONSOLE_HELP_OPTION)) {
+  if (st_is_same_text(text, length, CONSOLE_HELP_OPTION)) {
     return refuse_option(parser, CONSOLE_REFUSAL_FLAG_VALUE, text, length);
   }
-  if (console_internal_is_text(text, length, CONSOLE_VERSION_OPTION)) {
+  if (st_is_same_text(text, length, CONSOLE_VERSION_OPTION)) {
     return refuse_option(parser, CONSOLE_REFUSAL_LATE_OPTION, text, length);
   }
   int status = refuse_option(parser, CONSOLE_REFUSAL_UNKNOWN_OPTION, text, length);
@@ -100,8 +100,8 @@ static int refuse_unknown_option(struct console_parser *parser, const char *text
  *   0 on success; 1 when it is refused.
  */
 static int read_library_option(struct console_parser *parser, const char *text, size_t length) {
-  int is_quiet = console_internal_is_text(text, length, CONSOLE_QUIET_OPTION);
-  int is_verbose = console_internal_is_text(text, length, CONSOLE_VERBOSE_OPTION);
+  int is_quiet = st_is_same_text(text, length, CONSOLE_QUIET_OPTION);
+  int is_verbose = st_is_same_text(text, length, CONSOLE_VERBOSE_OPTION);
   if (is_quiet == 0 && is_verbose == 0) {
     return refuse_unknown_option(parser, text, length);
   }
@@ -230,7 +230,7 @@ static const char* take_value_text(struct console_parser *parser, const char *te
   }
   const char *next_text = parser->arguments[parser->position];
   // The next option isn't a value: the value was forgotten.
-  if (strncmp(next_text, "--", 2) == 0) {
+  if (st_text_after(next_text, "--") != NULL) {
     return NULL;
   }
   parser->position++;
@@ -286,6 +286,11 @@ static int read_one(struct console_parser *parser, const char *text) {
     return 0;
   }
   return read_option(parser, text);
+}
+
+/** {@inheritdoc} */
+int console_internal_is_option(const char *argument) {
+  return argument[0] == '-' && argument[1] != '\0';
 }
 
 /** {@inheritdoc} */

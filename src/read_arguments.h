@@ -98,6 +98,18 @@ struct console_parser {
 };
 
 /**
+ * Tell whether an argument of the command line looks like an option.
+ *
+ * @param const char *argument
+ *   The argument.
+ *
+ * @return int
+ *   1 when it begins with a hyphen. 0 for a hyphen alone: many programs take it for
+ *   stdin (POSIX, section 12.2, guideline 13).
+ */
+int console_internal_is_option(const char *argument);
+
+/**
  * Read every argument that follows a command's name: each one becomes a value, or the
  * command line is refused. What the command needs and didn't get is seen only afterwards, in
  * parse.c.

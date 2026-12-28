@@ -6,11 +6,11 @@
 
 #include <math.h>
 #include <string.h>
+#include <strutils.h>
 #include "command.h"
 #include "console_fields.h"
 #include "description_check.h"
 #include "mistake.h"
-#include "text.h"
 
 /**
  * The letters of a name. The first character is one of them.
@@ -58,25 +58,6 @@ static int is_name(const char *text) {
   }
   size_t letter_count = strspn(text, NAME_LETTERS);
   return letter_count > 0;
-}
-
-/**
- * Tell whether a name is one of the library's options.
- *
- * @param const char *name
- *   The name.
- *
- * @return int
- *   1 when it is; otherwise 0.
- */
-static int is_library_option(const char *name) {
-  size_t option_count = sizeof(library_options) / sizeof(library_options[0]);
-  for (size_t i = 0; i < option_count; i++) {
-    if (strcmp(library_options[i], name) == 0) {
-      return 1;
-    }
-  }
-  return 0;
 }
 
 /**
@@ -142,26 +123,6 @@ static int is_in_order(const struct console_command *command, const struct conso
 }
 
 /**
- * Tell whether a word is different from all words before it.
- *
- * @param const char *const *choices
- *   The words.
- * @param size_t index
- *   The place of the word.
- *
- * @return int
- *   1 when it is; otherwise 0.
- */
-static int is_new_choice(const char *const *choices, size_t index) {
-  for (size_t i = 0; i < index; i++) {
-    if (strcmp(choices[i], choices[index]) == 0) {
-      return 0;
-    }
-  }
-  return 1;
-}
-
-/**
  * Tell whether the words of a choice are right: there is one, and each is there, not
  * empty and different.
  *
@@ -179,7 +140,8 @@ static int are_choices(const struct console_item_description *description) {
     return 0;
   }
   for (size_t i = 0; i < description->choice_count; i++) {
-    if (console_internal_is_missing(description->choices[i]) || !is_new_choice(description->choices, i)) {
+    const char *choice = description->choices[i];
+    if (st_is_empty(choice) || st_find_text(choice, description->choices, i) < i) {
       return 0;
     }
   }
@@ -231,10 +193,10 @@ static int has_value_name(const struct console_item_description *description) {
  *   1 when it has; otherwise 0.
  */
 static int has_texts(const struct console_item_description *description) {
-  if (console_internal_is_missing(description->text)) {
+  if (st_is_empty(description->text)) {
     return 0;
   }
-  return !has_value_name(description) || !console_internal_is_missing(description->value_name);
+  return !has_value_name(description) || !st_is_empty(description->value_name);
 }
 
 /**
@@ -412,7 +374,7 @@ static const char* find_command_mistake(const struct console *console, const cha
   if (console_internal_find_command(console, name) != NULL) {
     return "is described twice.";
   }
-  if (console_internal_is_missing(description)) {
+  if (st_is_empty(description)) {
     return TEXT_IS_EMPTY;
   }
   return NULL;
@@ -446,7 +408,8 @@ int console_internal_check_item(const struct console_command *command, const str
     console_internal_keep_command_mistake(command->console, command->name, NAME_IS_MISSING);
     return 1;
   }
-  if (is_library_option(description->name)) {
+  size_t option_count = sizeof(library_options) / sizeof(library_options[0]);
+  if (st_find_text(description->name, library_options, option_count) < option_count) {
     console_internal_keep_taken_name(command->console, command->name, description->name);
     return 1;
   }
