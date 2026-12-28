@@ -77,12 +77,12 @@ that uses libconsole doesn't need it:
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libconsole/releases). After the three
-libraries above, these commands install version 2.0.1:
+libraries above, these commands install version 2.0.2:
 
 1. Download the library and its header:
 
    ```bash
-   VERSION=v2.0.1
+   VERSION=v2.0.2
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libconsole/releases/download/$VERSION/libconsole.so -o /usr/local/lib/libconsole.so
    sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libconsole/$VERSION/include/console.h -o /usr/local/include/console.h
    ```
