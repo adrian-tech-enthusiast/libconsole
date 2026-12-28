@@ -742,22 +742,29 @@ static int check_mistake(const struct mistake_case *line) {
 }
 
 /**
- * Check that a program without a mistake runs, with the longest name there is.
+ * Check that a program without a mistake runs, with a certain name of an option.
+ *
+ * @param const char *option_name
+ *   The name of the option, which takes no value.
+ * @param const char *argument
+ *   The option as the user writes it.
+ * @param const char *name
+ *   What the check shows.
  *
  * @return int
  *   The number of checks that failed.
  */
-static int check_right_program(void) {
-  const char *const arguments[] = {"resize", "--" LONGEST_NAME, "a", NULL};
+static int check_right_program(const char *option_name, const char *argument, const char *name) {
+  const char *const arguments[] = {"resize", argument, "a", NULL};
   int run_count = 0;
   struct console_command *resize = NULL;
   struct capture capture;
   struct console *console = create_program(&run_count, &resize);
   start_capture(&capture, SUBJECT, console);
-  console_add_flag(resize, &(struct console_option){.name = LONGEST_NAME, .description = "a flag"});
+  console_add_flag(resize, &(struct console_option){.name = option_name, .description = "a flag"});
   int is_right = run_and_compare(&capture, arguments, &success);
   end_capture(&capture);
-  return unit_test_report(SUBJECT, is_right != 0 && run_count == 1, "a name of 63 characters");
+  return unit_test_report(SUBJECT, is_right != 0 && run_count == 1, name);
 }
 
 /**
@@ -1201,7 +1208,8 @@ int run_describe_unit_tests(void) {
   for (int kind = 0; kind < 7; kind++) {
     failures += check_missing_description(kind);
   }
-  failures += check_right_program();
+  failures += check_right_program(LONGEST_NAME, "--" LONGEST_NAME, "a name of 63 characters");
+  failures += check_right_program("version", "--version", "an option named version, which no command has from the library");
   failures += check_long_name();
   failures += check_long_command();
   failures += check_longest_mistake();
