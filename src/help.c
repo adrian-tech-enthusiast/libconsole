@@ -3,8 +3,8 @@
  * @brief Write the help, the version and the usage lines from what the program has described.
  */
 
-#include <num.h>
 #include <string.h>
+#include <num.h>
 #include "command.h"
 #include "console_fields.h"
 #include "form.h"
@@ -308,7 +308,7 @@ static void write_commands(FILE *stream, const struct console *console) {
   fputs("\nCommands:\n", stream);
   for (size_t i = 0; i < console->commands.count; i++) {
     const struct console_command *command = console->commands.elements[i];
-    struct console_form form = {{command->name, "", "", "", ""}};
+    struct console_form form = {.parts = {command->name, "", "", "", ""}};
     write_first_column(stream, &form, width);
     write_line_part(stream, command->description);
     fputc('\n', stream);

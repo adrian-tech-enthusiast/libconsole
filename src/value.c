@@ -5,8 +5,8 @@
 
 #include <inttypes.h>
 #include <math.h>
-#include <num.h>
 #include <string.h>
+#include <num.h>
 #include <strutils.h>
 #include "output.h"
 #include "value.h"

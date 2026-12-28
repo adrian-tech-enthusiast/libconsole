@@ -3,8 +3,8 @@
  * @brief Run a console, and read what it wrote.
  */
 
-#include <num.h>
 #include <string.h>
+#include <num.h>
 #include <test.h>
 #include "../src/output.h"
 #include "capture.h"

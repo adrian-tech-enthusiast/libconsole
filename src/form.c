@@ -9,14 +9,14 @@
 /** {@inheritdoc} */
 struct console_form console_internal_form_of_item(const struct console_item *item) {
   if (item->role == CONSOLE_ROLE_ARGUMENT) {
-    struct console_form argument = {{"<", item->name, ">", "", ""}};
+    struct console_form argument = {.parts = {"<", item->name, ">", "", ""}};
     return argument;
   }
   if (item->value_name == NULL) {
-    struct console_form flag = {{"--", item->name, "", "", ""}};
+    struct console_form flag = {.parts = {"--", item->name, "", "", ""}};
     return flag;
   }
-  struct console_form option = {{"--", item->name, " <", item->value_name, ">"}};
+  struct console_form option = {.parts = {"--", item->name, " <", item->value_name, ">"}};
   return option;
 }
 
