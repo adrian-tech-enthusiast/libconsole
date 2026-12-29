@@ -26,6 +26,11 @@
 #define NO_MEMORY "Error: there is no memory left.\n"
 
 /**
+ * More requests than any job here makes, for the one whose number isn't known.
+ */
+#define MOST_ROUNDS 500
+
+/**
  * The room for the name of a check.
  */
 #define MAX_NAME_LENGTH (ALLOCATOR_COUNTER_TEXT_SIZE + 80)
@@ -69,7 +74,8 @@ struct allocating_job {
   allocator_job_function run;
 
   /**
-   * How often the job asks for memory.
+   * How often the job asks for memory. 0 when libstr asks for it too, because its next version
+   * can ask more or less often. Then each request fails all the same.
    *
    * @var size_t call_count.
    */
@@ -213,7 +219,7 @@ static enum allocator_job_result print_table(void *context) {
 static int check_job(const struct allocating_job *job) {
   int failures = unit_test_enter_language(job->language, job->half);
   struct allocator_counter *counter = allocator_counter_of_program();
-  const struct allocator_counter_job counted_job = {.run = job->run, .request_count = job->call_count};
+  const struct allocator_counter_job counted_job = {.run = job->run, .request_count = job->call_count, .most_rounds = MOST_ROUNDS};
   char text[ALLOCATOR_COUNTER_TEXT_SIZE];
   int is_right = allocator_counter_fail_both_ways(counter, &counted_job, text, sizeof(text));
   char name[MAX_NAME_LENGTH];
@@ -274,14 +280,14 @@ static int check_help_without_memory(void) {
 /** {@inheritdoc} */
 int run_allocation_unit_tests(void) {
   // A console takes three blocks: itself, and a copy of each of its texts. The program has
-  // 83 with its commands and options, and its run takes three more. In Spanish, each
-  // decimal number is copied to change its point into a comma: here the default of an
-  // option, and the value in the command line. The table takes itself, the widths, a copy
-  // of each of its 20 cells, and its list twice, because a new list has room for 16.
+  // 83 with its commands and options, and its run takes three more. In Spanish, libstr copies
+  // each decimal number to change its point into a comma: here the default of an option, and
+  // the value in the command line. The table takes itself, the widths, a copy of each of its
+  // 20 cells, and its list twice, because a new list has room for 16.
   static const struct allocating_job jobs[] = {
     {"console_create()", "a console", create_console, 3, "C", "0.5"},
     {SUBJECT, "a program is described and run", describe_and_run, 86, "C", "0.5"},
-    {SUBJECT, "a program is described and run in Spanish", describe_and_run, 88, "es_ES.utf8", "0,5"},
+    {SUBJECT, "a program is described and run in Spanish", describe_and_run, 0, "es_ES.utf8", "0,5"},
     {"console_table_print()", "a table is made and printed", print_table, 27, "C", "0.5"},
   };
   int failures = 0;
