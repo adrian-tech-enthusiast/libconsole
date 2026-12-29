@@ -387,8 +387,8 @@ struct console_item_description {
  *   Its place in the command's list.
  *
  * @return struct console_item*
- *   The option or argument, which console_internal_item_destroy() frees; NULL when there is no memory
- *   left.
+ *   The option or argument, which console_internal_item_destroy() frees; NULL when there is no
+ *   memory left.
  */
 struct console_item* console_internal_item_create(const struct console_item_description *description, size_t index);
 
