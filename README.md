@@ -64,7 +64,7 @@ compiler can leave it out. These libraries come first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.2.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.2.0) or later | gives the memory, and lets your program replace where it comes from |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.2.1](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.2.1) or later | gives the memory, and lets your program replace where it comes from |
 | [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [6.5.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v6.5.0) or later | copies, compares and cuts the texts, and reads and writes the numbers |
 | [liblogger](https://github.com/adrian-tech-enthusiast/liblogger#installation) | [3.0.0](https://github.com/adrian-tech-enthusiast/liblogger/releases/tag/v3.0.0) or later | takes the messages of your program and of its libraries |
 
