@@ -34,11 +34,6 @@
 #define DIGITS "0123456789"
 
 /**
- * Room for the text of any size_t: 20 digits and the zero byte.
- */
-#define NUMBER_TEXT_SIZE 21
-
-/**
  * Give the status of a value for what libstr found in its text.
  *
  * @param enum str_status status
@@ -178,31 +173,6 @@ static void write_limits(FILE *stream, const char *minimum, const char *maximum)
 }
 
 /**
- * Write a whole number into a text, which fits every one.
- *
- * @param size_t number
- *   The number.
- * @param char *text_out
- *   Receives its digits; NUMBER_TEXT_SIZE bytes fit.
- */
-static void write_whole_number(size_t number, char *text_out) {
-  // It fits: the largest one has 20 digits.
-  (void)snprintf(text_out, NUMBER_TEXT_SIZE, "%zu", number);
-}
-
-/**
- * Write a decimal number into a text, which fits every one, also an infinite one.
- *
- * @param double number
- *   The number.
- * @param char *text_out
- *   Receives it; STR_DOUBLE_TEXT_SIZE bytes fit.
- */
-static void write_decimal_number(double number, char *text_out) {
-  str_write_short_double(number, text_out);
-}
-
-/**
  * Write what a whole number must be.
  *
  * @param FILE *stream
@@ -213,10 +183,10 @@ static void write_decimal_number(double number, char *text_out) {
  *   Why a value was refused; CONSOLE_VALUE_READ when none was.
  */
 static void describe_number(FILE *stream, const struct console_item *item, enum console_value_status status) {
-  char minimum[NUMBER_TEXT_SIZE];
-  char maximum[NUMBER_TEXT_SIZE];
-  write_whole_number(item->minimum_number, minimum);
-  write_whole_number(item->maximum_number, maximum);
+  char minimum[STR_SIZE_TEXT_SIZE];
+  char maximum[STR_SIZE_TEXT_SIZE];
+  str_write_size(item->minimum_number, minimum);
+  str_write_size(item->maximum_number, maximum);
 
   // Somebody who wrote a number that is larger than any has to see the largest one.
   bool has_maximum = item->maximum_number < SIZE_MAX || status == CONSOLE_VALUE_OUT_OF_RANGE;
@@ -240,8 +210,8 @@ static void describe_number(FILE *stream, const struct console_item *item, enum 
 static void describe_decimal(FILE *stream, const struct console_item *item, enum console_value_status status) {
   char minimum[STR_DOUBLE_TEXT_SIZE];
   char maximum[STR_DOUBLE_TEXT_SIZE];
-  write_decimal_number(item->minimum_decimal, minimum);
-  write_decimal_number(item->maximum_decimal, maximum);
+  str_write_short_double(item->minimum_decimal, minimum);
+  str_write_short_double(item->maximum_decimal, maximum);
 
   // An infinite number is no limit.
   const char *shown_minimum = isfinite(item->minimum_decimal) ? minimum : NULL;
