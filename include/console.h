@@ -54,6 +54,7 @@
 #ifndef CONSOLE_H
 #define CONSOLE_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -495,13 +496,27 @@ void console_add_choice_argument(struct console_command *command, const struct c
 int console_run(struct console *console, int argc, char **argv);
 
 /**
- * Count how many times the user gave a flag, an option or an argument.
+ * Tell whether the user gave a flag, an option or an argument.
  *
- * In this function and the six below, a name that the command doesn't have, or a
+ * In this function and the seven below, a name that the command doesn't have, or a
  * value of another kind, is a mistake of the program: the function prints an
- * error and gives 0 or NULL, and console_run() ends in CONSOLE_FAILURE. NULL in place of
- * the input gives 0 or NULL too, but in silence: without it there is no console that could
- * report it.
+ * error and gives false, 0 or NULL, and console_run() ends in CONSOLE_FAILURE. NULL in
+ * place of the input gives the same, but in silence: without it there is no console that
+ * could report it.
+ *
+ * @param const struct console_input *input
+ *   The input.
+ * @param const char *name
+ *   The name, without hyphens.
+ *
+ * @return bool
+ *   true when it was given, once or more. A default doesn't count.
+ */
+bool console_input_is_given(const struct console_input *input, const char *name);
+
+/**
+ * Count how many times the user gave an option or an argument that can be repeated. Whether
+ * one was given at all is the question of console_input_is_given().
  *
  * @param const struct console_input *input
  *   The input.

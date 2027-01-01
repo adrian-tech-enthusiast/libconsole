@@ -18,6 +18,7 @@
  * @brief Give a command the values of its command line.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 #include <allocator.h>
@@ -143,6 +144,12 @@ void console_internal_input_clear(struct console_input *input) {
   allocator_free(input->starts);
   input->values = NULL;
   input->starts = NULL;
+}
+
+/** {@inheritdoc} */
+bool console_input_is_given(const struct console_input *input, const char *name) {
+  const struct console_item *item = find_item(input, name);
+  return item != NULL && console_internal_count_values(input, item) > 0;
 }
 
 /** {@inheritdoc} */

@@ -362,7 +362,8 @@ Each function is described in [`include/console.h`](include/console.h):
 | `console_add_flag()`, `console_add_text_option()`, `console_add_number_option()`, `console_add_decimal_option()`, `console_add_choice_option()` | describe an option of a command |
 | `console_add_argument()`, `console_add_choice_argument()` | describe a value without a name |
 | `console_run()` | reads the command line, and runs the command or prints the help |
-| `console_input_count()` | says how many times a flag, an option or an argument was given |
+| `console_input_is_given()` | says whether the user gave a flag, an option or an argument |
+| `console_input_count()` | says how many times an option or an argument was given that can be repeated |
 | `console_input_text()`, `console_input_number()`, `console_input_decimal()` | give a command the last value of an option, or its default |
 | `console_input_text_at()`, `console_input_number_at()`, `console_input_decimal_at()` | give one of the values of a repeated option or argument |
 | `console_print()`, `console_print_formatted()` | print a result and a line break |
