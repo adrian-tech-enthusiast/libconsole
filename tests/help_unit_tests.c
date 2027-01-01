@@ -362,8 +362,8 @@ static void describe_required_options(struct console_command *show) {
  *   The command.
  */
 static void describe_notes(struct console_command *show) {
-  const char *const words[] = {"jpeg"};
-  console_add_choice_option(show, &(struct console_option){.name = "kind", .value_name = "k", .description = "a kind", .use = CONSOLE_OPTIONAL}, words, 1);
+  const char *const words[] = {"jpeg", NULL};
+  console_add_choice_option(show, &(struct console_option){.name = "kind", .value_name = "k", .description = "a kind", .use = CONSOLE_OPTIONAL}, words);
   console_add_text_option(show, &(struct console_option){.name = "tag", .value_name = "t", .description = "a tag", .default_value = "new"});
   console_add_text_option(show, &(struct console_option){.name = "word", .value_name = "w", .description = "a word", .needs = "kind"});
   console_add_flag(show, &(struct console_option){.name = "fast", .description = "is fast", .needs = "tag"});
@@ -390,8 +390,8 @@ static void describe_letters(struct console_command *show) {
  *   The command.
  */
 static void describe_control_characters(struct console_command *show) {
-  const char *const words[] = {"jp\neg", "png"};
-  console_add_choice_option(show, &(struct console_option){.name = "kind", .value_name = "k", .description = "a\xC2\x9Bkind", .default_value = "jp\neg"}, words, 2);
+  const char *const words[] = {"jp\neg", "png", NULL};
+  console_add_choice_option(show, &(struct console_option){.name = "kind", .value_name = "k", .description = "a\xC2\x9Bkind", .default_value = "jp\neg"}, words);
 }
 
 /**

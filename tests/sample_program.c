@@ -489,12 +489,12 @@ static enum console_exit_code run_list(struct console *console, const struct con
  *   Receives what the command sees.
  */
 static void add_resize(struct console *console, struct sample_record *record) {
-  const char *const formats[] = {"jpeg", "png", "webp"};
+  const char *const formats[] = {"jpeg", "png", "webp", NULL};
   struct console_command *resize = console_add_command(console, "resize", "writes smaller copies of photos", run_resize, record);
   console_add_argument(resize, &photo_argument);
   console_add_number_option(resize, &width_option, 1, 20000);
   console_add_decimal_option(resize, &quality_option, 0, 1);
-  console_add_choice_option(resize, &format_option, formats, 3);
+  console_add_choice_option(resize, &format_option, formats);
   console_add_text_option(resize, &tag_option);
   console_add_number_option(resize, &tag_size_option, 1, UINT64_MAX);
   console_add_flag(resize, &force_flag);
@@ -510,16 +510,16 @@ static void add_resize(struct console *console, struct sample_record *record) {
  *   Receives what the command sees.
  */
 static void add_list(struct console *console, struct sample_record *record) {
-  const char *const kinds[] = {"jpeg", "png", "webp"};
-  const char *const orders[] = {"name", "size"};
+  const char *const kinds[] = {"jpeg", "png", "webp", NULL};
+  const char *const orders[] = {"name", "size", NULL};
   struct console_command *list = console_add_command(console, "list", "shows the photos of a folder", run_list, record);
   console_add_number_option(list, &depth_option, 0, UINT64_MAX);
   console_add_argument(list, &folder_argument);
   console_add_number_option(list, &skip_option, 0, 9);
-  console_add_choice_argument(list, &order_argument, orders, 2);
+  console_add_choice_argument(list, &order_argument, orders);
   console_add_decimal_option(list, &shift_option, -0.5, HUGE_VAL);
   console_add_decimal_option(list, &scale_option, -HUGE_VAL, HUGE_VAL);
-  console_add_choice_option(list, &kind_option, kinds, 3);
+  console_add_choice_option(list, &kind_option, kinds);
   console_add_flag(list, &all_flag);
 }
 

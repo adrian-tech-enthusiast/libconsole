@@ -202,15 +202,15 @@ static const struct console_option extra_flag = {
  *   true when console_add_command() gave a command; otherwise false.
  */
 static bool describe_everything(struct console *console, struct console_command *command) {
-  const char *const words[] = {"jpeg", "png"};
+  const char *const words[] = {"jpeg", "png", NULL};
   const struct console_command *new_command = console_add_command(console, "new", "does nothing", NULL, NULL);
   console_add_flag(command, &extra_flag);
   console_add_text_option(command, &(struct console_option){.name = "title", .value_name = "text", .description = "a text", .use = CONSOLE_OPTIONAL});
   console_add_number_option(command, &(struct console_option){.name = "width", .value_name = "n", .description = "a number", .use = CONSOLE_OPTIONAL}, 0, 9);
   console_add_decimal_option(command, &(struct console_option){.name = "scale", .value_name = "x", .description = "a number", .use = CONSOLE_OPTIONAL}, 0, 9);
-  console_add_choice_option(command, &(struct console_option){.name = "format", .value_name = "name", .description = "a word", .use = CONSOLE_OPTIONAL}, words, 2);
+  console_add_choice_option(command, &(struct console_option){.name = "format", .value_name = "name", .description = "a word", .use = CONSOLE_OPTIONAL}, words);
   console_add_argument(command, &(struct console_argument){.name = "photo", .description = "a text", .use = CONSOLE_OPTIONAL});
-  console_add_choice_argument(command, &(struct console_argument){.name = "order", .description = "a word", .use = CONSOLE_OPTIONAL}, words, 2);
+  console_add_choice_argument(command, &(struct console_argument){.name = "order", .description = "a word", .use = CONSOLE_OPTIONAL}, words);
   return new_command != NULL;
 }
 

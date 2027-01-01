@@ -79,18 +79,11 @@ struct table_case {
   const char *name;
 
   /**
-   * The names of the columns.
+   * The names of the columns. The places behind them are NULL.
    *
-   * @var const char *header[MAX_COLUMN_COUNT].
+   * @var const char *header[MAX_COLUMN_COUNT + 1].
    */
-  const char *header[MAX_COLUMN_COUNT];
-
-  /**
-   * The number of columns.
-   *
-   * @var size_t column_count.
-   */
-  size_t column_count;
+  const char *header[MAX_COLUMN_COUNT + 1];
 
   /**
    * The cells.
@@ -126,31 +119,31 @@ struct table_case {
  * The tables that are printed.
  */
 static const struct table_case table_cases[] = {
-  {"two columns", {"Photo", "Size"}, 2, {{"caf\xC3\xA9.jpeg", 0}, {"900 KB", 6}, {"sea.jpeg", 0}, {"2.1 MB", 6}}, 4, "Photo      Size\n---------  ------\ncaf\xC3\xA9.jpeg  900 KB\nsea.jpeg   2.1 MB\n", ""},
-  {"no rows", {"Photo", "Size"}, 2, {{NULL, 0}}, 0, "Photo  Size\n-----  ----\n", ""},
-  {"one column", {"Photo"}, 1, {{"a", 1}, {"", 0}, {"sea.jpeg", 8}}, 3, "Photo\n--------\na\n\nsea.jpeg\n", ""},
-  {"empty cells", {"A", "B", "C"}, 3, {{"", 0}, {"2", 1}, {"3", 1}, {"1", 1}, {"", 0}, {"3", 1}, {"1", 1}, {"2", 1}, {"", 0}, {"1", 1}, {"", 0}, {"", 0}}, 12, "A  B  C\n-  -  -\n   2  3\n1     3\n1  2\n1\n", ""},
-  {"a row of empty cells", {"A", "B"}, 2, {{"", 0}, {"", 0}, {"1", 0}, {"2", 0}}, 4, "A  B\n-  -\n\n1  2\n", ""},
-  {"a column without a name", {"", "B"}, 2, {{"1", 0}, {"2", 0}}, 2, "   B\n-  -\n1  2\n", ""},
-  {"a last column without a name", {"Photo", ""}, 2, {{"a", 0}, {"new", 0}}, 2, "Photo\n-----  ---\na      new\n", ""},
-  {"a column with nothing in it", {"A", "", "C"}, 3, {{"1", 0}, {"", 0}, {"3", 0}}, 3, "A    C\n-    -\n1    3\n", ""},
-  {"a last column with nothing in it", {"A", ""}, 2, {{"1", 0}, {"", 0}}, 2, "A\n-\n1\n", ""},
-  {"letters of two, three and four bytes", {"\xC3\xB1", "\xE2\x82\xAC\xE2\x82\xAC", "z"}, 3, {{"\xF0\x9F\x98\x80\xF0\x9F\x98\x80", 0}, {"a", 0}, {"b", 0}}, 3, "\xC3\xB1   \xE2\x82\xAC\xE2\x82\xAC  z\n--  --  -\n\xF0\x9F\x98\x80\xF0\x9F\x98\x80  a   b\n", ""},
-  {"a control character is a space", {"A\tB", "C"}, 2, {{"a\nb\r\n", 0}, {"\x1B[m", 0}, {"\n", 0}, {"\x7F", 0}}, 4, "A B    C\n-----  ---\na b     [m\n        \n", ""},
-  {"a control character of two bytes is one space", {"A\xC2\x85" "B", "C"}, 2, {{"a\xC2\x9B" "b", 0}, {"\xC2\x80", 0}, {"\xC2\xA0", 0}, {"\xC3\x9F", 0}}, 4, "A B  C\n---  -\na b   \n\xC2\xA0    \xC3\x9F\n", ""},
-  {"spaces of a cell stay", {"A", "B"}, 2, {{" a ", 0}, {" b ", 0}}, 2, "A    B\n---  ---\n a    b \n", ""},
-  {"a % means nothing", {"%s", "%n"}, 2, {{"%d", 2}, {"100 %%", 6}}, 2, "%s  %n\n--  ------\n%d  100 %%\n", ""},
-  {"a cell is NULL", {"A", "B"}, 2, {{"1", 1}, {NULL, 0}}, 2, "", COMMAND_ERROR "with a cell that is NULL.\n"},
-  {"a formatted cell is NULL", {"A", "B"}, 2, {{"1", 1}, {NULL, 4}}, 2, "", COMMAND_ERROR "with a cell that is NULL.\n"},
-  {"a cell was cut off", {"A", "B"}, 2, {{"1", 2}, {"2", 1}}, 2, "", COMMAND_ERROR "with a cell that was cut off.\n"},
-  {"a cell is longer than the program says", {"A", "B"}, 2, {{"%d", 1}, {"2", 1}}, 2, "", COMMAND_ERROR "with a cell that is longer than the given length.\n"},
-  {"snprintf() failed for a cell", {"A", "B"}, 2, {{"1", -1}, {"2", 1}}, 2, "", COMMAND_ERROR "with a cell that couldn't be written as a text.\n"},
-  {"the first of three mistakes counts", {"A", "B"}, 2, {{"1", 1}, {"2", -1}, {NULL, 0}, {"1", 5}, {"1", 1}}, 5, "", COMMAND_ERROR "with a cell that couldn't be written as a text.\n"},
-  {"a row of one cell", {"A", "B"}, 2, {{"1", 1}, {"2", 1}, {"3", 1}}, 3, "", COMMAND_ERROR "with a row of 1 cell, and 2 columns.\n"},
-  {"a row of two cells", {"A", "B", "C"}, 3, {{"1", 1}, {"2", 1}}, 2, "", COMMAND_ERROR "with a row of 2 cells, and 3 columns.\n"},
-  {"no columns", {"A"}, 0, {{"1", 1}}, 1, "", COMMAND_ERROR "without a header.\n"},
-  {"the first name is NULL", {NULL, "B"}, 2, {{"1", 1}}, 1, "", COMMAND_ERROR "without a header.\n"},
-  {"the last name is NULL", {"A", "B", NULL}, 3, {{"1", 1}}, 1, "", COMMAND_ERROR "without a header.\n"},
+  {"two columns", {"Photo", "Size"}, {{"caf\xC3\xA9.jpeg", 0}, {"900 KB", 6}, {"sea.jpeg", 0}, {"2.1 MB", 6}}, 4, "Photo      Size\n---------  ------\ncaf\xC3\xA9.jpeg  900 KB\nsea.jpeg   2.1 MB\n", ""},
+  {"no rows", {"Photo", "Size"}, {{NULL, 0}}, 0, "Photo  Size\n-----  ----\n", ""},
+  {"one column", {"Photo"}, {{"a", 1}, {"", 0}, {"sea.jpeg", 8}}, 3, "Photo\n--------\na\n\nsea.jpeg\n", ""},
+  {"empty cells", {"A", "B", "C"}, {{"", 0}, {"2", 1}, {"3", 1}, {"1", 1}, {"", 0}, {"3", 1}, {"1", 1}, {"2", 1}, {"", 0}, {"1", 1}, {"", 0}, {"", 0}}, 12, "A  B  C\n-  -  -\n   2  3\n1     3\n1  2\n1\n", ""},
+  {"a row of empty cells", {"A", "B"}, {{"", 0}, {"", 0}, {"1", 0}, {"2", 0}}, 4, "A  B\n-  -\n\n1  2\n", ""},
+  {"a column without a name", {"", "B"}, {{"1", 0}, {"2", 0}}, 2, "   B\n-  -\n1  2\n", ""},
+  {"a last column without a name", {"Photo", ""}, {{"a", 0}, {"new", 0}}, 2, "Photo\n-----  ---\na      new\n", ""},
+  {"a column with nothing in it", {"A", "", "C"}, {{"1", 0}, {"", 0}, {"3", 0}}, 3, "A    C\n-    -\n1    3\n", ""},
+  {"a last column with nothing in it", {"A", ""}, {{"1", 0}, {"", 0}}, 2, "A\n-\n1\n", ""},
+  {"letters of two, three and four bytes", {"\xC3\xB1", "\xE2\x82\xAC\xE2\x82\xAC", "z"}, {{"\xF0\x9F\x98\x80\xF0\x9F\x98\x80", 0}, {"a", 0}, {"b", 0}}, 3, "\xC3\xB1   \xE2\x82\xAC\xE2\x82\xAC  z\n--  --  -\n\xF0\x9F\x98\x80\xF0\x9F\x98\x80  a   b\n", ""},
+  {"a control character is a space", {"A\tB", "C"}, {{"a\nb\r\n", 0}, {"\x1B[m", 0}, {"\n", 0}, {"\x7F", 0}}, 4, "A B    C\n-----  ---\na b     [m\n        \n", ""},
+  {"a control character of two bytes is one space", {"A\xC2\x85" "B", "C"}, {{"a\xC2\x9B" "b", 0}, {"\xC2\x80", 0}, {"\xC2\xA0", 0}, {"\xC3\x9F", 0}}, 4, "A B  C\n---  -\na b   \n\xC2\xA0    \xC3\x9F\n", ""},
+  {"spaces of a cell stay", {"A", "B"}, {{" a ", 0}, {" b ", 0}}, 2, "A    B\n---  ---\n a    b \n", ""},
+  {"a % means nothing", {"%s", "%n"}, {{"%d", 2}, {"100 %%", 6}}, 2, "%s  %n\n--  ------\n%d  100 %%\n", ""},
+  {"a cell is NULL", {"A", "B"}, {{"1", 1}, {NULL, 0}}, 2, "", COMMAND_ERROR "with a cell that is NULL.\n"},
+  {"a formatted cell is NULL", {"A", "B"}, {{"1", 1}, {NULL, 4}}, 2, "", COMMAND_ERROR "with a cell that is NULL.\n"},
+  {"a cell was cut off", {"A", "B"}, {{"1", 2}, {"2", 1}}, 2, "", COMMAND_ERROR "with a cell that was cut off.\n"},
+  {"a cell is longer than the program says", {"A", "B"}, {{"%d", 1}, {"2", 1}}, 2, "", COMMAND_ERROR "with a cell that is longer than the given length.\n"},
+  {"snprintf() failed for a cell", {"A", "B"}, {{"1", -1}, {"2", 1}}, 2, "", COMMAND_ERROR "with a cell that couldn't be written as a text.\n"},
+  {"the first of three mistakes counts", {"A", "B"}, {{"1", 1}, {"2", -1}, {NULL, 0}, {"1", 5}, {"1", 1}}, 5, "", COMMAND_ERROR "with a cell that couldn't be written as a text.\n"},
+  {"a row of one cell", {"A", "B"}, {{"1", 1}, {"2", 1}, {"3", 1}}, 3, "", COMMAND_ERROR "with a row of 1 cell, and 2 columns.\n"},
+  {"a row of two cells", {"A", "B", "C"}, {{"1", 1}, {"2", 1}}, 2, "", COMMAND_ERROR "with a row of 2 cells, and 3 columns.\n"},
+  {"no columns", {NULL}, {{"1", 1}}, 1, "", COMMAND_ERROR "without a header.\n"},
+  {"the first name is NULL", {NULL, "B"}, {{"1", 1}}, 1, "", COMMAND_ERROR "without a header.\n"},
+  {"the header ends at the first NULL", {"A", NULL, "C"}, {{"1", 1}, {"2", 1}}, 2, "A\n-\n1\n2\n", ""},
 };
 
 /**
@@ -193,7 +186,7 @@ static void add_cells(struct console_table *table, const struct table_case *line
 static enum console_exit_code run_show(struct console *console, const struct console_input *input, void *context) {
   const struct table_case *const *line = context;
   (void)input;
-  struct console_table *table = console_table_create(console, (*line)->header, (*line)->column_count);
+  struct console_table *table = console_table_create(console, (*line)->header);
   add_cells(table, *line);
   console_table_print(table);
   console_table_destroy(&table);
@@ -242,10 +235,10 @@ static size_t check_tables(void) {
 static enum console_exit_code run_grow(struct console *console, const struct console_input *input, void *context) {
   (void)input;
   (void)context;
-  const char *const header[] = {"Photo", "Size"};
-  const char *const other_header[] = {"Other"};
-  struct console_table *table = console_table_create(console, header, 2);
-  struct console_table *other_table = console_table_create(console, other_header, 1);
+  const char *const header[] = {"Photo", "Size", NULL};
+  const char *const other_header[] = {"Other", NULL};
+  struct console_table *table = console_table_create(console, header);
+  struct console_table *other_table = console_table_create(console, other_header);
   console_table_add(table, "sea");
   console_table_add(other_table, "sea");
   console_table_print(table);
@@ -278,8 +271,8 @@ static enum console_exit_code run_copy(struct console *console, const struct con
   (void)context;
   char name[] = "Photo";
   char cell[] = "sea";
-  const char *header[] = {name, "Size"};
-  struct console_table *table = console_table_create(console, header, 2);
+  const char *header[] = {name, "Size", NULL};
+  struct console_table *table = console_table_create(console, header);
   console_table_add_formatted(table, cell, 3);
   console_table_add(table, "1");
   name[0] = 'X';
@@ -306,11 +299,11 @@ static enum console_exit_code run_copy(struct console *console, const struct con
 static enum console_exit_code run_keep(struct console *console, const struct console_input *input, void *context) {
   (void)input;
   (void)context;
-  const char *const header[] = {"A", "B"};
-  struct console_table *table = console_table_create(console, header, 2);
+  const char *const header[] = {"A", "B", NULL};
+  struct console_table *table = console_table_create(console, header);
   console_table_add(table, NULL);
   console_table_destroy(&table);
-  table = console_table_create(console, header, 2);
+  table = console_table_create(console, header);
   console_table_add(table, "1");
   console_table_destroy(&table);
   return CONSOLE_SUCCESS;
@@ -367,9 +360,9 @@ static size_t check_growing_table(void) {
  *   The number of checks that failed.
  */
 static size_t check_destroyed_pointer(void) {
-  const char *const header[] = {"A", "B"};
+  const char *const header[] = {"A", "B", NULL};
   struct console *console = create_photos_console();
-  struct console_table *table = console_table_create(console, header, 2);
+  struct console_table *table = console_table_create(console, header);
   bool was_there = (table != NULL);
   console_table_destroy(&table);
   console_destroy(&console);
@@ -399,13 +392,13 @@ static void use_no_table(void *context) {
  *   The number of checks that failed.
  */
 static size_t check_missing_tables(void) {
-  const char *const header[] = {"A", "B"};
+  const char *const header[] = {"A", "B", NULL};
   struct capture capture;
   struct console *console = create_program();
   start_capture(&capture, "console_table_create()", console);
-  const struct console_table *table = console_table_create(NULL, header, 2);
+  const struct console_table *table = console_table_create(NULL, header);
   size_t failures = unit_test_report("console_table_create()", "the console is NULL", table == NULL);
-  table = console_table_create(console, NULL, 2);
+  table = console_table_create(console, NULL);
   failures += unit_test_report("console_table_create()", "the header is NULL", table == NULL);
   const struct expected_run expected = {.error = "the program has a table without a header."};
   failures += check_run(&capture, keep_arguments, &expected, "the program reports the missing header");
@@ -423,11 +416,11 @@ static size_t check_missing_tables(void) {
  *   The number of checks that failed.
  */
 static size_t check_outside_command(void) {
-  const char *const header[] = {"A", "B"};
+  const char *const header[] = {"A", "B", NULL};
   struct capture capture;
   struct console *console = create_program();
   start_capture(&capture, SUBJECT, console);
-  struct console_table *table = console_table_create(console, header, 2);
+  struct console_table *table = console_table_create(console, header);
   console_table_add(table, "1");
   console_table_add(table, "2");
 

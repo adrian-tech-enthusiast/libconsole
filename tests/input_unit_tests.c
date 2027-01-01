@@ -750,13 +750,13 @@ static void describe_given_items(struct console_command *show) {
  *   The command.
  */
 static void describe_defaults(struct console_command *show) {
-  const char *const words[] = {"jpeg", "png"};
-  const char *const orders[] = {"name", "size"};
+  const char *const words[] = {"jpeg", "png", NULL};
+  const char *const orders[] = {"name", "size", NULL};
   console_add_number_option(show, &height_option, 0, 9);
   console_add_decimal_option(show, &shift_option, -1, 1);
   console_add_text_option(show, &title_option);
-  console_add_choice_option(show, &format_option, words, 2);
-  console_add_choice_argument(show, &order_argument, orders, 2);
+  console_add_choice_option(show, &format_option, words);
+  console_add_choice_argument(show, &order_argument, orders);
 }
 
 /**

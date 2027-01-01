@@ -4,7 +4,7 @@ What a program has to change for each new major version of libconsole, with the 
 
 ## From version 2 to version 3
 
-The compiler finds each of the places in the two tables. The type of a function says which kind of
+The compiler finds each of the places in the tables. The type of a function says which kind of
 answer it gives:
 
 | Version 2 | Version 3 |
@@ -58,6 +58,17 @@ static void describe(struct console_command *resize) {
   console_add_number_option(resize, &width, 1, 20000);
 }
 ```
+
+A list of words and the header of a table end with `NULL`, as `argv` does, and nobody counts them:
+
+| Version 2 | Version 3 |
+|---|---|
+| `formats[] = {"jpeg", "png"}` and `console_add_choice_option(resize, &format, formats, 2)` | `formats[] = {"jpeg", "png", NULL}` and `console_add_choice_option(resize, &format, formats)` |
+| `console_add_choice_argument(list, &order, orders, 2)` | `console_add_choice_argument(list, &order, orders)`, with `NULL` at the end of `orders` |
+| `header[] = {"Photo", "Size"}` and `console_table_create(console, header, 2)` | `header[] = {"Photo", "Size", NULL}` and `console_table_create(console, header)` |
+
+The compiler finds the count that is too much, and it doesn't find a `NULL` that is missing. So write
+the `NULL` first, and take the count out then.
 
 An old compiler only warns of a command's function that gives an `int`. Change it all the same.
 

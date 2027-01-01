@@ -402,11 +402,10 @@ void console_add_decimal_option(struct console_command *command, const struct co
  * @param const struct console_option *option
  *   The option.
  * @param const char *const *choices
- *   The words, choice_count of them, each one different and not empty. They are copied.
- * @param size_t choice_count
- *   The number of words, at least 1.
+ *   The words, at least one, each one different and not empty. The list ends with NULL, as
+ *   argv does. They are copied.
  */
-void console_add_choice_option(struct console_command *command, const struct console_option *option, const char *const *choices, size_t choice_count);
+void console_add_choice_option(struct console_command *command, const struct console_option *option, const char *const *choices);
 
 /**
  * Describe an argument, a value without a name in front of it: a text that isn't
@@ -430,11 +429,10 @@ void console_add_argument(struct console_command *command, const struct console_
  * @param const struct console_argument *argument
  *   The argument.
  * @param const char *const *choices
- *   The words, choice_count of them, each one different and not empty. They are copied.
- * @param size_t choice_count
- *   The number of words, at least 1.
+ *   The words, at least one, each one different and not empty. The list ends with NULL, as
+ *   argv does. They are copied.
  */
-void console_add_choice_argument(struct console_command *command, const struct console_argument *argument, const char *const *choices, size_t choice_count);
+void console_add_choice_argument(struct console_command *command, const struct console_argument *argument, const char *const *choices);
 
 /**
  * Read the command line, and run the command it asks for.
@@ -725,16 +723,15 @@ void console_print_formatted(struct console *console, const char *text, int leng
  * @param struct console *console
  *   The console, which has to outlive the table.
  * @param const char *const *header
- *   The names of the columns, column_count of them. They are copied.
- * @param size_t column_count
- *   The number of columns, at least 1.
+ *   The names of the columns, at least one. The list ends with NULL, as argv does. They are
+ *   copied.
  *
  * @return struct console_table*
  *   The table, which console_table_destroy() frees; NULL when something is missing
  *   or there is no memory left. The error is printed, and console_run() ends in
  *   CONSOLE_FAILURE.
  */
-struct console_table* console_table_create(struct console *console, const char *const *header, size_t column_count);
+struct console_table* console_table_create(struct console *console, const char *const *header);
 
 /**
  * Add the next cell. The cells fill one row after another, from left to right.
