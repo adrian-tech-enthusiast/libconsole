@@ -348,6 +348,16 @@ static const struct mistake_case mistake_cases[] = {
     "the command 'resize': 'photo' is described twice.",
   },
   {
+    "an argument named as an option",
+    {{.kind = ADD_FLAG, .name = "fast", .text = "a flag"}, {.kind = ADD_ARGUMENT, .name = "fast", .text = "a text"}},
+    "the command 'resize': 'fast' is described twice.",
+  },
+  {
+    "two options with one name",
+    {{.kind = ADD_NUMBER, .name = "size", .value = "n", .text = "a number", .maximum = 9}, {.kind = ADD_TEXT, .name = "size", .value = "text", .text = "a text"}},
+    "the command 'resize': 'size' is described twice.",
+  },
+  {
     "an option without a description",
     {{.kind = ADD_FLAG, .name = "fast"}},
     "the command 'resize': 'fast' has an empty text.",
@@ -1113,7 +1123,8 @@ static size_t check_missing_description(size_t kind) {
 }
 
 /**
- * Compare the format that a command gets with "png".
+ * Compare the format that a command gets with "png". It asks with a description of its own,
+ * because the one of the program has changed.
  *
  * @param struct console *console
  *   The console.
@@ -1128,7 +1139,8 @@ static size_t check_missing_description(size_t kind) {
 static enum console_exit_code compare_format(struct console *console, const struct console_input *input, void *context) {
   bool *is_same = context;
   (void)console;
-  const char *format = console_input_text(input, "format");
+  const struct console_option format_option = {.name = "format"};
+  const char *format = console_input_text(input, &format_option);
   *is_same = (strcmp(format, "png") == 0);
   return CONSOLE_SUCCESS;
 }

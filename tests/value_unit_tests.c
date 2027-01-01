@@ -288,6 +288,26 @@ static const struct language_case language_cases[] = {
 };
 
 /**
+ * The option of a command that reads a whole number.
+ */
+static const struct console_option number_option = {
+  .name = "value",
+  .value_name = "n",
+  .description = "a number",
+  .use = CONSOLE_REQUIRED,
+};
+
+/**
+ * The option of a command that reads a decimal number.
+ */
+static const struct console_option decimal_option = {
+  .name = "value",
+  .value_name = "x",
+  .description = "a number",
+  .use = CONSOLE_REQUIRED,
+};
+
+/**
  * Keep the number that the command gets.
  *
  * @param struct console *console
@@ -304,7 +324,7 @@ static enum console_exit_code see_number(struct console *console, const struct c
   struct seen_number *seen = context;
   (void)console;
   seen->run_count++;
-  seen->number = console_input_number(input, "value");
+  seen->number = console_input_number(input, &number_option);
   return CONSOLE_SUCCESS;
 }
 
@@ -325,7 +345,7 @@ static enum console_exit_code see_decimal(struct console *console, const struct 
   struct seen_number *seen = context;
   (void)console;
   seen->run_count++;
-  seen->decimal = console_input_decimal(input, "value");
+  seen->decimal = console_input_decimal(input, &decimal_option);
   return CONSOLE_SUCCESS;
 }
 
@@ -374,7 +394,7 @@ static size_t check_number(const struct number_case *line) {
   struct console *console = create_photos_console();
   start_capture(&capture, SUBJECT, console);
   struct console_command *command = console_add_command(console, "read", "reads a number", see_number, &seen);
-  console_add_number_option(command, &(struct console_option){.name = "value", .value_name = "n", .description = "a number", .use = CONSOLE_REQUIRED}, line->minimum, line->maximum);
+  console_add_number_option(command, &number_option, line->minimum, line->maximum);
   bool is_ended_right = run_value(&capture, line->text, line->need, "photos read --value <n> [options]");
   end_capture(&capture);
   size_t expected_run_count = (line->need[0] == '\0') ? 1 : 0;
@@ -402,7 +422,7 @@ static size_t check_decimal(const struct decimal_case *line, const char *languag
   struct console *console = create_photos_console();
   start_capture(&capture, SUBJECT, console);
   struct console_command *command = console_add_command(console, "read", "reads a number", see_decimal, &seen);
-  console_add_decimal_option(command, &(struct console_option){.name = "value", .value_name = "x", .description = "a number", .use = CONSOLE_REQUIRED}, line->minimum, line->maximum);
+  console_add_decimal_option(command, &decimal_option, line->minimum, line->maximum);
   bool is_ended_right = run_value(&capture, line->text, line->need, "photos read --value <x> [options]");
   end_capture(&capture);
   size_t expected_run_count = (line->need[0] == '\0') ? 1 : 0;
