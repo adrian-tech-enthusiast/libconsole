@@ -22,7 +22,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
-#include <strutils.h>
+#include <utf8.h>
 #include "console_fields.h"
 #include "output.h"
 
@@ -30,7 +30,7 @@
 void console_internal_set_streams(struct console *console, FILE *output, FILE *error_output) {
   console->output = output;
   console->error_output = error_output;
-  console->screen.stream.stream = error_output;
+  console->screen.stream = error_output;
 }
 
 /** {@inheritdoc} */
@@ -42,7 +42,7 @@ bool console_internal_can_print(const struct console *console) {
 void console_internal_write_text(FILE *stream, const char *text, size_t length) {
   size_t place = 0;
   while (place < length) {
-    size_t control_length = st_control_length(&text[place]);
+    size_t control_length = utf8_measure_control(&text[place]);
     fputc((control_length > 0) ? ' ' : text[place], stream);
     place += (control_length > 0) ? control_length : 1;
   }

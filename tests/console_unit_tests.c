@@ -115,7 +115,7 @@ static size_t check_streams(void) {
   }
   bool are_streams_right = console->output == stdout && console->error_output == stderr;
   size_t failures = unit_test_report(SUBJECT, "it writes to stdout and stderr", are_streams_right);
-  bool is_screen_right = console->screen.stream.stream == stderr && !console->screen.is_on;
+  bool is_screen_right = console->screen.stream == stderr && !console->screen.is_on;
   failures += unit_test_report(SUBJECT, "it shows messages on stderr, and only during a run", is_screen_right);
   console_destroy(&console);
   return failures;

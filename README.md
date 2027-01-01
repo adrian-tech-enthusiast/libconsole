@@ -64,16 +64,17 @@ compiler can leave it out. These libraries come first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.3.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.3.0) or later | gives the memory, and lets your program replace where it comes from |
-| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [5.8.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v5.8.0) or later | copies, compares and cuts the texts, and reads and writes the numbers |
-| [liblogger](https://github.com/adrian-tech-enthusiast/liblogger#installation) | [2.2.0](https://github.com/adrian-tech-enthusiast/liblogger/releases/tag/v2.2.0) or later | takes the messages of your program and of its libraries |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.0.0) or later | gives the memory, and lets your program replace where it comes from |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [6.1.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v6.1.0) or later | copies, compares and cuts the texts, and reads and writes the numbers |
+| [liblogger](https://github.com/adrian-tech-enthusiast/liblogger#installation) | [3.0.0](https://github.com/adrian-tech-enthusiast/liblogger/releases/tag/v3.0.0) or later | takes the messages of your program and of its libraries |
 
-The build also needs this one, which is only a header. `.github/build.sh` fetches it. A program
-that uses libconsole doesn't need it:
+The build also needs these two, which are only headers. `.github/build.sh` fetches them. A program
+that uses libconsole doesn't need them:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.9.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.9.0) or later | compares sizes, and tells whether a number is between its limits |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.0.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.0.0) or later | compares sizes, and tells whether a number is between its limits |
+| [libutf8](https://github.com/adrian-tech-enthusiast/libutf8#installation) | [1.0.1](https://github.com/adrian-tech-enthusiast/libutf8/releases/tag/v1.0.1) or later | counts the characters of a cell, and finds the control characters |
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest), and
 `.github/build.sh` fetches it.
@@ -272,9 +273,10 @@ your command calls. While a command runs, `console_run()` shows the messages on 
 - When stdout and stderr go into one file, as with `> both.txt 2>&1`, the messages can stand before
   the results: C writes the results into a file in large pieces, and the messages at once. On a
   screen, both come in the order in which they were written.
-- For a log file, add the file to liblogger yourself, with `logger_add_destination()`. It gets the
+- For a log file, add the file to liblogger yourself, with `logger_add_stream()`. It gets the
   messages that you choose there, whatever the user writes.
-- Don't add stderr to liblogger yourself: each message of a command would stand there twice.
+- When you add stderr to liblogger yourself, it shows what you chose, and `--quiet` and `--verbose`
+  change nothing.
 - Seven destinations of your own are the most. With eight, there is no place for the messages, and
   the command doesn't start.
 - A command that starts threads waits for them before it returns, and before it runs another
@@ -325,7 +327,7 @@ sea.jpeg   2.1 MB
 | Exit code | When |
 |---|---|
 | 0, `CONSOLE_SUCCESS` | the command did its work, or the help or the version was printed |
-| 1, `CONSOLE_FAILURE` | the command failed or printed a text that was cut off, the description has a mistake, there is no memory left, liblogger can't take the messages, or stdout can't be written |
+| 1, `CONSOLE_FAILURE` | the command failed or printed a text that is `NULL` or can't be written, the description has a mistake, there is no memory left, liblogger can't take the messages, or stdout can't be written |
 | 2, `CONSOLE_INVALID` | the command line was refused, by the library or by the command |
 
 A command returns `CONSOLE_INVALID` when only it can tell that the values are wrong, such as two
@@ -393,8 +395,6 @@ for the library itself. The structs of a console and of a command stand in `cons
 | File | What it does |
 |---|---|
 | **For all of them** | |
-| `list.c` | has a list of pointers that grows |
-| `texts.c` | counts the texts of a list that ends with `NULL` |
 | `output.c` | writes to the two streams: how an error looks, and how a text stays on its line |
 | `mistake.c` | says what the program did wrong: keeps the first mistake of its description, or reports the one of a command that runs |
 | `library_options.c` | has the library's own options in one table: `--help`, `--quiet`, `--verbose` and `--version` |

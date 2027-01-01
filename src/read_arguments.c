@@ -21,7 +21,7 @@
 
 #include <stdbool.h>
 #include <string.h>
-#include <strutils.h>
+#include <str.h>
 #include "closest.h"
 #include "command.h"
 #include "console_fields.h"
@@ -142,9 +142,9 @@ static bool add_value(struct console_parser *parser, const struct console_item *
  *   The argument; NULL when the command takes no more.
  */
 static const struct console_item* find_next_argument(const struct console_parser *parser) {
-  const struct console_list *items = &parser->command->items;
-  for (size_t i = parser->next_item; i < items->count; i++) {
-    const struct console_item *item = items->elements[i];
+  const struct console_command *command = parser->command;
+  for (size_t i = parser->next_item; i < command->items.count; i++) {
+    const struct console_item *item = console_internal_get_item(command, i);
     if (item->role == CONSOLE_ROLE_ARGUMENT) {
       return item;
     }
@@ -225,7 +225,7 @@ static const char* take_value_text(struct console_parser *parser, const char *te
   const char *next_text = parser->arguments[parser->position];
 
   // The next option isn't a value: the value was forgotten.
-  if (st_text_after(next_text, "--") != NULL) {
+  if (str_text_after(next_text, "--") != NULL) {
     return NULL;
   }
   parser->position++;

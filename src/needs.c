@@ -66,7 +66,8 @@ static bool connect_need(const struct console_command *command, struct console_i
  */
 static bool connect_command(const struct console_command *command) {
   for (size_t i = 0; i < command->items.count; i++) {
-    if (!connect_need(command, command->items.elements[i])) {
+    struct console_item *item = console_internal_get_item(command, i);
+    if (!connect_need(command, item)) {
       return false;
     }
   }
@@ -74,12 +75,12 @@ static bool connect_command(const struct console_command *command) {
 }
 
 /** {@inheritdoc} */
-void console_internal_connect_needs(struct console *console) {
+void console_internal_connect_needs(const struct console *console) {
   if (console->mistake[0] != '\0') {
     return;
   }
   for (size_t i = 0; i < console->commands.count; i++) {
-    const struct console_command *command = console->commands.elements[i];
+    const struct console_command *command = console_internal_get_command(console, i);
     if (!connect_command(command)) {
       return;
     }

@@ -141,7 +141,7 @@ struct expected_run {
 /**
  * Add a text at the end of another one. What has no room is left out.
  *
- * st_buffer_append() would ask for memory, and the sample program calls this function while
+ * str_buffer_append() would ask for memory, and the sample program calls this function while
  * the tests count the requests. It also cuts between any two bytes, which the checks of a cut
  * mistake need.
  *

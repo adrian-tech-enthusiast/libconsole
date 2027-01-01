@@ -1,6 +1,8 @@
 # The libraries this one needs, in dependency order: name, tag, and public or private.
-libnum v1.9.0 public
-liballocator v3.3.0 public
-libstr v5.8.0 public
-liblogger v2.2.0 public
+# libnum and libutf8 are only headers, so a program needs nothing of them.
+libnum v2.0.0 public
+libutf8 v1.0.1 public
+liballocator v4.0.0 public
+libstr v6.1.0 public
+liblogger v3.0.0 public
 libtest v4.0.0 public tests

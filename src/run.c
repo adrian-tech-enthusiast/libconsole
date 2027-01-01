@@ -22,7 +22,6 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
-#include <strutils.h>
 #include "closest.h"
 #include "command.h"
 #include "console_fields.h"
@@ -91,7 +90,8 @@ static enum console_exit_code refuse_command(const struct console *console, cons
  */
 static bool is_command_option(const struct console *console, const char *text, size_t length) {
   for (size_t i = 0; i < console->commands.count; i++) {
-    if (console_internal_find_option(console->commands.elements[i], text, length) != NULL) {
+    const struct console_command *command = console_internal_get_command(console, i);
+    if (console_internal_find_option(command, text, length) != NULL) {
       return true;
     }
   }

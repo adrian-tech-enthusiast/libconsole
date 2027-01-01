@@ -22,8 +22,10 @@
 #include <stdio.h>
 #include <string.h>
 #include <logger.h>
+#include <logger_rule_exceptions.h>
 #include <test.h>
 #include "../src/console_fields.h"
+#include "../src/output.h"
 #include "capture.h"
 #include "messages_unit_tests.h"
 #include "sample_program.h"
@@ -91,6 +93,13 @@ struct message_record {
    * @var size_t talk_count.
    */
   size_t talk_count;
+
+  /**
+   * The console whose command "outer" runs; NULL for its own.
+   *
+   * @var struct console *inner_console.
+   */
+  struct console *inner_console;
 
   /**
    * What the command "outer" runs after "photos", up to three words; NULL for one
@@ -264,9 +273,7 @@ static enum console_exit_code run_talk(struct console *console, const struct con
   (void)input;
   record->talk_count++;
   for (int level = LOGGER_EMERGENCY; level <= LOGGER_DEBUG; level++) {
-    char text[WORD_SIZE];
-    int length = snprintf(text, sizeof(text), "message %d", level);
-    logger_log_formatted((enum logger_level)level, "talk", text, length);
+    logger_log_text((enum logger_level)level, "talk", "message %d", level);
   }
   console_print(console, "done.");
   return CONSOLE_SUCCESS;
@@ -328,8 +335,9 @@ static enum console_exit_code run_outer(struct console *console, const struct co
     argv[argc] = words[i];
     argc++;
   }
+  struct console *inner_console = (record->inner_console != NULL) ? record->inner_console : console;
   send_outer_messages();
-  record->inner_exit_code = console_run(console, argc, argv);
+  record->inner_exit_code = console_run(inner_console, argc, argv);
   send_outer_messages();
   return CONSOLE_SUCCESS;
 }
@@ -362,13 +370,13 @@ static struct console* create_program(struct message_record *record) {
  * @param void *context
  *   A struct level_counter.
  *
- * @return int
- *   0: the message is taken.
+ * @return bool
+ *   true: the message is taken.
  */
-static int count_message(const struct logger_message *message, void *context) {
+static bool count_message(const struct logger_message *message, void *context) {
   struct level_counter *counter = context;
   counter->counts[message->level]++;
-  return 0;
+  return true;
 }
 
 /**
@@ -413,8 +421,8 @@ static size_t add_destinations(struct logger_destination *destinations, size_t c
     destinations[i].write_message = count_message;
     destinations[i].context = counter;
     destinations[i].lowest_level = LOGGER_DEBUG;
-    int status = logger_add_destination(&destinations[i]);
-    added_count += (status == 0);
+    enum logger_status status = logger_add_destination(&destinations[i]);
+    added_count += (status == LOGGER_OK);
   }
   return added_count;
 }
@@ -433,8 +441,8 @@ static size_t add_destinations(struct logger_destination *destinations, size_t c
 static size_t remove_destinations(const struct logger_destination *destinations, size_t count) {
   size_t removed_count = 0;
   for (size_t i = 0; i < count; i++) {
-    int status = logger_remove_destination(&destinations[i]);
-    removed_count += (status == 0);
+    enum logger_status status = logger_remove_destination(&destinations[i]);
+    removed_count += (status == LOGGER_OK);
   }
   return removed_count;
 }
@@ -577,19 +585,52 @@ static size_t check_outside_command(void) {
 }
 
 /**
- * Check that a screen which shows nothing can be turned off again.
+ * Check a program that gave its error stream to the logger itself. It shows every level there,
+ * and the run adds nothing: no message comes twice, and --quiet changes nothing.
  *
  * @return size_t
  *   The number of checks that failed.
  */
-static size_t check_screen_off(void) {
-  struct console *console = create_photos_console();
-  if (console == NULL) {
-    return unit_test_report("console_internal_screen_set()", "a console for the screen", false);
-  }
-  bool is_set = console_internal_screen_set(&console->screen, false, LOGGER_NOTICE);
-  console_destroy(&console);
-  return unit_test_report("console_internal_screen_set()", "a screen that is off is turned off", is_set);
+static size_t check_own_stream(void) {
+  const char *const quiet_arguments[] = {"talk", "--quiet", NULL};
+  const struct expected_run verbose_run = {.results = "done.\n", .errors = VERBOSE_LINES};
+  const struct expected_run silent_run = {.results = "done.\n", .errors = QUIET_LINES};
+  struct message_record record = {0};
+  struct capture capture;
+  struct console *console = create_program(&record);
+  start_capture(&capture, SUBJECT, console);
+  enum logger_status added_status = logger_add_stream(console->error_output, LOGGER_DEBUG, LOGGER_SHORT);
+  size_t failures = check_run(&capture, quiet_arguments, &verbose_run, "the program shows the messages on stderr itself: each comes once");
+  enum logger_status removed_status = logger_remove_stream(console->error_output);
+  failures += unit_test_report(SUBJECT, "the stream of the program is still there after the run", added_status == LOGGER_OK && removed_status == LOGGER_OK);
+  failures += check_run(&capture, quiet_arguments, &silent_run, "without it, --quiet counts again");
+  failures += check_empty_logger("a program that shows the messages itself");
+  end_capture(&capture);
+  return failures;
+}
+
+/**
+ * Check a command that runs a command of another console, on the same stream. No message comes
+ * twice, and the first command line decides which are shown, also after the inner run.
+ *
+ * @return size_t
+ *   The number of checks that failed.
+ */
+static size_t check_two_consoles(void) {
+  const char *const arguments[] = {"outer", "--verbose", NULL};
+  const struct expected_run expected = {.results = "done.\n", .errors = OUTER_VERBOSE VERBOSE_LINES OUTER_VERBOSE};
+  struct message_record record = {.inner_words = {"talk", "--quiet", NULL}, .inner_exit_code = -1};
+  struct capture capture;
+  struct console *console = create_program(&record);
+  record.inner_console = create_program(&record);
+  start_capture(&capture, SUBJECT, console);
+  console_internal_set_streams(record.inner_console, console->output, console->error_output);
+  size_t failures = check_run(&capture, arguments, &expected, "a command of another console: each message comes once");
+  failures += unit_test_report(SUBJECT, "the command of the other console ran", record.talk_count == 1 && record.inner_exit_code == CONSOLE_SUCCESS);
+  failures += check_empty_logger("two consoles");
+  end_capture(&capture);
+  console_destroy(&record.inner_console);
+  return failures;
 }
 
 /**
@@ -653,10 +694,10 @@ static size_t check_last_place(void) {
  * @param void *context
  *   A struct running_destination.
  *
- * @return int
- *   0.
+ * @return bool
+ *   true: the message is taken.
  */
-static int run_at_first_message(const struct logger_message *message, void *context) {
+static bool run_at_first_message(const struct logger_message *message, void *context) {
   struct running_destination *destination = context;
   (void)message;
   if (destination->run_count == 0) {
@@ -667,7 +708,7 @@ static int run_at_first_message(const struct logger_message *message, void *cont
     destination->run_count++;
     destination->exit_code = console_run(destination->console, 3, argv);
   }
-  return 0;
+  return true;
 }
 
 /**
@@ -685,10 +726,11 @@ static size_t check_run_in_destination(void) {
   start_capture(&capture, SUBJECT, console);
   struct running_destination running = {.console = console, .exit_code = -1};
   struct logger_destination destination = {.write_message = run_at_first_message, .context = &running, .lowest_level = LOGGER_DEBUG};
-  int status = logger_add_destination(&destination);
+  enum logger_status added_status = logger_add_destination(&destination);
   size_t failures = check_run(&capture, talk_arguments, &expected, "a command goes on after a destination tried to run one");
-  status += logger_remove_destination(&destination);
-  bool is_refused = status == 0 && running.exit_code == CONSOLE_FAILURE && record.talk_count == 1;
+  enum logger_status removed_status = logger_remove_destination(&destination);
+  failures += unit_test_report(SUBJECT, "the logger takes the destination, and gives it back", added_status == LOGGER_OK && removed_status == LOGGER_OK);
+  bool is_refused = running.exit_code == CONSOLE_FAILURE && record.talk_count == 1;
   failures += unit_test_report(SUBJECT, "a destination can't run a command", is_refused);
   failures += check_empty_logger("a destination that tried to run a command");
   end_capture(&capture);
@@ -703,7 +745,8 @@ size_t run_messages_unit_tests(void) {
   }
   failures += check_idle_runs();
   failures += check_outside_command();
-  failures += check_screen_off();
+  failures += check_own_stream();
+  failures += check_two_consoles();
   failures += check_full_logger();
   failures += check_last_place();
   failures += check_run_in_destination();

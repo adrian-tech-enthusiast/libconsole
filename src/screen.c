@@ -19,27 +19,45 @@
  */
 
 #include <stdbool.h>
-#include <stdio.h>
+#include <logger.h>
 #include "screen.h"
 
-/** {@inheritdoc} */
-void console_internal_screen_init(struct console_screen *screen) {
-  screen->stream = (struct logger_stream){.stream = stderr, .form = LOGGER_SHORT, .write_time = NULL};
-  screen->destination = logger_stream_destination(&screen->stream, LOGGER_NOTICE);
-  screen->is_on = false;
-}
-
-/** {@inheritdoc} */
-bool console_internal_screen_set(struct console_screen *screen, bool is_on, enum logger_level lowest_level) {
-  // The logger reads the destination as long as it has it, so it can't change then.
-  if (screen->is_on && logger_remove_destination(&screen->destination) != 0) {
+/**
+ * Take a screen off the logger.
+ *
+ * @param struct console_screen *screen
+ *   The screen.
+ *
+ * @return bool
+ *   true when it is off. false when a destination of the logger runs this, and it stays on.
+ */
+static bool turn_off(struct console_screen *screen) {
+  if (screen->is_on && logger_remove_stream(screen->stream) != LOGGER_OK) {
     return false;
   }
   screen->is_on = false;
-  screen->destination.lowest_level = lowest_level;
-  if (!is_on) {
-    return true;
+  return true;
+}
+
+/** {@inheritdoc} */
+bool console_internal_screen_show(struct console_screen *screen, enum logger_level lowest_level) {
+  if (!turn_off(screen)) {
+    return false;
   }
-  screen->is_on = (logger_add_destination(&screen->destination) == 0);
-  return screen->is_on;
+  enum logger_status status = logger_add_stream(screen->stream, lowest_level, LOGGER_SHORT);
+  screen->is_on = (status == LOGGER_OK);
+  screen->lowest_level = lowest_level;
+  return status == LOGGER_OK || status == LOGGER_ADDED_ALREADY;
+}
+
+/** {@inheritdoc} */
+void console_internal_screen_restore(struct console_screen *screen, const struct console_screen *earlier_screen) {
+  if (!turn_off(screen)) {
+    return;
+  }
+  screen->lowest_level = earlier_screen->lowest_level;
+  if (earlier_screen->is_on) {
+    enum logger_status status = logger_add_stream(screen->stream, screen->lowest_level, LOGGER_SHORT);
+    screen->is_on = (status == LOGGER_OK);
+  }
 }

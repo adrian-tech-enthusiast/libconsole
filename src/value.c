@@ -24,7 +24,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <num.h>
-#include <strutils.h>
+#include <str.h>
 #include "output.h"
 #include "value.h"
 
@@ -41,21 +41,22 @@
 /**
  * Give the status of a value for what libstr found in its text.
  *
- * @param enum st_number_status status
+ * @param enum str_status status
  *   What libstr found.
  *
  * @return enum console_value_status
  *   The status of the value. The limits of the item aren't looked at yet.
  */
-static enum console_value_status find_status(enum st_number_status status) {
+static enum console_value_status find_status(enum str_status status) {
   switch (status) {
-    case ST_NUMBER_READ:
+    case STR_OK:
       return CONSOLE_VALUE_READ;
-    case ST_NUMBER_TOO_LARGE:
+    case STR_TOO_LARGE:
       return CONSOLE_VALUE_OUT_OF_RANGE;
-    case ST_NUMBER_NO_MEMORY:
+    case STR_NO_MEMORY:
       return CONSOLE_VALUE_NO_MEMORY;
-    case ST_NUMBER_WRONG:
+    case STR_WRONG_FORM:
+    case STR_BAD_ARGUMENT:
     default:
       return CONSOLE_VALUE_WRONG;
   }
@@ -77,7 +78,7 @@ static enum console_value_status find_status(enum st_number_status status) {
 static enum console_value_status read_number(const struct console_item *item, const char *text, size_t *number_out) {
   size_t length = strlen(text);
   size_t result = 0;
-  enum st_number_status number_status = st_parse_size(text, length, &result);
+  enum str_status number_status = str_parse_size(text, length, &result);
   enum console_value_status status = find_status(number_status);
   if (status != CONSOLE_VALUE_READ) {
     return status;
@@ -105,7 +106,7 @@ static bool is_written_as_0(const char *text) {
 /**
  * Read a decimal number, and check it.
  *
- * st_parse_double() also takes a plus sign and ".5", so the first character is
+ * str_parse_double() also takes a plus sign and ".5", so the first character is
  * checked here. And it gives 0 for a number that is too small for a double, such as
  * "1e-400": somebody who writes that doesn't mean 0.
  *
@@ -125,7 +126,7 @@ static enum console_value_status read_decimal(const struct console_item *item, c
   if (strspn(&text[sign_length], DIGITS) == 0) {
     return CONSOLE_VALUE_WRONG;
   }
-  enum st_number_status number_status = st_parse_double(text, number_out);
+  enum str_status number_status = str_parse_double(text, number_out);
   enum console_value_status status = find_status(number_status);
   if (status != CONSOLE_VALUE_READ) {
     return status;
@@ -150,7 +151,7 @@ static enum console_value_status read_decimal(const struct console_item *item, c
  */
 static bool is_choice(const struct console_item *item, const char *text) {
   const char *const *choices = (const char *const *)item->choices;
-  return st_find_text(text, choices, item->choice_count) < item->choice_count;
+  return str_has_text(text, choices, NULL, item->choice_count);
 }
 
 /**
@@ -195,11 +196,10 @@ static void write_whole_number(size_t number, char *text_out) {
  * @param double number
  *   The number.
  * @param char *text_out
- *   Receives it; ST_DOUBLE_TEXT_SIZE bytes fit.
+ *   Receives it; STR_DOUBLE_TEXT_SIZE bytes fit.
  */
 static void write_decimal_number(double number, char *text_out) {
-  // It refuses only a text without this room.
-  (void)st_write_short_double(number, text_out, ST_DOUBLE_TEXT_SIZE);
+  str_write_short_double(number, text_out);
 }
 
 /**
@@ -238,8 +238,8 @@ static void describe_number(FILE *stream, const struct console_item *item, enum 
  *   Why a value was refused; CONSOLE_VALUE_READ when none was.
  */
 static void describe_decimal(FILE *stream, const struct console_item *item, enum console_value_status status) {
-  char minimum[ST_DOUBLE_TEXT_SIZE];
-  char maximum[ST_DOUBLE_TEXT_SIZE];
+  char minimum[STR_DOUBLE_TEXT_SIZE];
+  char maximum[STR_DOUBLE_TEXT_SIZE];
   write_decimal_number(item->minimum_decimal, minimum);
   write_decimal_number(item->maximum_decimal, maximum);
 

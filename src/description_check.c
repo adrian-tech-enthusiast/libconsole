@@ -22,7 +22,7 @@
 #include <math.h>
 #include <stdbool.h>
 #include <string.h>
-#include <strutils.h>
+#include <str.h>
 #include "command.h"
 #include "console_fields.h"
 #include "description_check.h"
@@ -120,7 +120,7 @@ static bool is_described(const struct console_command *command, const char *name
 static const struct console_item* find_last_argument(const struct console_command *command) {
   const struct console_item *last_argument = NULL;
   for (size_t i = 0; i < command->items.count; i++) {
-    const struct console_item *item = command->items.elements[i];
+    const struct console_item *item = console_internal_get_item(command, i);
     if (item->role == CONSOLE_ROLE_ARGUMENT) {
       last_argument = item;
     }
@@ -174,7 +174,7 @@ static bool are_choices(const struct console_item_description *description) {
   }
   for (size_t i = 0; i < description->choice_count; i++) {
     const char *choice = description->choices[i];
-    if (st_is_empty(choice) || st_find_text(choice, description->choices, i) < i) {
+    if (str_is_empty(choice) || str_has_text(choice, description->choices, NULL, i)) {
       return false;
     }
   }
@@ -226,10 +226,10 @@ static bool has_value_name(const struct console_item_description *description) {
  *   true when it has; otherwise false.
  */
 static bool has_texts(const struct console_item_description *description) {
-  if (st_is_empty(description->text)) {
+  if (str_is_empty(description->text)) {
     return false;
   }
-  return !has_value_name(description) || !st_is_empty(description->value_name);
+  return !has_value_name(description) || !str_is_empty(description->value_name);
 }
 
 /**
@@ -415,7 +415,7 @@ static const char* find_command_mistake(const struct console *console, const cha
   if (console_internal_find_command(console, name) != NULL) {
     return "is described twice.";
   }
-  if (st_is_empty(description)) {
+  if (str_is_empty(description)) {
     return TEXT_IS_EMPTY;
   }
   return (run == NULL) ? "has no function to run." : NULL;

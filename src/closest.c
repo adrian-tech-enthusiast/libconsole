@@ -20,7 +20,7 @@
 
 #include <string.h>
 #include <num.h>
-#include <strutils.h>
+#include <str.h>
 #include "closest.h"
 #include "command.h"
 #include "console_fields.h"
@@ -44,7 +44,7 @@ void console_internal_closest_start(struct console_closest *closest, const char 
 void console_internal_closest_compare(struct console_closest *closest, const char *name) {
   // A longer name is refused when it is described, so the counts have room for each one.
   size_t counts[CONSOLE_MAX_NAME_LENGTH + 1];
-  size_t change_count = st_count_edits(closest->text, closest->length, name, counts, CONSOLE_MAX_NAME_LENGTH + 1);
+  size_t change_count = str_count_edits(closest->text, closest->length, name, counts, CONSOLE_MAX_NAME_LENGTH + 1);
   if (change_count < closest->change_limit) {
     closest->name = name;
     closest->change_limit = change_count;
@@ -56,7 +56,7 @@ const char* console_internal_find_closest_command(const struct console *console,
   struct console_closest closest;
   console_internal_closest_start(&closest, name, length);
   for (size_t i = 0; i < console->commands.count; i++) {
-    const struct console_command *command = console->commands.elements[i];
+    const struct console_command *command = console_internal_get_command(console, i);
     console_internal_closest_compare(&closest, command->name);
   }
   console_internal_closest_compare(&closest, CONSOLE_HELP_NAME);
@@ -68,7 +68,7 @@ const char* console_internal_find_closest_option(const struct console_command *c
   struct console_closest closest;
   console_internal_closest_start(&closest, text, length);
   for (size_t i = 0; i < command->items.count; i++) {
-    const struct console_item *item = command->items.elements[i];
+    const struct console_item *item = console_internal_get_item(command, i);
     if (item->role == CONSOLE_ROLE_OPTION) {
       console_internal_closest_compare(&closest, item->name);
     }

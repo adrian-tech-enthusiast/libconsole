@@ -28,9 +28,9 @@
  * after it, so this waits for the run, when everything is described. A need that is wrong
  * is kept as the mistake of the description, unless there is one already.
  *
- * @param struct console *console
+ * @param const struct console *console
  *   The console.
  */
-void console_internal_connect_needs(struct console *console);
+void console_internal_connect_needs(const struct console *console);
 
 #endif // NEEDS_H

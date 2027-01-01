@@ -19,7 +19,7 @@
  */
 
 #include <stdbool.h>
-#include <strutils.h>
+#include <str.h>
 #include "console_fields.h"
 #include "library_options.h"
 
@@ -61,12 +61,12 @@ const struct console_library_option* console_internal_get_library_options(void) 
 
 /** {@inheritdoc} */
 const struct console_library_option* console_internal_find_library_option(const char *text, size_t length) {
-  const char *name = st_text_after(text, "--");
+  const char *name = str_text_after(text, "--");
   if (name == NULL) {
     return NULL;
   }
   for (size_t i = 0; i < CONSOLE_LIBRARY_OPTION_COUNT; i++) {
-    if (st_is_same_text(name, length - 2, library_options[i].name)) {
+    if (str_is_same_text(name, length - 2, library_options[i].name)) {
       return &library_options[i];
     }
   }

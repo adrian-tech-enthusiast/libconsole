@@ -34,8 +34,8 @@
  * logger_log(), and console_run() shows them on stderr while a command runs. So those of
  * every library that the command uses are shown too.
  *
- * A program has one console. A command that runs a command of another console shows
- * each message twice.
+ * A program has one console. When a command runs a command of another one, the messages
+ * are shown as the first command line asks for.
  *
  * README.md says what the library takes from each of these, and what it doesn't:
  *
@@ -461,10 +461,12 @@ void console_add_choice_argument(struct console_command *command, const struct c
  * one counts. A line that this function prints by itself is an error, and is shown
  * under --quiet too.
  *
- * To show them, this function adds a destination to the logger, and removes it when
- * the command returns. So no other thread may use the logger at those two moments:
+ * To show them, this function adds stderr to the logger, and removes it when the command
+ * returns. When the program has added stderr itself, it stays as the program wants it, and
+ * --quiet and --verbose change nothing. No other thread may use the logger at those two moments:
  * a command waits for its threads before it returns, and also before it runs another
- * command. And the function of a destination can't call this one: the logger lets it add none.
+ * command. And the function of a destination can't call this one: the logger lets it add
+ * nothing.
  *
  * A command that runs can't describe anything: that comes before. Every function
  * that describes then changes nothing and prints an error, and the run ends in
