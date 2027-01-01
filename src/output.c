@@ -19,6 +19,7 @@
  *   line.
  */
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 #include <strutils.h>
@@ -33,7 +34,7 @@ void console_internal_set_streams(struct console *console, FILE *output, FILE *e
 }
 
 /** {@inheritdoc} */
-int console_internal_can_print(const struct console *console) {
+bool console_internal_can_print(const struct console *console) {
   return ferror(console->output) == 0;
 }
 

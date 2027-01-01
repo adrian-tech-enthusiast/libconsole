@@ -21,13 +21,15 @@
 #ifndef DESCRIBE_UNIT_TESTS_H
 #define DESCRIBE_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run the unit tests of the functions that describe a program: each mistake in
  * a description, and what is copied.
  *
- * @return int
- *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_describe_unit_tests(void);
+size_t run_describe_unit_tests(void);
 
 #endif // DESCRIBE_UNIT_TESTS_H

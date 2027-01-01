@@ -19,6 +19,7 @@
  *   described.
  */
 
+#include <stdbool.h>
 #include <string.h>
 #include "command.h"
 #include "console_fields.h"
@@ -33,25 +34,25 @@
  * @param struct console_item *item
  *   The option, or an argument, which needs nothing.
  *
- * @return int
- *   0 when it is right, or needs nothing; 1 after a mistake.
+ * @return bool
+ *   true when it is right, or needs nothing; false after a mistake.
  */
-static int connect_need(const struct console_command *command, struct console_item *item) {
+static bool connect_need(const struct console_command *command, struct console_item *item) {
   if (item->needed_name == NULL) {
-    return 0;
+    return true;
   }
   size_t length = strlen(item->needed_name);
   const struct console_item *needed_item = console_internal_find_item(command, item->needed_name, length);
   if (needed_item == NULL) {
     console_internal_keep_item_mistake(command, item->needed_name, "isn't described.", NULL);
-    return 1;
+    return false;
   }
   if (needed_item == item || needed_item->role == CONSOLE_ROLE_ARGUMENT) {
     console_internal_keep_item_mistake(command, item->name, "can't need", item->needed_name);
-    return 1;
+    return false;
   }
   item->needed_item = needed_item;
-  return 0;
+  return true;
 }
 
 /**
@@ -60,16 +61,16 @@ static int connect_need(const struct console_command *command, struct console_it
  * @param const struct console_command *command
  *   The command, whose console has no mistake yet.
  *
- * @return int
- *   0 when all of them are right; 1 after a mistake.
+ * @return bool
+ *   true when all of them are right; false after a mistake.
  */
-static int connect_command(const struct console_command *command) {
+static bool connect_command(const struct console_command *command) {
   for (size_t i = 0; i < command->items.count; i++) {
-    if (connect_need(command, command->items.elements[i]) != 0) {
-      return 1;
+    if (!connect_need(command, command->items.elements[i])) {
+      return false;
     }
   }
-  return 0;
+  return true;
 }
 
 /** {@inheritdoc} */
@@ -79,7 +80,7 @@ void console_internal_connect_needs(struct console *console) {
   }
   for (size_t i = 0; i < console->commands.count; i++) {
     const struct console_command *command = console->commands.elements[i];
-    if (connect_command(command) != 0) {
+    if (!connect_command(command)) {
       return;
     }
   }

@@ -18,6 +18,7 @@
  * @brief Write the help, the version and the usage lines from what the program has described.
  */
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 #include <num.h>
@@ -53,8 +54,8 @@ static void write_line_part(FILE *stream, const char *text) {
  */
 static struct console_form make_listed_form(const struct console_item *item) {
   struct console_form form = console_internal_form_of_item(item);
-  int is_repeated = console_internal_is_repeated(item->use);
-  if (item->role == CONSOLE_ROLE_ARGUMENT && is_repeated != 0) {
+  bool is_repeated = console_internal_is_repeated(item->use);
+  if (item->role == CONSOLE_ROLE_ARGUMENT && is_repeated) {
     // An argument leaves its last two parts empty.
     form.parts[CONSOLE_FORM_SIZE - 1] = "...";
   }
@@ -101,10 +102,10 @@ static void write_note(FILE *stream, size_t *note_count, const char *text) {
  * @param const struct console_item *item
  *   The option or argument.
  *
- * @return int
- *   1 when it does; otherwise 0.
+ * @return bool
+ *   true when it does; otherwise false.
  */
-static int has_value_note(const struct console_item *item) {
+static bool has_value_note(const struct console_item *item) {
   return item->kind != CONSOLE_ITEM_TEXT && item->kind != CONSOLE_ITEM_FLAG;
 }
 
@@ -151,17 +152,17 @@ static void write_notes(FILE *stream, const struct console_item *item) {
  * @param enum console_item_role role
  *   Which of the two.
  *
- * @return int
- *   1 when it has one; otherwise 0.
+ * @return bool
+ *   true when it has one; otherwise false.
  */
-static int has_items(const struct console_command *command, enum console_item_role role) {
+static bool has_items(const struct console_command *command, enum console_item_role role) {
   for (size_t i = 0; i < command->items.count; i++) {
     const struct console_item *item = command->items.elements[i];
     if (item->role == role) {
-      return 1;
+      return true;
     }
   }
-  return 0;
+  return false;
 }
 
 /**
@@ -235,11 +236,11 @@ static void write_usage_arguments(FILE *stream, const struct console_command *co
   for (size_t i = 0; i < command->items.count; i++) {
     const struct console_item *item = command->items.elements[i];
     if (item->role == CONSOLE_ROLE_ARGUMENT) {
-      int is_required = console_internal_is_required(item->use);
+      bool is_required = console_internal_is_required(item->use);
       struct console_form form = make_listed_form(item);
-      fputs((is_required != 0) ? " " : " [", stream);
+      fputs(is_required ? " " : " [", stream);
       console_internal_form_write(stream, &form);
-      fputs((is_required != 0) ? "" : "]", stream);
+      fputs(is_required ? "" : "]", stream);
     }
   }
 }
@@ -322,7 +323,7 @@ static void write_exit_codes(FILE *stream) {
 static void write_program_options(FILE *stream, const struct console *console) {
   const struct console_library_option *options = console_internal_get_library_options();
   for (size_t i = 0; i < CONSOLE_LIBRARY_OPTION_COUNT; i++) {
-    if (options[i].is_of_every_command == 0) {
+    if (!options[i].is_of_every_command) {
       write_line_part(stream, console->name);
       fprintf(stream, " --%s %s.\n", options[i].name, options[i].description);
     }
@@ -367,7 +368,7 @@ static size_t find_form_width(const struct console_command *command) {
   size_t width = 0;
   const struct console_library_option *options = console_internal_get_library_options();
   for (size_t i = 0; i < CONSOLE_LIBRARY_OPTION_COUNT; i++) {
-    if (options[i].is_of_every_command != 0) {
+    if (options[i].is_of_every_command) {
       struct console_form form = make_library_form(&options[i]);
       size_t form_width = console_internal_form_width(&form);
       width = num_larger_size(width, form_width);
@@ -393,7 +394,7 @@ static void write_library_options(FILE *stream, size_t width) {
   fputs("\nOptions of every command:\n", stream);
   const struct console_library_option *options = console_internal_get_library_options();
   for (size_t i = 0; i < CONSOLE_LIBRARY_OPTION_COUNT; i++) {
-    if (options[i].is_of_every_command != 0) {
+    if (options[i].is_of_every_command) {
       struct console_form form = make_library_form(&options[i]);
       write_first_column(stream, &form, width);
       fprintf(stream, "%s\n", options[i].description);

@@ -18,8 +18,10 @@
  * @brief Test the tables that a command prints.
  */
 
-#include <stdlib.h>
+#include <stdbool.h>
+#include <stddef.h>
 #include <test.h>
+#include <test_surroundings.h>
 #include "capture.h"
 #include "sample_program.h"
 #include "table_unit_tests.h"
@@ -185,26 +187,26 @@ static void add_cells(struct console_table *table, const struct table_case *line
  * @param void *context
  *   A pointer to the struct table_case.
  *
- * @return int
+ * @return enum console_exit_code
  *   CONSOLE_SUCCESS.
  */
-static int run_show(struct console *console, const struct console_input *input, void *context) {
+static enum console_exit_code run_show(struct console *console, const struct console_input *input, void *context) {
   const struct table_case *const *line = context;
   (void)input;
   struct console_table *table = console_table_create(console, (*line)->header, (*line)->column_count);
   add_cells(table, *line);
   console_table_print(table);
-  console_table_destroy(table);
+  console_table_destroy(&table);
   return CONSOLE_SUCCESS;
 }
 
 /**
  * Print each table of the list.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-static int check_tables(void) {
+static size_t check_tables(void) {
   const char *const arguments[] = {"show", NULL};
   const struct table_case *line = NULL;
   struct capture capture;
@@ -213,7 +215,7 @@ static int check_tables(void) {
 
   // The run reports a command that can't be added.
   (void)console_add_command(console, "show", "prints a table", run_show, &line);
-  int failures = 0;
+  size_t failures = 0;
   for (size_t i = 0; i < sizeof(table_cases) / sizeof(table_cases[0]); i++) {
     line = &table_cases[i];
     struct expected_run expected = {.results = line->results, .errors = line->errors};
@@ -234,10 +236,10 @@ static int check_tables(void) {
  * @param void *context
  *   Not used.
  *
- * @return int
+ * @return enum console_exit_code
  *   CONSOLE_SUCCESS.
  */
-static int run_grow(struct console *console, const struct console_input *input, void *context) {
+static enum console_exit_code run_grow(struct console *console, const struct console_input *input, void *context) {
   (void)input;
   (void)context;
   const char *const header[] = {"Photo", "Size"};
@@ -253,8 +255,8 @@ static int run_grow(struct console *console, const struct console_input *input, 
   console_table_add(table, "a long name");
   console_table_add_formatted(table, "2", 1);
   console_table_print(table);
-  console_table_destroy(table);
-  console_table_destroy(other_table);
+  console_table_destroy(&table);
+  console_table_destroy(&other_table);
   return CONSOLE_SUCCESS;
 }
 
@@ -268,10 +270,10 @@ static int run_grow(struct console *console, const struct console_input *input, 
  * @param void *context
  *   Not used.
  *
- * @return int
+ * @return enum console_exit_code
  *   CONSOLE_SUCCESS.
  */
-static int run_copy(struct console *console, const struct console_input *input, void *context) {
+static enum console_exit_code run_copy(struct console *console, const struct console_input *input, void *context) {
   (void)input;
   (void)context;
   char name[] = "Photo";
@@ -284,7 +286,7 @@ static int run_copy(struct console *console, const struct console_input *input, 
   cell[0] = 'X';
   header[1] = NULL;
   console_table_print(table);
-  console_table_destroy(table);
+  console_table_destroy(&table);
   return CONSOLE_SUCCESS;
 }
 
@@ -298,19 +300,19 @@ static int run_copy(struct console *console, const struct console_input *input, 
  * @param void *context
  *   Not used.
  *
- * @return int
+ * @return enum console_exit_code
  *   CONSOLE_SUCCESS.
  */
-static int run_keep(struct console *console, const struct console_input *input, void *context) {
+static enum console_exit_code run_keep(struct console *console, const struct console_input *input, void *context) {
   (void)input;
   (void)context;
   const char *const header[] = {"A", "B"};
   struct console_table *table = console_table_create(console, header, 2);
   console_table_add(table, NULL);
-  console_table_destroy(table);
+  console_table_destroy(&table);
   table = console_table_create(console, header, 2);
   console_table_add(table, "1");
-  console_table_destroy(table);
+  console_table_destroy(&table);
   return CONSOLE_SUCCESS;
 }
 
@@ -334,10 +336,10 @@ static struct console* create_program(void) {
  * Check a table that is printed more than once, two at the same time, one whose texts
  * change, and one that is never printed.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-static int check_growing_table(void) {
+static size_t check_growing_table(void) {
   const char *const grow_arguments[] = {"grow", NULL};
   const char *const copy_arguments[] = {"copy", NULL};
   const struct expected_run grown = {
@@ -350,7 +352,7 @@ static int check_growing_table(void) {
   struct capture capture;
   struct console *console = create_program();
   start_capture(&capture, SUBJECT, console);
-  int failures = check_run(&capture, grow_arguments, &grown, "a table that grows, beside another one");
+  size_t failures = check_run(&capture, grow_arguments, &grown, "a table that grows, beside another one");
   failures += check_run(&capture, copy_arguments, &copied, "the texts of a table are copies");
   failures += check_run(&capture, keep_arguments, &nothing, "a table that isn't printed reports nothing");
   end_capture(&capture);
@@ -358,30 +360,58 @@ static int check_growing_table(void) {
 }
 
 /**
- * Check the tables that don't exist.
+ * Check that a pointer to a table is NULL when the table is freed. Otherwise a second call
+ * would free it again.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-static int check_missing_tables(void) {
+static size_t check_destroyed_pointer(void) {
+  const char *const header[] = {"A", "B"};
+  struct console *console = create_photos_console();
+  struct console_table *table = console_table_create(console, header, 2);
+  bool was_there = (table != NULL);
+  console_table_destroy(&table);
+  console_destroy(&console);
+  return unit_test_report("console_table_destroy()", "the pointer is NULL afterwards", was_there && table == NULL);
+}
+
+/**
+ * Use a table that is missing in every way.
+ *
+ * @param void *context
+ *   Not used.
+ */
+static void use_no_table(void *context) {
+  (void)context;
+  struct console_table *table = NULL;
+  console_table_add(table, "1");
+  console_table_add_formatted(table, "1", 1);
+  console_table_print(table);
+  console_table_destroy(&table);
+  console_table_destroy(NULL);
+}
+
+/**
+ * Check the tables that don't exist.
+ *
+ * @return size_t
+ *   The number of checks that failed.
+ */
+static size_t check_missing_tables(void) {
   const char *const header[] = {"A", "B"};
   struct capture capture;
   struct console *console = create_program();
   start_capture(&capture, "console_table_create()", console);
   const struct console_table *table = console_table_create(NULL, header, 2);
-  int failures = unit_test_report("console_table_create()", table == NULL, "the console is NULL");
+  size_t failures = unit_test_report("console_table_create()", "the console is NULL", table == NULL);
   table = console_table_create(console, NULL, 2);
-  failures += unit_test_report("console_table_create()", table == NULL, "the header is NULL");
+  failures += unit_test_report("console_table_create()", "the header is NULL", table == NULL);
   const struct expected_run expected = {.error = "the program has a table without a header."};
   failures += check_run(&capture, keep_arguments, &expected, "the program reports the missing header");
   end_capture(&capture);
 
-  (void)unit_test_keep_errors(ERROR_FOLDER); // When it fails, the check of the errors does too.
-  console_table_add(NULL, "1");
-  console_table_add_formatted(NULL, "1", 1);
-  console_table_print(NULL);
-  console_table_destroy(NULL);
-  failures += check_kept_errors(SUBJECT, "", "the table is NULL");
+  failures += unit_test_error_text(SUBJECT ": the table is NULL", "", use_no_table, NULL);
   return failures;
 }
 
@@ -389,10 +419,10 @@ static int check_missing_tables(void) {
  * Check a table of a program that runs no command. It is printed when it is right, and
  * its mistake doesn't belong to the next command.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-static int check_outside_command(void) {
+static size_t check_outside_command(void) {
   const char *const header[] = {"A", "B"};
   struct capture capture;
   struct console *console = create_program();
@@ -406,18 +436,19 @@ static int check_outside_command(void) {
   console_table_print(const_table);
   console_table_add(table, "3");
   console_table_print(const_table);
-  console_table_destroy(table);
+  console_table_destroy(&table);
   const struct expected_run expected = {.results = "A  B\n-  -\n1  2\n", .error = "the program has a table with a row of 1 cell, and 2 columns."};
-  int failures = check_run(&capture, keep_arguments, &expected, "a table outside a command, given as const");
+  size_t failures = check_run(&capture, keep_arguments, &expected, "a table outside a command, given as const");
   end_capture(&capture);
   return failures;
 }
 
 /** {@inheritdoc} */
-int run_table_unit_tests(void) {
-  int failures = check_tables();
+size_t run_table_unit_tests(void) {
+  size_t failures = check_tables();
   failures += check_growing_table();
   failures += check_missing_tables();
+  failures += check_destroyed_pointer();
   failures += check_outside_command();
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failures;
 }

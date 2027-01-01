@@ -19,6 +19,7 @@
  *   description_check.c has checked before what the program says about them.
  */
 
+#include <stdbool.h>
 #include <string.h>
 #include <allocator.h>
 #include <strutils.h>
@@ -34,17 +35,17 @@
  * @param const struct console_item_description *description
  *   The option or argument, already checked.
  *
- * @return int
- *   0 on success. 1 when there is no memory left; the item then holds the copies
+ * @return bool
+ *   true on success. false when there is no memory left; the item then holds the copies
  *   that could be made.
  */
-static int copy_texts(struct console_item *item, const struct console_item_description *description) {
+static bool copy_texts(struct console_item *item, const struct console_item_description *description) {
   int missing_count = st_copy_optional_string(description->name, &item->name);
   missing_count += st_copy_optional_string(description->text, &item->description);
   missing_count += st_copy_optional_string(description->value_name, &item->value_name);
   missing_count += st_copy_optional_string(description->default_value, &item->default_text);
   missing_count += st_copy_optional_string(description->needed_name, &item->needed_name);
-  return (missing_count > 0) ? 1 : 0;
+  return missing_count == 0;
 }
 
 /**
@@ -55,28 +56,28 @@ static int copy_texts(struct console_item *item, const struct console_item_descr
  * @param const struct console_item_description *description
  *   The option or argument, already checked.
  *
- * @return int
- *   0 on success, also when it has no words. 1 when there is no memory left; the item
- *   then holds the copies that could be made.
+ * @return bool
+ *   true on success, also when it has no words. false when there is no memory left; the
+ *   item then holds the copies that could be made.
  */
-static int copy_choices(struct console_item *item, const struct console_item_description *description) {
+static bool copy_choices(struct console_item *item, const struct console_item_description *description) {
   if (description->choice_count == 0) {
-    return 0;
+    return true;
   }
   item->choices = allocator_allocate(description->choice_count, sizeof(*item->choices));
   if (item->choices == NULL) {
-    return 1;
+    return false;
   }
   for (size_t i = 0; i < description->choice_count; i++) {
     item->choices[i] = st_copy_string(description->choices[i]);
     if (item->choices[i] == NULL) {
-      return 1;
+      return false;
     }
 
     // Only the words that were copied are counted, and freed.
     item->choice_count++;
   }
-  return 0;
+  return true;
 }
 
 /** {@inheritdoc} */
@@ -106,7 +107,7 @@ struct console_item* console_internal_item_create(const struct console_item_desc
     .minimum_decimal = description->minimum_decimal,
     .maximum_decimal = description->maximum_decimal,
   };
-  if (copy_texts(item, description) != 0 || copy_choices(item, description) != 0) {
+  if (!copy_texts(item, description) || !copy_choices(item, description)) {
     console_internal_item_destroy(item);
     return NULL;
   }
@@ -177,11 +178,11 @@ const struct console_item* console_internal_find_option(const struct console_com
 }
 
 /** {@inheritdoc} */
-int console_internal_is_required(enum console_use use) {
+bool console_internal_is_required(enum console_use use) {
   return use == CONSOLE_REQUIRED || use == CONSOLE_AT_LEAST_ONCE;
 }
 
 /** {@inheritdoc} */
-int console_internal_is_repeated(enum console_use use) {
+bool console_internal_is_repeated(enum console_use use) {
   return use == CONSOLE_REPEATED || use == CONSOLE_AT_LEAST_ONCE;
 }

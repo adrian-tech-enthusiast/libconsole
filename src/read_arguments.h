@@ -21,6 +21,7 @@
 #ifndef READ_ARGUMENTS_H
 #define READ_ARGUMENTS_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <logger.h>
 #include "command.h"
@@ -60,12 +61,12 @@ struct console_parser {
   size_t position;
 
   /**
-   * 1 behind "--": what follows are arguments, whatever they look like (POSIX, section
-   * 12.2, guideline 10). Otherwise 0.
+   * true behind "--": what follows are arguments, whatever they look like (POSIX, section
+   * 12.2, guideline 10).
    *
-   * @var int are_options_over.
+   * @var bool are_options_over.
    */
-  int are_options_over;
+  bool are_options_over;
 
   /**
    * The values so far, in the order they were given. There is room for one from
@@ -105,12 +106,12 @@ struct console_parser {
   enum logger_level lowest_level;
 
   /**
-   * 1 when a value couldn't be read because there is no memory left: the command line
-   * isn't refused then. Otherwise 0.
+   * true when a value couldn't be read because there is no memory left: the command line
+   * isn't refused then.
    *
-   * @var int is_memory_missing.
+   * @var bool is_memory_missing.
    */
-  int is_memory_missing;
+  bool is_memory_missing;
 };
 
 /**
@@ -119,11 +120,11 @@ struct console_parser {
  * @param const char *argument
  *   The argument.
  *
- * @return int
- *   1 when it begins with a hyphen. 0 for a hyphen alone: many programs take it for
+ * @return bool
+ *   true when it begins with a hyphen. false for a hyphen alone: many programs take it for
  *   stdin (POSIX, section 12.2, guideline 13).
  */
-int console_internal_is_option(const char *argument);
+bool console_internal_is_option(const char *argument);
 
 /**
  * Read every argument that follows a command's name: each one becomes a value, or the
@@ -133,9 +134,9 @@ int console_internal_is_option(const char *argument);
  * @param struct console_parser *parser
  *   The parser, at its first argument and with its room for values.
  *
- * @return int
- *   0 on success; 1 when one is refused, or there is no memory left to read it.
+ * @return bool
+ *   true on success; false when one is refused, or there is no memory left to read it.
  */
-int console_internal_read_arguments(struct console_parser *parser);
+bool console_internal_read_arguments(struct console_parser *parser);
 
 #endif // READ_ARGUMENTS_H

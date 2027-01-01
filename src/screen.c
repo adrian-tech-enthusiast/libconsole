@@ -18,6 +18,7 @@
  * @brief Show the messages of liblogger on stderr while a command runs.
  */
 
+#include <stdbool.h>
 #include <stdio.h>
 #include "screen.h"
 
@@ -25,21 +26,20 @@
 void console_internal_screen_init(struct console_screen *screen) {
   screen->stream = (struct logger_stream){.stream = stderr, .form = LOGGER_SHORT, .write_time = NULL};
   screen->destination = logger_stream_destination(&screen->stream, LOGGER_NOTICE);
-  screen->is_on = 0;
+  screen->is_on = false;
 }
 
 /** {@inheritdoc} */
-int console_internal_screen_set(struct console_screen *screen, int is_on, enum logger_level lowest_level) {
+bool console_internal_screen_set(struct console_screen *screen, bool is_on, enum logger_level lowest_level) {
   // The logger reads the destination as long as it has it, so it can't change then.
-  if (screen->is_on != 0 && logger_remove_destination(&screen->destination) != 0) {
-    return 1;
+  if (screen->is_on && logger_remove_destination(&screen->destination) != 0) {
+    return false;
   }
-  screen->is_on = 0;
+  screen->is_on = false;
   screen->destination.lowest_level = lowest_level;
-  if (is_on == 0) {
-    return 0;
+  if (!is_on) {
+    return true;
   }
-  int status = logger_add_destination(&screen->destination);
-  screen->is_on = (status == 0) ? 1 : 0;
-  return status;
+  screen->is_on = (logger_add_destination(&screen->destination) == 0);
+  return screen->is_on;
 }

@@ -21,13 +21,15 @@
 #ifndef RUN_UNIT_TESTS_H
 #define RUN_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run the unit tests of console_run(): what a command gets from each command
  * line, the lines that are refused, and how a run ends.
  *
- * @return int
- *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_run_unit_tests(void);
+size_t run_run_unit_tests(void);
 
 #endif // RUN_UNIT_TESTS_H

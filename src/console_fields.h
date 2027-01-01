@@ -22,6 +22,7 @@
 #ifndef CONSOLE_FIELDS_H
 #define CONSOLE_FIELDS_H
 
+#include <stdbool.h>
 #include <stdio.h>
 #include "../include/console.h"
 #include "list.h"
@@ -91,12 +92,12 @@ struct console {
   const struct console_command *running_command;
 
   /**
-   * 1 when the command that runs asked for something it doesn't have, or
-   * described something; otherwise 0.
+   * true when the command that runs asked for something it doesn't have, or
+   * described something.
    *
-   * @var int has_command_mistake.
+   * @var bool has_command_mistake.
    */
-  int has_command_mistake;
+  bool has_command_mistake;
 
   /**
    * Where results go. It is the program's, and is never closed here.

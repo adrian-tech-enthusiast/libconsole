@@ -21,13 +21,15 @@
 #ifndef LIST_UNIT_TESTS_H
 #define LIST_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run the unit tests of a list: one that grows, one that can't, and sizes that
  * no block can have.
  *
- * @return int
- *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_list_unit_tests(void);
+size_t run_list_unit_tests(void);
 
 #endif // LIST_UNIT_TESTS_H

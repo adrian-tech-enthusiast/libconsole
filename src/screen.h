@@ -22,6 +22,7 @@
 #ifndef SCREEN_H
 #define SCREEN_H
 
+#include <stdbool.h>
 #include <logger.h>
 
 /**
@@ -45,11 +46,11 @@ struct console_screen {
   struct logger_destination destination;
 
   /**
-   * 1 while the logger has it; otherwise 0.
+   * true while the logger has it.
    *
-   * @var int is_on.
+   * @var bool is_on.
    */
-  int is_on;
+  bool is_on;
 };
 
 /**
@@ -69,16 +70,16 @@ void console_internal_screen_init(struct console_screen *screen);
  *
  * @param struct console_screen *screen
  *   The screen.
- * @param int is_on
- *   1 to show messages; 0 for none.
+ * @param bool is_on
+ *   true to show messages; false for none.
  * @param enum logger_level lowest_level
  *   The least important level that is shown.
  *
- * @return int
- *   0 on success. 1 when the logger has no place for it, and the screen is off; or
- *   when the logger can't give it back, because one of its destinations runs this,
+ * @return bool
+ *   true on success. false when the logger has no place for it, and the screen is off;
+ *   or when the logger can't give it back, because one of its destinations runs this,
  *   and the screen stays as it was.
  */
-int console_internal_screen_set(struct console_screen *screen, int is_on, enum logger_level lowest_level);
+bool console_internal_screen_set(struct console_screen *screen, bool is_on, enum logger_level lowest_level);
 
 #endif // SCREEN_H

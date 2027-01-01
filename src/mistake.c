@@ -19,6 +19,7 @@
  *   the one of a command that runs. What the user did wrong is in refusal.c.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -64,8 +65,8 @@ struct shown_name {
  */
 static struct shown_name cut_name(const char *name) {
   struct shown_name shown;
-  int is_cut = st_copy_start(name, SIZE_MAX, shown.text, MAX_SHOWN_LENGTH + 1);
-  if (is_cut != 0) {
+  bool is_cut = (st_copy_start(name, SIZE_MAX, shown.text, MAX_SHOWN_LENGTH + 1) != 0);
+  if (is_cut) {
     size_t length = strlen(shown.text);
     memcpy(&shown.text[length], dots, sizeof(dots));
   }
@@ -124,8 +125,8 @@ static void start_report(const struct console *console, const struct console_com
 static void end_report(struct console *console) {
   fputc('\n', console->error_output);
 
-  // Without a command, the next one doesn't fail for it: each starts at 0.
-  console->has_command_mistake = 1;
+  // Without a command, the next one doesn't fail for it: each starts without a mistake.
+  console->has_command_mistake = true;
 }
 
 /** {@inheritdoc} */

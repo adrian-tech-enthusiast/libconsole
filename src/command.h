@@ -22,6 +22,7 @@
 #ifndef COMMAND_H
 #define COMMAND_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include "../include/console.h"
@@ -488,10 +489,10 @@ const struct console_item* console_internal_find_option(const struct console_com
  * @param enum console_use use
  *   How many times it is given.
  *
- * @return int
- *   1 when it must; otherwise 0.
+ * @return bool
+ *   true when it must; otherwise false.
  */
-int console_internal_is_required(enum console_use use);
+bool console_internal_is_required(enum console_use use);
 
 /**
  * Tell whether an option or argument can be given more than once, each time with a
@@ -500,9 +501,9 @@ int console_internal_is_required(enum console_use use);
  * @param enum console_use use
  *   How many times it is given.
  *
- * @return int
- *   1 when it can; otherwise 0.
+ * @return bool
+ *   true when it can; otherwise false.
  */
-int console_internal_is_repeated(enum console_use use);
+bool console_internal_is_repeated(enum console_use use);
 
 #endif // COMMAND_H
