@@ -40,11 +40,10 @@ bool console_internal_can_print(const struct console *console) {
 
 /** {@inheritdoc} */
 void console_internal_write_text(FILE *stream, const char *text, size_t length) {
-  size_t place = 0;
-  while (place < length) {
-    size_t control_length = utf8_measure_control(&text[place]);
-    fputc((control_length > 0) ? ' ' : text[place], stream);
-    place += (control_length > 0) ? control_length : 1;
+  const char *rest = text;
+  while (*rest != '\0' && rest < &text[length]) {
+    char byte = utf8_take_clean_byte(&rest);
+    fputc(byte, stream);
   }
 }
 
