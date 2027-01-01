@@ -99,8 +99,8 @@ static enum console_exit_code run_print(struct console *console, const struct co
 static enum console_exit_code run_table(struct console *console, const struct console_input *input, void *context) {
   (void)input;
   (void)context;
-  const char *const header[] = {"Photo"};
-  struct console_table *table = console_table_create(console, header, 1);
+  const char *const header[] = {"Photo", NULL};
+  struct console_table *table = console_table_create(console, header);
   console_table_add(table, "sea.jpeg");
   console_table_print(table);
   console_table_destroy(&table);

@@ -156,7 +156,7 @@ static const struct console_program program = {
   .version = "1.2.0",
 };
 
-static const char *const formats[] = {"jpeg", "png", "webp"};
+static const char *const formats[] = {"jpeg", "png", "webp", NULL};
 
 int main(int argc, char **argv) {
   struct console *console = console_create(&program);
@@ -167,7 +167,7 @@ int main(int argc, char **argv) {
   struct console_command *resize = console_add_command(console, "resize", "writes smaller copies of photos", run_resize, NULL);
   console_add_argument(resize, &photo);
   console_add_number_option(resize, &width, 1, 20000);
-  console_add_choice_option(resize, &format, formats, 3);
+  console_add_choice_option(resize, &format, formats);
   int exit_code = console_run(console, argc, argv);
   console_destroy(&console);
   return exit_code;
@@ -286,8 +286,8 @@ struct photo {
 };
 
 static void print_sizes(struct console *console, const struct photo *photos, size_t photo_count) {
-  static const char *const header[] = {"Photo", "Size"};
-  struct console_table *table = console_table_create(console, header, 2);
+  static const char *const header[] = {"Photo", "Size", NULL};
+  struct console_table *table = console_table_create(console, header);
   char text[32];
   for (size_t i = 0; i < photo_count; i++) {
     console_table_add(table, photos[i].name);
@@ -387,6 +387,7 @@ for the library itself. The structs of a console and of a command stand in `cons
 |---|---|
 | **For all of them** | |
 | `list.c` | has a list of pointers that grows |
+| `texts.c` | counts the texts of a list that ends with `NULL` |
 | `output.c` | writes to the two streams: how an error looks, and how a text stays on its line |
 | `mistake.c` | says what the program did wrong: keeps the first mistake of its description, or reports the one of a command that runs |
 | `library_options.c` | has the library's own options in one table: `--help`, `--quiet`, `--verbose` and `--version` |

@@ -28,6 +28,7 @@
 #include "list.h"
 #include "mistake.h"
 #include "output.h"
+#include "texts.h"
 #include "value.h"
 
 /**
@@ -205,10 +206,10 @@ void console_add_decimal_option(struct console_command *command, const struct co
 }
 
 /** {@inheritdoc} */
-void console_add_choice_option(struct console_command *command, const struct console_option *option, const char *const *choices, size_t choice_count) {
+void console_add_choice_option(struct console_command *command, const struct console_option *option, const char *const *choices) {
   struct console_item_description description = describe_option(CONSOLE_ITEM_CHOICE, option);
   description.choices = choices;
-  description.choice_count = choice_count;
+  description.choice_count = console_internal_count_texts(choices);
   add_item(command, &description);
 }
 
@@ -219,9 +220,9 @@ void console_add_argument(struct console_command *command, const struct console_
 }
 
 /** {@inheritdoc} */
-void console_add_choice_argument(struct console_command *command, const struct console_argument *argument, const char *const *choices, size_t choice_count) {
+void console_add_choice_argument(struct console_command *command, const struct console_argument *argument, const char *const *choices) {
   struct console_item_description description = describe_argument(CONSOLE_ITEM_CHOICE, argument);
   description.choices = choices;
-  description.choice_count = choice_count;
+  description.choice_count = console_internal_count_texts(choices);
   add_item(command, &description);
 }

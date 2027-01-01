@@ -29,6 +29,7 @@
 #include "mistake.h"
 #include "output.h"
 #include "print.h"
+#include "texts.h"
 
 /**
  * A table: its cells, and how wide its columns are.
@@ -190,11 +191,12 @@ static struct console_table* make_table(struct console *console, const char *con
 }
 
 /** {@inheritdoc} */
-struct console_table* console_table_create(struct console *console, const char *const *header, size_t column_count) {
+struct console_table* console_table_create(struct console *console, const char *const *header) {
   if (console == NULL) {
     return NULL;
   }
-  if (column_count == 0 || !st_are_given(header, column_count)) {
+  size_t column_count = console_internal_count_texts(header);
+  if (column_count == 0) {
     console_internal_report_mistake(console, "has a table without a header.");
     return NULL;
   }

@@ -191,18 +191,11 @@ struct call {
   double maximum;
 
   /**
-   * The words of a choice.
+   * The words of a choice, which end with NULL.
    *
    * @var const char *const *words.
    */
   const char *const *words;
-
-  /**
-   * The number of words.
-   *
-   * @var size_t word_count.
-   */
-  size_t word_count;
 };
 
 /**
@@ -236,27 +229,32 @@ struct mistake_case {
 /**
  * Two words for a choice.
  */
-static const char *const words[] = {"jpeg", "png"};
+static const char *const words[] = {"jpeg", "png", NULL};
+
+/**
+ * A list without words.
+ */
+static const char *const no_words[] = {NULL};
 
 /**
  * A list with an empty word.
  */
-static const char *const words_with_empty[] = {"jpeg", ""};
+static const char *const words_with_empty[] = {"jpeg", "", NULL};
 
 /**
- * A list with a word that is NULL.
+ * A list whose first word is NULL, so that it ends there.
  */
-static const char *const words_with_null[] = {NULL, "jpeg"};
+static const char *const words_with_null[] = {NULL, "jpeg", NULL};
 
 /**
  * A list with the same word twice.
  */
-static const char *const words_with_double[] = {"jpeg", "png", "jpeg"};
+static const char *const words_with_double[] = {"jpeg", "png", "jpeg", NULL};
 
 /**
  * A list with the same word twice, side by side.
  */
-static const char *const words_with_pair[] = {"jpeg", "png", "png"};
+static const char *const words_with_pair[] = {"jpeg", "png", "png", NULL};
 
 /**
  * The mistakes, each with the text that every run reports.
@@ -425,7 +423,7 @@ static const struct mistake_case mistake_cases[] = {
   },
   {
     "a word for the value with its own brackets",
-    {{.kind = ADD_CHOICE, .name = "format", .value = "<name>", .text = "a word", .words = words, .word_count = 2}},
+    {{.kind = ADD_CHOICE, .name = "format", .value = "<name>", .text = "a word", .words = words}},
     "the command 'resize': 'format' can't have the value name '<name>'.",
   },
   {
@@ -458,32 +456,32 @@ static const struct mistake_case mistake_cases[] = {
   },
   {
     "a list of words that is NULL",
-    {{.kind = ADD_CHOICE, .name = "format", .value = "name", .text = "a word", .word_count = 2}},
+    {{.kind = ADD_CHOICE, .name = "format", .value = "name", .text = "a word"}},
     "the command 'resize': 'format' has a list of words that is empty or wrong.",
   },
   {
     "a list without words",
-    {{.kind = ADD_CHOICE, .name = "format", .value = "name", .text = "a word", .words = words}},
+    {{.kind = ADD_CHOICE, .name = "format", .value = "name", .text = "a word", .words = no_words}},
     "the command 'resize': 'format' has a list of words that is empty or wrong.",
   },
   {
     "an empty word",
-    {{.kind = ADD_CHOICE, .name = "format", .value = "name", .text = "a word", .words = words_with_empty, .word_count = 2}},
+    {{.kind = ADD_CHOICE, .name = "format", .value = "name", .text = "a word", .words = words_with_empty}},
     "the command 'resize': 'format' has a list of words that is empty or wrong.",
   },
   {
     "a word that is NULL",
-    {{.kind = ADD_CHOICE, .name = "format", .value = "name", .text = "a word", .words = words_with_null, .word_count = 2}},
+    {{.kind = ADD_CHOICE, .name = "format", .value = "name", .text = "a word", .words = words_with_null}},
     "the command 'resize': 'format' has a list of words that is empty or wrong.",
   },
   {
     "the same word twice",
-    {{.kind = ADD_CHOICE, .name = "format", .value = "name", .text = "a word", .words = words_with_double, .word_count = 3}},
+    {{.kind = ADD_CHOICE, .name = "format", .value = "name", .text = "a word", .words = words_with_double}},
     "the command 'resize': 'format' has a list of words that is empty or wrong.",
   },
   {
     "the same word twice, side by side",
-    {{.kind = ADD_CHOICE, .name = "format", .value = "name", .text = "a word", .words = words_with_pair, .word_count = 3}},
+    {{.kind = ADD_CHOICE, .name = "format", .value = "name", .text = "a word", .words = words_with_pair}},
     "the command 'resize': 'format' has a list of words that is empty or wrong.",
   },
   {
@@ -553,14 +551,14 @@ static const struct mistake_case mistake_cases[] = {
   },
   {
     "a default that isn't one of the words",
-    {{.kind = ADD_CHOICE, .name = "format", .value = "name", .text = "a word", .default_value = "gif", .words = words, .word_count = 2}},
+    {{.kind = ADD_CHOICE, .name = "format", .value = "name", .text = "a word", .default_value = "gif", .words = words}},
     "the command 'resize': 'format' can't have the default 'gif'.",
   },
   {
     "an argument with a default that isn't one of the words",
     {
       {.kind = ADD_COMMAND, .name = "show", .text = "does nothing"},
-      {.kind = ADD_CHOICE_ARGUMENT, .name = "order", .text = "a word", .default_value = "gif", .words = words, .word_count = 2},
+      {.kind = ADD_CHOICE_ARGUMENT, .name = "order", .text = "a word", .default_value = "gif", .words = words},
     },
     "the command 'show': 'order' can't have the default 'gif'.",
   },
@@ -695,13 +693,13 @@ static struct console_command* make_call(struct console *console, struct console
       console_add_decimal_option(command, &option, call->minimum, call->maximum);
       break;
     case ADD_CHOICE:
-      console_add_choice_option(command, &option, call->words, call->word_count);
+      console_add_choice_option(command, &option, call->words);
       break;
     case ADD_ARGUMENT:
       console_add_argument(command, &argument);
       break;
     case ADD_CHOICE_ARGUMENT:
-      console_add_choice_argument(command, &argument, call->words, call->word_count);
+      console_add_choice_argument(command, &argument, call->words);
       break;
     case NO_CALL:
     default:
@@ -1002,7 +1000,7 @@ static void add_nothing(struct console_command *command, size_t kind) {
       console_add_decimal_option(command, NULL, 0, 9);
       break;
     case 3:
-      console_add_choice_option(command, NULL, words, 2);
+      console_add_choice_option(command, NULL, words);
       break;
     case 4:
       console_add_argument(command, NULL);
@@ -1011,7 +1009,7 @@ static void add_nothing(struct console_command *command, size_t kind) {
       console_add_flag(command, NULL);
       break;
     default:
-      console_add_choice_argument(command, NULL, words, 2);
+      console_add_choice_argument(command, NULL, words);
       break;
   }
 }
@@ -1161,10 +1159,10 @@ static struct console* create_changed_program(bool *is_default_right) {
   char first_word[] = "jpeg";
   char default_word[] = "png";
   char needed_name[] = "format";
-  const char *list[] = {first_word, "png"};
+  const char *list[] = {first_word, "png", NULL};
   struct console *console = create_photos_console();
   struct console_command *show = console_add_command(console, command_name, "does nothing", compare_format, is_default_right);
-  console_add_choice_option(show, &(struct console_option){.name = name, .value_name = "name", .description = "a word", .default_value = default_word}, list, 2);
+  console_add_choice_option(show, &(struct console_option){.name = name, .value_name = "name", .description = "a word", .default_value = default_word}, list);
   console_add_flag(show, &(struct console_option){.name = "fast", .description = "a flag", .needs = needed_name});
   command_name[0] = 'X';
   name[0] = 'X';
@@ -1201,6 +1199,30 @@ static size_t check_copies(void) {
 }
 
 /**
+ * Check that a list of words ends at its first NULL, for an option and for an argument.
+ *
+ * @return size_t
+ *   The number of checks that failed.
+ */
+static size_t check_list_end(void) {
+  const char *const list[] = {"jpeg", "png", NULL, "webp", NULL};
+  const char *const option_arguments[] = {"show", "--format", "webp", NULL};
+  const char *const argument_arguments[] = {"show", "webp", NULL};
+  const struct expected_run option_refusal = {.exit_code = CONSOLE_INVALID, .error = "--format needs one of jpeg, png, not 'webp'.", .usage = "photos show [options] [<kind>]"};
+  const struct expected_run argument_refusal = {.exit_code = CONSOLE_INVALID, .error = "<kind> needs one of jpeg, png, not 'webp'.", .usage = "photos show [options] [<kind>]"};
+  struct capture capture;
+  struct console *console = create_photos_console();
+  struct console_command *show = console_add_command(console, "show", "does nothing", count_run, NULL);
+  console_add_choice_option(show, &(struct console_option){.name = "format", .value_name = "name", .description = "a word"}, list);
+  console_add_choice_argument(show, &(struct console_argument){.name = "kind", .description = "a word"}, list);
+  start_capture(&capture, SUBJECT, console);
+  size_t failures = check_run(&capture, option_arguments, &option_refusal, "the words of an option end at the first NULL");
+  failures += check_run(&capture, argument_arguments, &argument_refusal, "the words of an argument end at the first NULL");
+  end_capture(&capture);
+  return failures;
+}
+
+/**
  * Check that every function takes NULL in place of a console or a command.
  *
  * @return size_t
@@ -1212,9 +1234,9 @@ static size_t check_null(void) {
   console_add_text_option(NULL, &(struct console_option){.name = "title", .value_name = "text", .description = "a text"});
   console_add_number_option(NULL, &(struct console_option){.name = "width", .value_name = "n", .description = "a number"}, 0, 9);
   console_add_decimal_option(NULL, &(struct console_option){.name = "scale", .value_name = "x", .description = "a number"}, 0, 9);
-  console_add_choice_option(NULL, &(struct console_option){.name = "format", .value_name = "name", .description = "a word"}, words, 2);
+  console_add_choice_option(NULL, &(struct console_option){.name = "format", .value_name = "name", .description = "a word"}, words);
   console_add_argument(NULL, &(struct console_argument){.name = "photo", .description = "a text"});
-  console_add_choice_argument(NULL, &(struct console_argument){.name = "order", .description = "a word"}, words, 2);
+  console_add_choice_argument(NULL, &(struct console_argument){.name = "order", .description = "a word"}, words);
 
   // This is reached only when none of them used the NULL.
   return unit_test_report(SUBJECT, "each takes NULL for a command", command == NULL);
@@ -1243,6 +1265,7 @@ size_t run_describe_unit_tests(void) {
   failures += check_cut_letter();
   failures += check_cut_defaults();
   failures += check_copies();
+  failures += check_list_end();
   failures += check_null();
   failures += check_required_arguments();
   failures += check_missing_use();

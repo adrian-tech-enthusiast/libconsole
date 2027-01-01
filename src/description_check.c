@@ -169,7 +169,7 @@ static bool are_choices(const struct console_item_description *description) {
   if (description->kind != CONSOLE_ITEM_CHOICE) {
     return true;
   }
-  if (description->choices == NULL || description->choice_count == 0) {
+  if (description->choice_count == 0) {
     return false;
   }
   for (size_t i = 0; i < description->choice_count; i++) {

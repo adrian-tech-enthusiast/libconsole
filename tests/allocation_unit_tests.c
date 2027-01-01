@@ -188,8 +188,8 @@ static enum allocator_job_result describe_and_run(void *context) {
  *   The console.
  */
 static void print_rows(struct console *console) {
-  const char *const header[] = {"A", "B"};
-  struct console_table *table = console_table_create(console, header, 2);
+  const char *const header[] = {"A", "B", NULL};
+  struct console_table *table = console_table_create(console, header);
   for (size_t i = 0; i < TABLE_ROW_COUNT; i++) {
     console_table_add(table, "1");
     console_table_add_formatted(table, "", 0);
