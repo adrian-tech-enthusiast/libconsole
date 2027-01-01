@@ -83,14 +83,14 @@ Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest)
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libconsole/releases). After the three
-libraries above, these commands install version 2.2.0:
+libraries above, these commands install version 3.0.0:
 
 1. Download the library and its two headers:
 
    ```bash
-   VERSION=v2.2.0
-   sudo curl -fL https://github.com/adrian-tech-enthusiast/libconsole/releases/download/$VERSION/libconsole.so.2 -o /usr/local/lib/libconsole.so.2
-   sudo ln -sf libconsole.so.2 /usr/local/lib/libconsole.so
+   VERSION=v3.0.0
+   sudo curl -fL https://github.com/adrian-tech-enthusiast/libconsole/releases/download/$VERSION/libconsole.so.3 -o /usr/local/lib/libconsole.so.3
+   sudo ln -sf libconsole.so.3 /usr/local/lib/libconsole.so
    for header in console console_rule_exceptions; do
      sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libconsole/$VERSION/include/$header.h -o /usr/local/include/$header.h
    done
