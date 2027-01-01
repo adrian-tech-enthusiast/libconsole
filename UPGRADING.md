@@ -71,6 +71,19 @@ Version 2 only built where the two types are equally large. So an old call still
 gives the same number, and a `(size_t)` in front of it can go out. `console.h` no longer includes
 `<stdint.h>`: a program that writes `SIZE_MAX` or `uint64_t` includes it.
 
+A text with values in it is one call. Both functions are in a header of their own,
+`#include <console_rule_exceptions.h>`:
+
+| Version 2 | Version 3 |
+|---|---|
+| `length = snprintf(text, sizeof(text), "%zu photos.", count)` and then `console_print_formatted(console, text, length)` | `console_print_text(console, "%zu photos.", count)` |
+| `length = snprintf(text, sizeof(text), "%.1f MB", size)` and then `console_table_add_formatted(table, text, length)` | `console_table_add_text(table, "%.1f MB", size)` |
+
+The array and its size go out: a text can have any length. So nothing is cut off any more, and the
+errors "that was cut off" and "that is longer than the given length" are gone. Look at each
+`printf()` of your commands, too: `console_print_text()` notices a full disk, and writes the line
+break itself.
+
 A list of words and the header of a table end with `NULL`, as `argv` does, and nobody counts them:
 
 | Version 2 | Version 3 |

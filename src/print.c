@@ -18,8 +18,10 @@
  * @brief Print one line of results, or report what is wrong with it.
  */
 
+#include <stdarg.h>
+#include <stdbool.h>
 #include <stdio.h>
-#include <string.h>
+#include "../include/console_rule_exceptions.h"
 #include "console_fields.h"
 #include "mistake.h"
 #include "output.h"
@@ -31,57 +33,71 @@ const char* console_internal_find_text_problem(const char *text) {
 }
 
 /** {@inheritdoc} */
-const char* console_internal_find_formatted_problem(const char *text, int length) {
-  const char *problem = console_internal_find_text_problem(text);
+const char* console_internal_find_format_problem(const char *format, va_list values, size_t *length_out) {
+  const char *problem = console_internal_find_text_problem(format);
   if (problem != NULL) {
     return problem;
   }
+  int length = vsnprintf(NULL, 0, format, values);
   if (length < 0) {
     return "that couldn't be written as a text";
   }
-
-  // snprintf() tells how long the text would be with enough room. So a number below the length of
-  // the text is another one, such as a value that belongs into the text.
-  size_t text_length = strlen(text);
-  if ((size_t)length > text_length) {
-    return "that was cut off";
-  }
-  return ((size_t)length < text_length) ? "that is longer than the given length" : NULL;
+  *length_out = (size_t)length;
+  return NULL;
 }
 
 /**
- * Print one line of results, or report what is wrong with it.
+ * Accept a line of results, or report what is wrong with it.
  *
  * @param struct console *console
- *   The console, or NULL, which does nothing.
- * @param const char *text
- *   The line.
+ *   The console, or NULL, which prints nothing.
  * @param const char *problem
- *   What is wrong with it; NULL when it is right.
+ *   What is wrong with the line; NULL when it is right.
+ *
+ * @return bool
+ *   true when it has to be printed; otherwise false.
  */
-static void print_line(struct console *console, const char *text, const char *problem) {
+static bool accept_line(struct console *console, const char *problem) {
   if (console == NULL) {
-    return;
+    return false;
   }
   if (problem != NULL) {
     console_internal_report_problem(console, "printed a result", problem);
-    return;
+    return false;
   }
-
-  // The line break is a write of its own, and must not end half a line.
-  if (console_internal_can_print(console) && fputs(text, console->output) != EOF) {
-    fputc('\n', console->output);
-  }
+  return console_internal_can_print(console);
 }
 
 /** {@inheritdoc} */
 void console_print(struct console *console, const char *text) {
   const char *problem = console_internal_find_text_problem(text);
-  print_line(console, text, problem);
+  if (!accept_line(console, problem)) {
+    return;
+  }
+
+  // The line break is a write of its own, and must not end half a line.
+  if (fputs(text, console->output) != EOF) {
+    fputc('\n', console->output);
+  }
 }
 
 /** {@inheritdoc} */
-void console_print_formatted(struct console *console, const char *text, int length) {
-  const char *problem = console_internal_find_formatted_problem(text, length);
-  print_line(console, text, problem);
+void console_print_text(struct console *console, const char *format, ...) {
+  size_t length = 0;
+  va_list values;
+  va_start(values, format);
+  const char *problem = console_internal_find_format_problem(format, values, &length);
+  va_end(values);
+  if (!accept_line(console, problem)) {
+    return;
+  }
+
+  va_start(values, format);
+  int printed_length = vfprintf(console->output, format, values);
+  va_end(values);
+
+  // The same as in console_print().
+  if (printed_length >= 0) {
+    fputc('\n', console->output);
+  }
 }

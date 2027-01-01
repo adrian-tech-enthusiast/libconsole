@@ -28,6 +28,7 @@
 #include "../include/console.h"
 #include "../src/console_fields.h"
 #include "allocation_unit_tests.h"
+#include "../include/console_rule_exceptions.h"
 #include "capture.h"
 #include "sample_program.h"
 
@@ -192,7 +193,7 @@ static void print_rows(struct console *console) {
   struct console_table *table = console_table_create(console, header);
   for (size_t i = 0; i < TABLE_ROW_COUNT; i++) {
     console_table_add(table, "1");
-    console_table_add_formatted(table, "", 0);
+    console_table_add_text(table, "%s", "");
   }
   console_table_print(table);
   console_table_destroy(&table);

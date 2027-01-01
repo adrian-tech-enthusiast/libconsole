@@ -29,9 +29,10 @@
  * Every text given to a function that describes is copied. One thread at a time
  * uses a console.
  *
- * Results go to stdout, with console_print() and console_print_formatted(). Messages go
- * through liblogger, with logger_log(), and console_run() shows them on stderr while a
- * command runs. So those of every library that the command uses are shown too.
+ * Results go to stdout, with console_print(), or with console_print_text() of
+ * console_rule_exceptions.h when a value stands in them. Messages go through liblogger, with
+ * logger_log(), and console_run() shows them on stderr while a command runs. So those of
+ * every library that the command uses are shown too.
  *
  * A program has one console. A command that runs a command of another console shows
  * each message twice.
@@ -677,7 +678,8 @@ const char* console_input_argument_at(const struct console_input *input, const s
 /**
  * Print a result to stdout, and end it with a line break.
  *
- * The bytes are printed as they are, and a % means nothing here. A text that is NULL is
+ * The bytes are printed as they are, and a % means nothing here: for a text with values in it,
+ * take console_print_text() of console_rule_exceptions.h. A text that is NULL is
  * never printed as a result: an error takes its place, and while a command runs,
  * console_run() ends in CONSOLE_FAILURE. Before a run and after it, there is only the
  * error, and the program decides how it ends.
@@ -692,28 +694,6 @@ const char* console_input_argument_at(const struct console_input *input, const s
  *   The result.
  */
 void console_print(struct console *console, const char *text);
-
-/**
- * Print a finished text that snprintf() wrote, and format nothing here: a % means nothing. The
- * command hands over what snprintf() gave, and doesn't have to check it:
- *
- *   int length = snprintf(text, sizeof(text), "%zu photos.", photo_count);
- *   console_print_formatted(console, text, length);
- *
- * It does the same as console_print(). A text that isn't whole is never printed either: an
- * error takes its place, as for one that is NULL.
- *
- * @param struct console *console
- *   The console; NULL does nothing.
- * @param const char *text
- *   The result.
- * @param int length
- *   What snprintf() gave, and nothing else: neither the size of the text's array nor a value for
- *   the text. When it is larger than the length of the text, the text was cut off. When it is
- *   smaller, it isn't what snprintf() gave. When it is negative, snprintf() failed, and nobody
- *   reads the text. An error takes the place of the text each time.
- */
-void console_print_formatted(struct console *console, const char *text, int length);
 
 /**
  * Start a table. Every function below takes the NULL of a table that couldn't be
@@ -733,7 +713,8 @@ void console_print_formatted(struct console *console, const char *text, int leng
 struct console_table* console_table_create(struct console *console, const char *const *header);
 
 /**
- * Add the next cell. The cells fill one row after another, from left to right.
+ * Add the next cell. The cells fill one row after another, from left to right. For a cell with
+ * values in it, take console_table_add_text() of console_rule_exceptions.h.
  *
  * @param struct console_table *table
  *   The table.
@@ -744,18 +725,6 @@ struct console_table* console_table_create(struct console *console, const char *
  *   is wider on the screen.
  */
 void console_table_add(struct console_table *table, const char *text);
-
-/**
- * Add the next cell, a finished text that snprintf() wrote, and format nothing here.
- *
- * @param struct console_table *table
- *   The table.
- * @param const char *text
- *   The cell, as for console_table_add().
- * @param int length
- *   What snprintf() gave, and nothing else, as for console_print_formatted().
- */
-void console_table_add_formatted(struct console_table *table, const char *text, int length);
 
 /**
  * Print a table to stdout: the header, a line under it, and the rows, in columns
