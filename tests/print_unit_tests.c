@@ -18,11 +18,15 @@
  * @brief Test the results that a command prints.
  */
 
-#include <limits.h>
+#include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
+#include <wchar.h>
 #include <test.h>
+#include <test_files.h>
+#include <test_surroundings.h>
+#include "../include/console_rule_exceptions.h"
 #include "capture.h"
 #include "print_unit_tests.h"
 #include "sample_program.h"
@@ -31,12 +35,22 @@
  * The functions that these tests check.
  */
 #define SUBJECT "console_print()"
-#define FORMATTED_SUBJECT "console_print_formatted()"
+#define TEXT_SUBJECT "console_print_text()"
 
 /**
  * The length of the longest result here.
  */
 #define LONG_LENGTH 100000
+
+/**
+ * Prints a line.
+ *
+ * @param struct console *console
+ *   The console.
+ * @param const char *text
+ *   The text, or NULL.
+ */
+typedef void (*print_function)(struct console *console, const char *text);
 
 /**
  * A text that a command prints, and what comes out.
@@ -51,19 +65,18 @@ struct print_case {
   const char *name;
 
   /**
+   * Which function prints it.
+   *
+   * @var print_function print.
+   */
+  print_function print;
+
+  /**
    * The text, or NULL.
    *
    * @var const char *text.
    */
   const char *text;
-
-  /**
-   * What the command says that snprintf() gave, for console_print_formatted().
-   * console_print() takes none.
-   *
-   * @var int length.
-   */
-  int length;
 
   /**
    * What stdout gets.
@@ -87,6 +100,13 @@ struct print_case {
 struct print_order {
 
   /**
+   * Which function prints the text.
+   *
+   * @var print_function print.
+   */
+  print_function print;
+
+  /**
    * The text, or NULL.
    *
    * @var const char *text.
@@ -94,61 +114,85 @@ struct print_order {
   const char *text;
 
   /**
-   * 1 when it calls console_print_formatted(), and 0 when it calls console_print().
+   * true when it prints a good line before the text and one after it.
    *
-   * @var int is_formatted.
+   * @var bool has_neighbors.
    */
-  int is_formatted;
-
-  /**
-   * What it says that snprintf() gave, for console_print_formatted().
-   *
-   * @var int length.
-   */
-  int length;
-
-  /**
-   * 1 when it prints a good line before the text and one after it; otherwise 0.
-   *
-   * @var int has_neighbors.
-   */
-  int has_neighbors;
+  bool has_neighbors;
 
   /**
    * What it returns.
    *
-   * @var int exit_code.
+   * @var enum console_exit_code exit_code.
    */
-  int exit_code;
+  enum console_exit_code exit_code;
 };
 
 /**
- * The texts for console_print().
+ * Print a text as the value of a format. A text that is NULL stands for the format.
+ *
+ * @param struct console *console
+ *   The console.
+ * @param const char *text
+ *   The text, or NULL.
  */
-static const struct print_case plain_cases[] = {
-  {.name = "a line", .text = "3 photos.", .results = "3 photos.\n", .errors = ""},
-  {.name = "an empty line", .text = "", .results = "\n", .errors = ""},
-  {.name = "a % means nothing", .text = "100 % %s %n %% %d", .results = "100 % %s %n %% %d\n", .errors = ""},
-  {.name = "every byte is printed as it is", .text = "a\tb\nc\x1B[m caf\xC3\xA9 \xFF", .results = "a\tb\nc\x1B[m caf\xC3\xA9 \xFF\n", .errors = ""},
-  {.name = "the text is NULL", .text = NULL, .results = "", .errors = "Error: the command 'print': it printed a result that is NULL.\n"},
-};
+static void print_value(struct console *console, const char *text) {
+  console_print_text(console, (text == NULL) ? NULL : "%s", text);
+}
 
 /**
- * The texts for console_print_formatted().
+ * Print a line with a value of each kind.
+ *
+ * @param struct console *console
+ *   The console.
+ * @param const char *text
+ *   The value that is a text.
  */
-static const struct print_case formatted_cases[] = {
-  {"a whole line", "3 photos.", 9, "3 photos.\n", ""},
-  {"an empty line from snprintf()", "", 0, "\n", ""},
-  {"a % in the text means nothing", "100 % %s %n %% %d", 17, "100 % %s %n %% %d\n", ""},
-  {"every byte is printed as snprintf() wrote it", "a\tb\nc\x1B[m caf\xC3\xA9 \xFF", 16, "a\tb\nc\x1B[m caf\xC3\xA9 \xFF\n", ""},
-  {"a text that is one byte longer than the program says", "3 photos.", 8, "", "Error: the command 'print': it printed a result that is longer than the given length.\n"},
-  {"a value in place of the length", "%d photos.", 3, "", "Error: the command 'print': it printed a result that is longer than the given length.\n"},
-  {"one byte is missing", "3 photos.", 10, "", "Error: the command 'print': it printed a result that was cut off.\n"},
-  {"nothing is left of the text", "", 1, "", "Error: the command 'print': it printed a result that was cut off.\n"},
-  {"snprintf() failed", "3 photos.", -1, "", "Error: the command 'print': it printed a result that couldn't be written as a text.\n"},
-  {"the smallest number", "", INT_MIN, "", "Error: the command 'print': it printed a result that couldn't be written as a text.\n"},
-  {"a formatted text is NULL", NULL, 0, "", "Error: the command 'print': it printed a result that is NULL.\n"},
-  {"a formatted text is NULL, with a length", NULL, 5, "", "Error: the command 'print': it printed a result that is NULL.\n"},
+static void print_kinds(struct console *console, const char *text) {
+  console_print_text(console, "%s: %zu pixels, %.1f MB, %d %%, '%c'", text, SIZE_MAX, 2.25, -50, 'x');
+}
+
+/**
+ * Print a format without values.
+ *
+ * @param struct console *console
+ *   The console.
+ * @param const char *text
+ *   Not used.
+ */
+static void print_no_value(struct console *console, const char *text) {
+  (void)text;
+  console_print_text(console, "3 photos, 100 %%.");
+}
+
+/**
+ * Print a text and a wide character that the language "C" can't write. printf() fails then.
+ *
+ * @param struct console *console
+ *   The console.
+ * @param const char *text
+ *   The text.
+ */
+static void print_letter(struct console *console, const char *text) {
+  console_print_text(console, "%s %lc", text, (wint_t)0x20AC);
+}
+
+/**
+ * The texts, and what each function prints of them.
+ */
+static const struct print_case print_cases[] = {
+  {"a line", console_print, "3 photos.", "3 photos.\n", ""},
+  {"an empty line", console_print, "", "\n", ""},
+  {"a % means nothing", console_print, "100 % %s %n %% %d", "100 % %s %n %% %d\n", ""},
+  {"every byte is printed as it is", console_print, "a\tb\nc\x1B[m caf\xC3\xA9 \xFF", "a\tb\nc\x1B[m caf\xC3\xA9 \xFF\n", ""},
+  {"the text is NULL", console_print, NULL, "", "Error: the command 'print': it printed a result that is NULL.\n"},
+  {"values of several kinds", print_kinds, "sea.jpg", "sea.jpg: 18446744073709551615 pixels, 2.2 MB, -50 %, 'x'\n", ""},
+  {"a format without values", print_no_value, NULL, "3 photos, 100 %.\n", ""},
+  {"an empty line from a format", print_value, "", "\n", ""},
+  {"a % in a value means nothing", print_value, "100 % %s %n %% %d", "100 % %s %n %% %d\n", ""},
+  {"every byte of a value is printed as it is", print_value, "a\tb\nc\x1B[m caf\xC3\xA9 \xFF", "a\tb\nc\x1B[m caf\xC3\xA9 \xFF\n", ""},
+  {"the format is NULL", print_value, NULL, "", "Error: the command 'print': it printed a result that is NULL.\n"},
+  {"a value that can't be written", print_letter, "sea.jpg", "", "Error: the command 'print': it printed a result that couldn't be written as a text.\n"},
 };
 
 /**
@@ -166,21 +210,17 @@ static const char *const print_arguments[] = {"print", NULL};
  * @param void *context
  *   A struct print_order.
  *
- * @return int
+ * @return enum console_exit_code
  *   What the order says.
  */
-static int run_print(struct console *console, const struct console_input *input, void *context) {
+static enum console_exit_code run_print(struct console *console, const struct console_input *input, void *context) {
   const struct print_order *order = context;
   (void)input;
-  if (order->has_neighbors != 0) {
+  if (order->has_neighbors) {
     console_print(console, "first");
   }
-  if (order->is_formatted != 0) {
-    console_print_formatted(console, order->text, order->length);
-  } else {
-    console_print(console, order->text);
-  }
-  if (order->has_neighbors != 0) {
+  order->print(console, order->text);
+  if (order->has_neighbors) {
     console_print(console, "last");
   }
   return order->exit_code;
@@ -209,25 +249,25 @@ static struct console* create_program(struct print_order *order) {
  * @param struct capture *capture
  *   The capture of the program.
  * @param struct print_order *order
- *   What the program's command does. It says which function prints the text.
+ *   What the program's command does.
  * @param const struct print_case *line
- *   The text.
+ *   The text, and the function that prints it.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-static int check_text(struct capture *capture, struct print_order *order, const struct print_case *line) {
+static size_t check_text(struct capture *capture, struct print_order *order, const struct print_case *line) {
   struct expected_run expected = {.results = line->results, .errors = line->errors};
   expected.exit_code = (line->errors[0] == '\0') ? CONSOLE_SUCCESS : CONSOLE_FAILURE;
+  order->print = line->print;
   order->text = line->text;
-  order->length = line->length;
-  order->has_neighbors = 0;
-  int failures = check_run(capture, print_arguments, &expected, line->name);
+  order->has_neighbors = false;
+  size_t failures = check_run(capture, print_arguments, &expected, line->name);
 
   char results[128];
   (void)snprintf(results, sizeof(results), "first\n%slast\n", line->results); // A cut text isn't what comes out.
   expected.results = results;
-  order->has_neighbors = 1;
+  order->has_neighbors = true;
   char name[96];
   (void)snprintf(name, sizeof(name), "%s, between two good lines", line->name); // Every name fits.
   failures += check_run(capture, print_arguments, &expected, name);
@@ -235,51 +275,66 @@ static int check_text(struct capture *capture, struct print_order *order, const 
 }
 
 /**
- * Print each text of both tables, with the function that it is for.
+ * Print each text of the table.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-static int check_texts(void) {
-  struct print_order order = {.is_formatted = 0, .exit_code = CONSOLE_SUCCESS};
+static size_t check_texts(void) {
+  struct print_order order = {.exit_code = CONSOLE_SUCCESS};
   struct capture capture;
   struct console *console = create_program(&order);
   start_capture(&capture, SUBJECT, console);
-  int failures = 0;
-  for (size_t i = 0; i < sizeof(plain_cases) / sizeof(plain_cases[0]); i++) {
-    failures += check_text(&capture, &order, &plain_cases[i]);
-  }
-  order.is_formatted = 1;
-  for (size_t i = 0; i < sizeof(formatted_cases) / sizeof(formatted_cases[0]); i++) {
-    failures += check_text(&capture, &order, &formatted_cases[i]);
+  size_t failures = 0;
+  for (size_t i = 0; i < sizeof(print_cases) / sizeof(print_cases[0]); i++) {
+    failures += check_text(&capture, &order, &print_cases[i]);
   }
   end_capture(&capture);
   return failures;
 }
 
 /**
- * Print while no command runs.
+ * Print to a console that is missing.
  *
- * @return int
- *   The number of checks that failed.
+ * @param void *context
+ *   Not used.
  */
-static int check_outside_command(void) {
-  (void)unit_test_keep_errors(ERROR_FOLDER); // When it fails, the check of the errors does too.
+static void print_to_nothing(void *context) {
+  (void)context;
   console_print(NULL, "3 photos.");
   console_print(NULL, NULL);
-  int failures = check_kept_errors(SUBJECT, "", "the console is NULL");
-  (void)unit_test_keep_errors(ERROR_FOLDER); // When it fails, the check of the errors does too.
-  console_print_formatted(NULL, "3 photos.", 9);
-  console_print_formatted(NULL, "3 photos.", -1);
-  failures += check_kept_errors(FORMATTED_SUBJECT, "", "the console is NULL for a formatted text");
+}
 
-  struct print_order order = {.text = "3 photos.", .exit_code = CONSOLE_SUCCESS};
+/**
+ * Print a text with a value in it to a console that is missing.
+ *
+ * @param void *context
+ *   Not used.
+ */
+static void print_text_to_nothing(void *context) {
+  (void)context;
+  print_kinds(NULL, "sea.jpg");
+  print_value(NULL, NULL);
+  print_letter(NULL, "sea.jpg");
+}
+
+/**
+ * Print while no command runs.
+ *
+ * @return size_t
+ *   The number of checks that failed.
+ */
+static size_t check_outside_command(void) {
+  size_t failures = unit_test_error_text(SUBJECT ": the console is NULL", "", print_to_nothing, NULL);
+  failures += unit_test_error_text(TEXT_SUBJECT ": the console is NULL for a text with values", "", print_text_to_nothing, NULL);
+
+  struct print_order order = {.print = console_print, .text = "3 photos.", .exit_code = CONSOLE_SUCCESS};
   struct capture capture;
   struct console *console = create_program(&order);
   start_capture(&capture, SUBJECT, console);
-  console_print_formatted(console, "before", 6);
+  console_print_text(console, "before %d", 1);
   console_print(console, NULL);
-  const struct expected_run expected = {.results = "before\n3 photos.\n", .error = "the program printed a result that is NULL."};
+  const struct expected_run expected = {.results = "before 1\n3 photos.\n", .error = "the program printed a result that is NULL."};
   failures += check_run(&capture, print_arguments, &expected, "before a run: a mistake there doesn't belong to the command");
   end_capture(&capture);
   return failures;
@@ -288,25 +343,25 @@ static int check_outside_command(void) {
 /**
  * Print a text that is longer than every buffer to a full disk.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-static int check_full_disk(void) {
+static size_t check_full_disk(void) {
   const struct expected_run expected = {.exit_code = CONSOLE_FAILURE, .error = "the results can't be written."};
   static char text[LONG_LENGTH + 1];
   memset(text, 'x', LONG_LENGTH);
-  struct print_order order = {.text = text, .is_formatted = 1, .length = LONG_LENGTH, .exit_code = CONSOLE_SUCCESS};
+  struct print_order order = {.print = print_value, .text = text, .exit_code = CONSOLE_SUCCESS};
   struct capture capture;
   struct console *console = create_program(&order);
   start_capture(&capture, SUBJECT, console);
   FILE *full_disk = unit_test_open_full_disk();
   send_results(&capture, full_disk);
-  int failures = check_run(&capture, print_arguments, &expected, "a full disk ends a good command in 1");
-  order.has_neighbors = 1;
+  size_t failures = check_run(&capture, print_arguments, &expected, "a full disk ends a good command in 1");
+  order.has_neighbors = true;
   failures += check_run(&capture, print_arguments, &expected, "three results on a full disk give one error");
   order.exit_code = CONSOLE_INVALID;
   int exit_code = run_captured(&capture, print_arguments);
-  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_INVALID, "a full disk doesn't change a 2");
+  failures += unit_test_report(SUBJECT, "a full disk doesn't change a 2", exit_code == CONSOLE_INVALID);
   end_capture(&capture);
   return failures;
 }
@@ -314,31 +369,31 @@ static int check_full_disk(void) {
 /**
  * Print a text that is longer than every buffer to a file.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-static int check_long_text(void) {
+static size_t check_long_text(void) {
   const struct expected_run expected = {.exit_code = CONSOLE_SUCCESS};
   static char text[LONG_LENGTH + 2];
   memset(text, 'x', LONG_LENGTH);
-  struct print_order order = {.text = text, .is_formatted = 1, .length = LONG_LENGTH, .exit_code = CONSOLE_SUCCESS};
+  struct print_order order = {.print = print_value, .text = text, .exit_code = CONSOLE_SUCCESS};
   struct capture capture;
   struct console *console = create_program(&order);
   start_capture(&capture, SUBJECT, console);
-  FILE *output = unit_test_open_text("", 0);
+  FILE *output = unit_test_open_text("");
   send_results(&capture, output);
-  int is_run_right = run_and_compare(&capture, print_arguments, &expected);
+  bool is_run_right = run_and_compare(&capture, print_arguments, &expected);
   text[LONG_LENGTH] = '\n';
-  int is_written = unit_test_stream_holds(output, text, LONG_LENGTH + 1);
+  bool is_written = unit_test_has_stream_bytes(output, text, LONG_LENGTH + 1);
   end_capture(&capture);
-  return unit_test_report(SUBJECT, is_run_right != 0 && is_written != 0, "a text of 100,000 bytes");
+  return unit_test_report(SUBJECT, "a text of 100,000 bytes", is_run_right && is_written);
 }
 
 /** {@inheritdoc} */
-int run_print_unit_tests(void) {
-  int failures = check_texts();
+size_t run_print_unit_tests(void) {
+  size_t failures = check_texts();
   failures += check_outside_command();
   failures += check_full_disk();
   failures += check_long_text();
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failures;
 }

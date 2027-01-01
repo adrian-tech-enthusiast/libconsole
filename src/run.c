@@ -19,9 +19,9 @@
  *   run_command.c runs. When it is wrong, refuse it. This is the place to begin to read.
  */
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
-#include <strutils.h>
 #include "closest.h"
 #include "command.h"
 #include "console_fields.h"
@@ -46,10 +46,10 @@
  * @param const struct console_refusal *refusal
  *   The reason.
  *
- * @return int
+ * @return enum console_exit_code
  *   CONSOLE_INVALID.
  */
-static int print_refusal(const struct console *console, const struct console_command *command, const struct console_refusal *refusal) {
+static enum console_exit_code print_refusal(const struct console *console, const struct console_command *command, const struct console_refusal *refusal) {
   console_internal_start_error(console->error_output);
   console_internal_refusal_write(console->error_output, refusal);
   fputc('\n', console->error_output);
@@ -65,10 +65,10 @@ static int print_refusal(const struct console *console, const struct console_com
  * @param const char *name
  *   What stands in place of its name.
  *
- * @return int
+ * @return enum console_exit_code
  *   CONSOLE_INVALID.
  */
-static int refuse_command(const struct console *console, const char *name) {
+static enum console_exit_code refuse_command(const struct console *console, const char *name) {
   size_t length = strlen(name);
   struct console_refusal refusal = {.kind = CONSOLE_REFUSAL_UNKNOWN_COMMAND, .text = name, .text_length = length};
   refusal.closest_name = console_internal_find_closest_command(console, name, length);
@@ -85,16 +85,17 @@ static int refuse_command(const struct console *console, const char *name) {
  * @param size_t length
  *   The length of its name, with the hyphens.
  *
- * @return int
- *   1 when it does; otherwise 0.
+ * @return bool
+ *   true when it does; otherwise false.
  */
-static int is_command_option(const struct console *console, const char *text, size_t length) {
+static bool is_command_option(const struct console *console, const char *text, size_t length) {
   for (size_t i = 0; i < console->commands.count; i++) {
-    if (console_internal_find_option(console->commands.elements[i], text, length) != NULL) {
-      return 1;
+    const struct console_command *command = console_internal_get_command(console, i);
+    if (console_internal_find_option(command, text, length) != NULL) {
+      return true;
     }
   }
-  return 0;
+  return false;
 }
 
 /**
@@ -105,14 +106,14 @@ static int is_command_option(const struct console *console, const char *text, si
  * @param const char *text
  *   The argument that holds the option. It isn't one that console_run() answers.
  *
- * @return int
+ * @return enum console_exit_code
  *   CONSOLE_INVALID.
  */
-static int refuse_first_option(const struct console *console, const char *text) {
+static enum console_exit_code refuse_first_option(const struct console *console, const char *text) {
   size_t length = strcspn(text, "=");
   struct console_refusal refusal = {.text = text, .text_length = length};
   const struct console_library_option *option = console_internal_find_library_option(text, length);
-  if (option != NULL && option->replaces_command != 0) {
+  if (option != NULL && option->replaces_command) {
     // Without a value, it was answered already.
     refusal.kind = CONSOLE_REFUSAL_FLAG_VALUE;
   } else if (option != NULL || is_command_option(console, text, length)) {
@@ -132,10 +133,10 @@ static int refuse_first_option(const struct console *console, const char *text) 
  * @param const char *text
  *   The argument.
  *
- * @return int
+ * @return enum console_exit_code
  *   CONSOLE_INVALID.
  */
-static int refuse_help_argument(const struct console *console, const char *text) {
+static enum console_exit_code refuse_help_argument(const struct console *console, const char *text) {
   size_t length = strlen(text);
   struct console_refusal refusal = {.kind = CONSOLE_REFUSAL_UNEXPECTED_ARGUMENT, .text = text, .text_length = length};
   return print_refusal(console, NULL, &refusal);
@@ -149,22 +150,22 @@ static int refuse_help_argument(const struct console *console, const char *text)
  * @param size_t argument_count
  *   The number of arguments.
  *
- * @return int
- *   1 when --help stands among the options, wherever that is; otherwise 0.
+ * @return bool
+ *   true when --help stands among the options, wherever that is; otherwise false.
  */
-static int is_help_asked(char *const *arguments, size_t argument_count) {
+static bool is_help_asked(char *const *arguments, size_t argument_count) {
   for (size_t i = 0; i < argument_count; i++) {
     if (strcmp(arguments[i], CONSOLE_HELP_OPTION) == 0) {
-      return 1;
+      return true;
     }
 
     // What follows are arguments, whatever they look like (POSIX, section 12.2,
     // guideline 10).
     if (strcmp(arguments[i], "--") == 0) {
-      return 0;
+      return false;
     }
   }
-  return 0;
+  return false;
 }
 
 /**
@@ -173,14 +174,14 @@ static int is_help_asked(char *const *arguments, size_t argument_count) {
  *
  * @param const struct console *console
  *   The console.
- * @param int exit_code
+ * @param enum console_exit_code exit_code
  *   How the run ends so far.
  *
- * @return int
+ * @return enum console_exit_code
  *   The same; CONSOLE_FAILURE for CONSOLE_SUCCESS when a result could not be
  *   written.
  */
-static int finish_output(const struct console *console, int exit_code) {
+static enum console_exit_code finish_output(const struct console *console, enum console_exit_code exit_code) {
   // ferror() tells of this write, and of every one before it.
   fflush(console->output);
   if (ferror(console->output) == 0) {
@@ -200,10 +201,10 @@ static int finish_output(const struct console *console, int exit_code) {
  * @param const struct console_command *command
  *   The command; NULL for the program.
  *
- * @return int
- *   One of enum console_exit_code.
+ * @return enum console_exit_code
+ *   How the run ends.
  */
-static int print_help(const struct console *console, const struct console_command *command) {
+static enum console_exit_code print_help(const struct console *console, const struct console_command *command) {
   if (!console_internal_can_print(console)) {
     return finish_output(console, CONSOLE_SUCCESS);
   }
@@ -221,10 +222,10 @@ static int print_help(const struct console *console, const struct console_comman
  * @param const struct console *console
  *   The console.
  *
- * @return int
- *   One of enum console_exit_code.
+ * @return enum console_exit_code
+ *   How the run ends.
  */
-static int print_version(const struct console *console) {
+static enum console_exit_code print_version(const struct console *console) {
   if (console_internal_can_print(console)) {
     console_internal_help_write_version(console->output, console);
   }
@@ -238,10 +239,10 @@ static int print_version(const struct console *console) {
  * @param const char *text
  *   The word.
  *
- * @return int
- *   1 when it is; otherwise 0.
+ * @return bool
+ *   true when it is; otherwise false.
  */
-static int is_help(const char *text) {
+static bool is_help(const char *text) {
   return strcmp(text, CONSOLE_HELP_NAME) == 0 || strcmp(text, CONSOLE_HELP_OPTION) == 0;
 }
 
@@ -255,10 +256,10 @@ static int is_help(const char *text) {
  * @param size_t argument_count
  *   The number of arguments.
  *
- * @return int
- *   One of enum console_exit_code.
+ * @return enum console_exit_code
+ *   How the run ends.
  */
-static int answer_help(const struct console *console, char *const *arguments, size_t argument_count) {
+static enum console_exit_code answer_help(const struct console *console, char *const *arguments, size_t argument_count) {
   const struct console_command *command = NULL;
   if (argument_count > 0 && !is_help(arguments[0])) {
     command = console_internal_find_command(console, arguments[0]);
@@ -286,10 +287,10 @@ static int answer_help(const struct console *console, char *const *arguments, si
  * @param size_t argument_count
  *   The number of arguments.
  *
- * @return int
- *   One of enum console_exit_code.
+ * @return enum console_exit_code
+ *   How the run ends.
  */
-static int answer_command(struct console *console, const struct console_command *command, char *const *arguments, size_t argument_count) {
+static enum console_exit_code answer_command(struct console *console, const struct console_command *command, char *const *arguments, size_t argument_count) {
   if (is_help_asked(arguments, argument_count)) {
     return print_help(console, command);
   }
@@ -303,7 +304,7 @@ static int answer_command(struct console *console, const struct console_command 
     console_internal_write_error(console->error_output, CONSOLE_NO_MEMORY);
     return CONSOLE_FAILURE;
   }
-  int exit_code = console_internal_run_command(console, command, &input);
+  enum console_exit_code exit_code = console_internal_run_command(console, command, &input);
   console_internal_input_clear(&input);
   if (exit_code == CONSOLE_INVALID) {
     console_internal_help_write_usage(console->error_output, console, command);
@@ -321,10 +322,10 @@ static int answer_command(struct console *console, const struct console_command 
  * @param size_t argument_count
  *   The number of arguments, at least 1.
  *
- * @return int
- *   One of enum console_exit_code.
+ * @return enum console_exit_code
+ *   How the run ends.
  */
-static int answer(struct console *console, char *const *arguments, size_t argument_count) {
+static enum console_exit_code answer(struct console *console, char *const *arguments, size_t argument_count) {
   const char *name = arguments[0];
 
   // What follows one of these two is ignored (GNU Coding Standards, sections 4.8.1 and
@@ -366,12 +367,20 @@ static const char* find_program_mistake(const struct console *console) {
   return (console->commands.count == 0) ? "the program has no commands." : NULL;
 }
 
-/** {@inheritdoc} */
-int console_run(struct console *console, int argc, char **argv) {
-  if (console == NULL) {
-    console_internal_write_error(stderr, "there is no console.");
-    return CONSOLE_FAILURE;
-  }
+/**
+ * Read the command line of a console, and run the command it asks for.
+ *
+ * @param struct console *console
+ *   The console.
+ * @param int argc
+ *   The number of arguments, as main() receives it.
+ * @param char **argv
+ *   The arguments, as main() receives them.
+ *
+ * @return enum console_exit_code
+ *   How the run ends.
+ */
+static enum console_exit_code run_console(struct console *console, int argc, char **argv) {
   console_internal_connect_needs(console);
   const char *mistake = find_program_mistake(console);
   if (mistake != NULL) {
@@ -386,4 +395,15 @@ int console_run(struct console *console, int argc, char **argv) {
     return CONSOLE_INVALID;
   }
   return answer(console, argv + 1, (size_t)argc - 1);
+}
+
+/** {@inheritdoc} */
+int console_run(struct console *console, int argc, char **argv) {
+  enum console_exit_code exit_code = CONSOLE_FAILURE;
+  if (console == NULL) {
+    console_internal_write_error(stderr, "there is no console.");
+  } else {
+    exit_code = run_console(console, argc, argv);
+  }
+  return (int)exit_code;
 }

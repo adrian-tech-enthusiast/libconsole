@@ -40,7 +40,7 @@ enum console_value_status {
   CONSOLE_VALUE_WRONG,
 
   /**
-   * It is a number that its type can't hold: larger than the largest uint64_t, farther from 0 than
+   * It is a number that its type can't hold: larger than the largest size_t, farther from 0 than
    * the largest double, or so close to 0 that a double would become 0.
    */
   CONSOLE_VALUE_OUT_OF_RANGE,
@@ -58,13 +58,13 @@ enum console_value_status {
  *   The option or argument it is for; not a flag.
  * @param const char *text
  *   The value as it was written.
- * @param struct console_value *value
+ * @param struct console_value *value_out
  *   Receives the value. It keeps the text, which isn't copied.
  *
  * @return enum console_value_status
  *   CONSOLE_VALUE_READ, which is 0, on success; otherwise the reason why not.
  */
-enum console_value_status console_internal_value_read(const struct console_item *item, const char *text, struct console_value *value);
+enum console_value_status console_internal_value_read(const struct console_item *item, const char *text, struct console_value *value_out);
 
 /**
  * Write what a value must be, such as "a whole number from 1 to 20000".

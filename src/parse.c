@@ -19,6 +19,7 @@
  *   argument, put the values in groups, and check that nothing is missing.
  */
 
+#include <stdbool.h>
 #include <allocator.h>
 #include "command.h"
 #include "console_fields.h"
@@ -37,17 +38,17 @@
  *   The parser, which has read every argument.
  * @param size_t item_index
  *   The place of the option or argument in the command's list.
- * @param struct console_value *values
+ * @param struct console_value *values_out
  *   Receives the values.
  *
  * @return size_t
  *   The number of values.
  */
-static size_t copy_values_of(const struct console_parser *parser, size_t item_index, struct console_value *values) {
+static size_t copy_values_of(const struct console_parser *parser, size_t item_index, struct console_value *values_out) {
   size_t count = 0;
   for (size_t i = 0; i < parser->value_count; i++) {
     if (parser->values[i].item->index == item_index) {
-      values[count] = parser->values[i];
+      values_out[count] = parser->values[i];
       count++;
     }
   }
@@ -74,26 +75,26 @@ static void group_values(const struct console_parser *parser, struct console_inp
 }
 
 /**
- * Check that everything is given that must be.
+ * Accept the command line when everything is given that must be, or keep what is missing.
  *
  * @param struct console_parser *parser
  *   The parser.
  * @param const struct console_input *input
  *   The values.
  *
- * @return int
- *   0 when it is; 1 when the command line is refused.
+ * @return bool
+ *   true when it is; false when the command line is refused.
  */
-static int check_required(struct console_parser *parser, const struct console_input *input) {
-  const struct console_list *items = &parser->command->items;
-  for (size_t i = 0; i < items->count; i++) {
-    const struct console_item *item = items->elements[i];
+static bool accept_required(struct console_parser *parser, const struct console_input *input) {
+  const struct console_command *command = parser->command;
+  for (size_t i = 0; i < command->items.count; i++) {
+    const struct console_item *item = console_internal_get_item(command, i);
     if (console_internal_is_required(item->use) && console_internal_count_values(input, item) == 0) {
       *parser->refusal = (struct console_refusal){.kind = CONSOLE_REFUSAL_MISSING, .item = item};
-      return 1;
+      return false;
     }
   }
-  return 0;
+  return true;
 }
 
 /**
@@ -104,37 +105,38 @@ static int check_required(struct console_parser *parser, const struct console_in
  * @param const struct console_item *option
  *   The option.
  *
- * @return int
- *   1 when the other one is missing; otherwise 0.
+ * @return bool
+ *   true when the other one is missing; otherwise false.
  */
-static int is_need_missing(const struct console_input *input, const struct console_item *option) {
+static bool is_need_missing(const struct console_input *input, const struct console_item *option) {
   if (option->needed_item == NULL || console_internal_count_values(input, option) == 0) {
-    return 0;
+    return false;
   }
   return console_internal_count_values(input, option->needed_item) == 0;
 }
 
 /**
- * Check that each option comes with the one it needs.
+ * Accept the command line when each option comes with the one it needs, or keep the first that
+ * doesn't.
  *
  * @param struct console_parser *parser
  *   The parser.
  * @param const struct console_input *input
  *   The values.
  *
- * @return int
- *   0 when it does; 1 when the command line is refused.
+ * @return bool
+ *   true when it does; false when the command line is refused.
  */
-static int check_needs(struct console_parser *parser, const struct console_input *input) {
-  const struct console_list *items = &parser->command->items;
-  for (size_t i = 0; i < items->count; i++) {
-    const struct console_item *item = items->elements[i];
+static bool accept_needs(struct console_parser *parser, const struct console_input *input) {
+  const struct console_command *command = parser->command;
+  for (size_t i = 0; i < command->items.count; i++) {
+    const struct console_item *item = console_internal_get_item(command, i);
     if (is_need_missing(input, item)) {
       *parser->refusal = (struct console_refusal){.kind = CONSOLE_REFUSAL_NEED, .item = item};
-      return 1;
+      return false;
     }
   }
-  return 0;
+  return true;
 }
 
 /**
@@ -145,19 +147,16 @@ static int check_needs(struct console_parser *parser, const struct console_input
  * @param struct console_input *input
  *   The input.
  *
- * @return int
- *   0 on success. 1 when there is no memory left; the caller frees what there is.
+ * @return bool
+ *   true on success. false when there is no memory left; the caller frees what there is.
  */
-static int allocate_values(struct console_parser *parser, struct console_input *input) {
+static bool allocate_values(struct console_parser *parser, struct console_input *input) {
   // One more than there can be, because no block has room for nothing.
   size_t value_room = parser->argument_count + 1;
   parser->values = allocator_allocate(value_room, sizeof(*parser->values));
   input->values = allocator_allocate(value_room, sizeof(*input->values));
   input->starts = allocator_allocate(parser->command->items.count + 1, sizeof(*input->starts));
-  if (parser->values == NULL || input->values == NULL || input->starts == NULL) {
-    return 1;
-  }
-  return 0;
+  return parser->values != NULL && input->values != NULL && input->starts != NULL;
 }
 
 /**
@@ -172,31 +171,31 @@ static int allocate_values(struct console_parser *parser, struct console_input *
  *   What the command line is.
  */
 static enum console_parse_result parse_arguments(struct console_parser *parser, struct console_input *input) {
-  if (console_internal_read_arguments(parser) != 0) {
-    return (parser->is_memory_missing != 0) ? CONSOLE_PARSE_NO_MEMORY : CONSOLE_PARSE_REFUSED;
+  if (!console_internal_read_arguments(parser)) {
+    return parser->is_memory_missing ? CONSOLE_PARSE_NO_MEMORY : CONSOLE_PARSE_REFUSED;
   }
   group_values(parser, input);
-  if (check_required(parser, input) != 0 || check_needs(parser, input) != 0) {
+  if (!accept_required(parser, input) || !accept_needs(parser, input)) {
     return CONSOLE_PARSE_REFUSED;
   }
   return CONSOLE_PARSE_DONE;
 }
 
 /** {@inheritdoc} */
-enum console_parse_result console_internal_parse(const struct console_command *command, char *const *arguments, size_t argument_count, struct console_input *input, struct console_refusal *refusal) {
-  struct console_parser parser = {.command = command, .arguments = arguments, .argument_count = argument_count, .refusal = refusal};
+enum console_parse_result console_internal_parse(const struct console_command *command, char *const *arguments, size_t argument_count, struct console_input *input_out, struct console_refusal *refusal_out) {
+  struct console_parser parser = {.command = command, .arguments = arguments, .argument_count = argument_count, .refusal = refusal_out};
 
   // What is shown now: a run inside a run keeps what the outer one shows.
-  parser.lowest_level = command->console->screen.destination.lowest_level;
-  *input = (struct console_input){.command = command};
+  parser.lowest_level = command->console->screen.lowest_level;
+  *input_out = (struct console_input){.command = command};
   enum console_parse_result result = CONSOLE_PARSE_NO_MEMORY;
-  if (allocate_values(&parser, input) == 0) {
-    result = parse_arguments(&parser, input);
+  if (allocate_values(&parser, input_out)) {
+    result = parse_arguments(&parser, input_out);
   }
-  input->lowest_level = parser.lowest_level;
+  input_out->lowest_level = parser.lowest_level;
   allocator_free(parser.values);
   if (result != CONSOLE_PARSE_DONE) {
-    console_internal_input_clear(input);
+    console_internal_input_clear(input_out);
   }
   return result;
 }

@@ -29,12 +29,13 @@
  * Every text given to a function that describes is copied. One thread at a time
  * uses a console.
  *
- * Results go to stdout, with console_print() and console_print_formatted(). Messages go
- * through liblogger, with logger_log(), and console_run() shows them on stderr while a
- * command runs. So those of every library that the command uses are shown too.
+ * Results go to stdout, with console_print(), or with console_print_text() of
+ * console_rule_exceptions.h when a value stands in them. Messages go through liblogger, with
+ * logger_log(), and console_run() shows them on stderr while a command runs. So those of
+ * every library that the command uses are shown too.
  *
- * A program has one console. A command that runs a command of another console shows
- * each message twice.
+ * A program has one console. When a command runs a command of another one, the messages
+ * are shown as the first command line asks for.
  *
  * README.md says what the library takes from each of these, and what it doesn't:
  *
@@ -54,8 +55,8 @@
 #ifndef CONSOLE_H
 #define CONSOLE_H
 
+#include <stdbool.h>
 #include <stddef.h>
-#include <stdint.h>
 
 /**
  * A program: its name and its commands.
@@ -265,15 +266,16 @@ struct console_argument {
  * @param void *context
  *   What the program gave to console_add_command().
  *
- * @return int
- *   One of enum console_exit_code. Any other number counts as CONSOLE_FAILURE.
+ * @return enum console_exit_code
+ *   How the command ends, and the program with it. A program has no exit codes of its own:
+ *   any other number counts as CONSOLE_FAILURE.
  *   CONSOLE_FAILURE says that the work wasn't done. The library adds nothing to it, so
  *   the function sends the reason before that, as an error.
  *   CONSOLE_INVALID says that the values are wrong, such as two that don't fit
  *   together. The library then prints how to use the command, and the function
  *   sends the reason before that, as an error.
  */
-typedef int (*console_command_function)(struct console *console, const struct console_input *input, void *context);
+typedef enum console_exit_code (*console_command_function)(struct console *console, const struct console_input *input, void *context);
 
 /**
  * Create a console.
@@ -290,21 +292,24 @@ typedef int (*console_command_function)(struct console *console, const struct co
 struct console* console_create(const struct console_program *program);
 
 /**
- * Free a console and everything described in it.
+ * Free a console and everything described in it, and set the pointer to it to NULL.
  *
  * A command that runs can't free its own console: that does nothing but print an error, and
- * the run ends in CONSOLE_FAILURE. The program frees the console after the run.
+ * the run ends in CONSOLE_FAILURE. The pointer stays then, and the program frees the console
+ * after the run.
  *
- * @param struct console *console
- *   The console, or NULL.
+ * @param struct console **console
+ *   The address of the pointer to the console. NULL does nothing, and so does a pointer that is
+ *   NULL.
  */
-void console_destroy(struct console *console);
+void console_destroy(struct console **console);
 
 /**
  * Describe a command.
  *
  * A name, also that of an option or an argument, has up to 63 lower-case letters,
- * digits and hyphens, and starts with a letter. "help" is the library's.
+ * digits and hyphens, and starts with a letter. "help" is the library's. Two options or
+ * arguments of one command with the same name are a mistake; two commands may share one.
  *
  * @param struct console *console
  *   The console.
@@ -328,8 +333,7 @@ struct console_command* console_add_command(struct console *console, const char 
  * Describe an option without a value, such as --force. All options are long ones,
  * as in section 4.8 of the GNU Coding Standards.
  *
- * "help", "quiet" and "verbose" are the library's. An option and an argument of
- * one command can't have the same name.
+ * "help", "quiet" and "verbose" are the library's.
  *
  * @param struct console_command *command
  *   The command.
@@ -358,13 +362,13 @@ void console_add_text_option(struct console_command *command, const struct conso
  *   The command.
  * @param const struct console_option *option
  *   The option.
- * @param uint64_t minimum
+ * @param size_t minimum
  *   The smallest number it takes. 0 is no limit. Two limits in the wrong order are a
  *   mistake.
- * @param uint64_t maximum
- *   The largest number it takes. UINT64_MAX is no limit.
+ * @param size_t maximum
+ *   The largest number it takes. SIZE_MAX is no limit.
  */
-void console_add_number_option(struct console_command *command, const struct console_option *option, uint64_t minimum, uint64_t maximum);
+void console_add_number_option(struct console_command *command, const struct console_option *option, size_t minimum, size_t maximum);
 
 /**
  * Describe an option whose value is a decimal number, such as --quality <x>.
@@ -398,11 +402,10 @@ void console_add_decimal_option(struct console_command *command, const struct co
  * @param const struct console_option *option
  *   The option.
  * @param const char *const *choices
- *   The words, choice_count of them, each one different and not empty. They are copied.
- * @param size_t choice_count
- *   The number of words, at least 1.
+ *   The words, at least one, each one different and not empty. The list ends with NULL, as
+ *   argv does. They are copied.
  */
-void console_add_choice_option(struct console_command *command, const struct console_option *option, const char *const *choices, size_t choice_count);
+void console_add_choice_option(struct console_command *command, const struct console_option *option, const char *const *choices);
 
 /**
  * Describe an argument, a value without a name in front of it: a text that isn't
@@ -426,11 +429,10 @@ void console_add_argument(struct console_command *command, const struct console_
  * @param const struct console_argument *argument
  *   The argument.
  * @param const char *const *choices
- *   The words, choice_count of them, each one different and not empty. They are copied.
- * @param size_t choice_count
- *   The number of words, at least 1.
+ *   The words, at least one, each one different and not empty. The list ends with NULL, as
+ *   argv does. They are copied.
  */
-void console_add_choice_argument(struct console_command *command, const struct console_argument *argument, const char *const *choices, size_t choice_count);
+void console_add_choice_argument(struct console_command *command, const struct console_argument *argument, const char *const *choices);
 
 /**
  * Read the command line, and run the command it asks for.
@@ -459,10 +461,12 @@ void console_add_choice_argument(struct console_command *command, const struct c
  * one counts. A line that this function prints by itself is an error, and is shown
  * under --quiet too.
  *
- * To show them, this function adds a destination to the logger, and removes it when
- * the command returns. So no other thread may use the logger at those two moments:
+ * To show them, this function adds stderr to the logger, and removes it when the command
+ * returns. When the program has added stderr itself, it stays as the program wants it, and
+ * --quiet and --verbose change nothing. No other thread may use the logger at those two moments:
  * a command waits for its threads before it returns, and also before it runs another
- * command. And the function of a destination can't call this one: the logger lets it add none.
+ * command. And the function of a destination can't call this one: the logger lets it add
+ * nothing.
  *
  * A command that runs can't describe anything: that comes before. Every function
  * that describes then changes nothing and prints an error, and the run ends in
@@ -492,113 +496,192 @@ void console_add_choice_argument(struct console_command *command, const struct c
 int console_run(struct console *console, int argc, char **argv);
 
 /**
- * Count how many times the user gave a flag, an option or an argument.
+ * Tell whether the user gave a flag or an option.
  *
- * In this function and the six below, a name that the command doesn't have, or a
- * value of another kind, is a mistake of the program: the function prints an
- * error and gives 0 or NULL, and console_run() ends in CONSOLE_FAILURE. NULL in place of
- * the input gives 0 or NULL too, but in silence: without it there is no console that could
- * report it.
+ * This function and the eleven below read what the user gave. Each takes the description
+ * that the command has of an option or an argument: the same struct that described it, so
+ * that the compiler finds a wrong one.
+ *
+ *   size_t pixels = console_input_number(input, &width);
+ *
+ * Each command has its own options, and only the name of a description is compared. So the
+ * description of another command's option asks for the option of that name in this command.
+ * When this one has none, or its value is of another kind, that is a mistake of the program:
+ * the function prints an error and gives false, 0 or NULL, and console_run() ends in
+ * CONSOLE_FAILURE.
+ *
+ * NULL in place of the input gives the same, but in silence: without it there is no console
+ * that could report it.
  *
  * @param const struct console_input *input
  *   The input.
- * @param const char *name
- *   The name, without hyphens.
+ * @param const struct console_option *option
+ *   The flag or option.
+ *
+ * @return bool
+ *   true when it was given, once or more. A default doesn't count.
+ */
+bool console_input_is_given(const struct console_input *input, const struct console_option *option);
+
+/**
+ * Count how many times the user gave an option that can be repeated. Whether one was given
+ * at all is the question of console_input_is_given().
+ *
+ * @param const struct console_input *input
+ *   The input.
+ * @param const struct console_option *option
+ *   The option.
  *
  * @return size_t
  *   The count. A default doesn't count.
  */
-size_t console_input_count(const struct console_input *input, const char *name);
+size_t console_input_count(const struct console_input *input, const struct console_option *option);
 
 /**
- * Get a text, a choice or an argument.
+ * Get the value of an option that takes a text or one of a list of words.
  *
  * @param const struct console_input *input
  *   The input.
- * @param const char *name
- *   The name, without hyphens.
+ * @param const struct console_option *option
+ *   The option.
  *
  * @return const char*
  *   The last value given, or the default; NULL without either. It is valid until
  *   the command returns.
  */
-const char* console_input_text(const struct console_input *input, const char *name);
+const char* console_input_text(const struct console_input *input, const struct console_option *option);
 
 /**
- * Get a whole number.
+ * Get the value of an option that takes a whole number.
  *
  * @param const struct console_input *input
  *   The input.
- * @param const char *name
- *   The option's name, without hyphens.
+ * @param const struct console_option *option
+ *   The option.
  *
- * @return uint64_t
+ * @return size_t
  *   The last value given, or the default; 0 without either.
  */
-uint64_t console_input_number(const struct console_input *input, const char *name);
+size_t console_input_number(const struct console_input *input, const struct console_option *option);
 
 /**
- * Get a decimal number.
+ * Get the value of an option that takes a decimal number.
  *
  * @param const struct console_input *input
  *   The input.
- * @param const char *name
- *   The option's name, without hyphens.
+ * @param const struct console_option *option
+ *   The option.
  *
  * @return double
  *   The last value given, or the default; 0 without either.
  */
-double console_input_decimal(const struct console_input *input, const char *name);
+double console_input_decimal(const struct console_input *input, const struct console_option *option);
 
 /**
- * Get one of the values of a repeated text, choice or argument.
+ * Get one of the values of a repeated option that takes a text or one of a list of words.
  *
  * @param const struct console_input *input
  *   The input.
- * @param const char *name
- *   The name, without hyphens.
+ * @param const struct console_option *option
+ *   The option.
  * @param size_t index
  *   Which one, from 0, in the order they were given.
  *
  * @return const char*
  *   The value; NULL when there are not that many.
  */
-const char* console_input_text_at(const struct console_input *input, const char *name, size_t index);
+const char* console_input_text_at(const struct console_input *input, const struct console_option *option, size_t index);
 
 /**
- * Get one of the values of a repeated whole number.
+ * Get one of the values of a repeated option that takes a whole number.
  *
  * @param const struct console_input *input
  *   The input.
- * @param const char *name
- *   The option's name, without hyphens.
+ * @param const struct console_option *option
+ *   The option.
  * @param size_t index
  *   Which one, from 0, in the order they were given.
  *
- * @return uint64_t
+ * @return size_t
  *   The value; 0 when there are not that many.
  */
-uint64_t console_input_number_at(const struct console_input *input, const char *name, size_t index);
+size_t console_input_number_at(const struct console_input *input, const struct console_option *option, size_t index);
 
 /**
- * Get one of the values of a repeated decimal number.
+ * Get one of the values of a repeated option that takes a decimal number.
  *
  * @param const struct console_input *input
  *   The input.
- * @param const char *name
- *   The option's name, without hyphens.
+ * @param const struct console_option *option
+ *   The option.
  * @param size_t index
  *   Which one, from 0, in the order they were given.
  *
  * @return double
  *   The value; 0 when there are not that many.
  */
-double console_input_decimal_at(const struct console_input *input, const char *name, size_t index);
+double console_input_decimal_at(const struct console_input *input, const struct console_option *option, size_t index);
+
+/**
+ * Tell whether the user gave an argument.
+ *
+ * @param const struct console_input *input
+ *   The input.
+ * @param const struct console_argument *argument
+ *   The argument.
+ *
+ * @return bool
+ *   true when it was given, once or more. A default doesn't count.
+ */
+bool console_input_has_argument(const struct console_input *input, const struct console_argument *argument);
+
+/**
+ * Count how many times the user gave an argument that can be repeated.
+ *
+ * @param const struct console_input *input
+ *   The input.
+ * @param const struct console_argument *argument
+ *   The argument.
+ *
+ * @return size_t
+ *   The count. A default doesn't count.
+ */
+size_t console_input_argument_count(const struct console_input *input, const struct console_argument *argument);
+
+/**
+ * Get the value of an argument, which is always a text.
+ *
+ * @param const struct console_input *input
+ *   The input.
+ * @param const struct console_argument *argument
+ *   The argument.
+ *
+ * @return const char*
+ *   The last value given, or the default; NULL without either. It is valid until
+ *   the command returns.
+ */
+const char* console_input_argument(const struct console_input *input, const struct console_argument *argument);
+
+/**
+ * Get one of the values of a repeated argument.
+ *
+ * @param const struct console_input *input
+ *   The input.
+ * @param const struct console_argument *argument
+ *   The argument.
+ * @param size_t index
+ *   Which one, from 0, in the order they were given.
+ *
+ * @return const char*
+ *   The value; NULL when there are not that many.
+ */
+const char* console_input_argument_at(const struct console_input *input, const struct console_argument *argument, size_t index);
 
 /**
  * Print a result to stdout, and end it with a line break.
  *
- * The bytes are printed as they are, and a % means nothing here. A text that is NULL is
+ * The bytes are printed as they are, and a % means nothing here: for a text with values in it,
+ * take console_print_text() of console_rule_exceptions.h. A text that is NULL is
  * never printed as a result: an error takes its place, and while a command runs,
  * console_run() ends in CONSOLE_FAILURE. Before a run and after it, there is only the
  * error, and the program decides how it ends.
@@ -615,47 +698,25 @@ double console_input_decimal_at(const struct console_input *input, const char *n
 void console_print(struct console *console, const char *text);
 
 /**
- * Print a finished text that snprintf() wrote, and format nothing here: a % means nothing. The
- * command hands over what snprintf() gave, and doesn't have to check it:
- *
- *   int length = snprintf(text, sizeof(text), "%zu photos.", photo_count);
- *   console_print_formatted(console, text, length);
- *
- * It does the same as console_print(). A text that isn't whole is never printed either: an
- * error takes its place, as for one that is NULL.
- *
- * @param struct console *console
- *   The console; NULL does nothing.
- * @param const char *text
- *   The result.
- * @param int length
- *   What snprintf() gave, and nothing else: neither the size of the text's array nor a value for
- *   the text. When it is larger than the length of the text, the text was cut off. When it is
- *   smaller, it isn't what snprintf() gave. When it is negative, snprintf() failed, and nobody
- *   reads the text. An error takes the place of the text each time.
- */
-void console_print_formatted(struct console *console, const char *text, int length);
-
-/**
  * Start a table. Every function below takes the NULL of a table that couldn't be
  * made, and does nothing.
  *
  * @param struct console *console
  *   The console, which has to outlive the table.
  * @param const char *const *header
- *   The names of the columns, column_count of them. They are copied.
- * @param size_t column_count
- *   The number of columns, at least 1.
+ *   The names of the columns, at least one. The list ends with NULL, as argv does. They are
+ *   copied.
  *
  * @return struct console_table*
  *   The table, which console_table_destroy() frees; NULL when something is missing
  *   or there is no memory left. The error is printed, and console_run() ends in
  *   CONSOLE_FAILURE.
  */
-struct console_table* console_table_create(struct console *console, const char *const *header, size_t column_count);
+struct console_table* console_table_create(struct console *console, const char *const *header);
 
 /**
- * Add the next cell. The cells fill one row after another, from left to right.
+ * Add the next cell. The cells fill one row after another, from left to right. For a cell with
+ * values in it, take console_table_add_text() of console_rule_exceptions.h.
  *
  * @param struct console_table *table
  *   The table.
@@ -666,18 +727,6 @@ struct console_table* console_table_create(struct console *console, const char *
  *   is wider on the screen.
  */
 void console_table_add(struct console_table *table, const char *text);
-
-/**
- * Add the next cell, a finished text that snprintf() wrote, and format nothing here.
- *
- * @param struct console_table *table
- *   The table.
- * @param const char *text
- *   The cell, as for console_table_add().
- * @param int length
- *   What snprintf() gave, and nothing else, as for console_print_formatted().
- */
-void console_table_add_formatted(struct console_table *table, const char *text, int length);
 
 /**
  * Print a table to stdout: the header, a line under it, and the rows, in columns
@@ -696,11 +745,12 @@ void console_table_add_formatted(struct console_table *table, const char *text, 
 void console_table_print(const struct console_table *table);
 
 /**
- * Free a table.
+ * Free a table, and set the pointer to it to NULL. A command frees its tables before it returns.
  *
- * @param struct console_table *table
- *   The table; NULL does nothing.
+ * @param struct console_table **table
+ *   The address of the pointer to the table. NULL does nothing, and so does a pointer that is
+ *   NULL.
  */
-void console_table_destroy(struct console_table *table);
+void console_table_destroy(struct console_table **table);
 
 #endif // CONSOLE_H

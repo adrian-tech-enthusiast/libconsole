@@ -19,10 +19,10 @@
  *   the one of a command that runs. What the user did wrong is in refusal.c.
  */
 
-#include <stdint.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
-#include <strutils.h>
+#include <str.h>
 #include "command.h"
 #include "console_fields.h"
 #include "mistake.h"
@@ -64,8 +64,8 @@ struct shown_name {
  */
 static struct shown_name cut_name(const char *name) {
   struct shown_name shown;
-  int is_cut = st_copy_start(name, SIZE_MAX, shown.text, MAX_SHOWN_LENGTH + 1);
-  if (is_cut != 0) {
+  str_copy_text_into(name, shown.text, MAX_SHOWN_LENGTH + 1);
+  if (strlen(name) > MAX_SHOWN_LENGTH) {
     size_t length = strlen(shown.text);
     memcpy(&shown.text[length], dots, sizeof(dots));
   }
@@ -75,7 +75,7 @@ static struct shown_name cut_name(const char *name) {
 /** {@inheritdoc} */
 void console_internal_keep_mistake(struct console *console, const char *text) {
   // It fits: the text is a short one of the library.
-  (void)st_copy_start(text, SIZE_MAX, console->mistake, sizeof(console->mistake));
+  str_copy_text_into(text, console->mistake, sizeof(console->mistake));
 }
 
 /** {@inheritdoc} */
@@ -124,8 +124,8 @@ static void start_report(const struct console *console, const struct console_com
 static void end_report(struct console *console) {
   fputc('\n', console->error_output);
 
-  // Without a command, the next one doesn't fail for it: each starts at 0.
-  console->has_command_mistake = 1;
+  // Without a command, the next one doesn't fail for it: each starts without a mistake.
+  console->has_command_mistake = true;
 }
 
 /** {@inheritdoc} */

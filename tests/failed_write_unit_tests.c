@@ -18,10 +18,12 @@
  * @brief Test what a run still writes after a write that failed: nothing.
  */
 
+#include <stdbool.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <test.h>
+#include <test_files.h>
+#include "../include/console_rule_exceptions.h"
 #include "capture.h"
 #include "failed_write_unit_tests.h"
 #include "sample_program.h"
@@ -72,13 +74,33 @@ struct late_case {
  * @param void *context
  *   Not used.
  *
- * @return int
+ * @return enum console_exit_code
  *   CONSOLE_SUCCESS.
  */
-static int run_print(struct console *console, const struct console_input *input, void *context) {
+static enum console_exit_code run_print(struct console *console, const struct console_input *input, void *context) {
   (void)input;
   (void)context;
   console_print(console, LONG_RESULT);
+  return CONSOLE_SUCCESS;
+}
+
+/**
+ * Print the same result as a value, as the command "print-value".
+ *
+ * @param struct console *console
+ *   The console.
+ * @param const struct console_input *input
+ *   Not used.
+ * @param void *context
+ *   Not used.
+ *
+ * @return enum console_exit_code
+ *   CONSOLE_SUCCESS.
+ */
+static enum console_exit_code run_print_value(struct console *console, const struct console_input *input, void *context) {
+  (void)input;
+  (void)context;
+  console_print_text(console, "%s", LONG_RESULT);
   return CONSOLE_SUCCESS;
 }
 
@@ -92,17 +114,17 @@ static int run_print(struct console *console, const struct console_input *input,
  * @param void *context
  *   Not used.
  *
- * @return int
+ * @return enum console_exit_code
  *   CONSOLE_SUCCESS.
  */
-static int run_table(struct console *console, const struct console_input *input, void *context) {
+static enum console_exit_code run_table(struct console *console, const struct console_input *input, void *context) {
   (void)input;
   (void)context;
-  const char *const header[] = {"Photo"};
-  struct console_table *table = console_table_create(console, header, 1);
+  const char *const header[] = {"Photo", NULL};
+  struct console_table *table = console_table_create(console, header);
   console_table_add(table, "sea.jpeg");
   console_table_print(table);
-  console_table_destroy(table);
+  console_table_destroy(&table);
   return CONSOLE_SUCCESS;
 }
 
@@ -116,11 +138,11 @@ static int run_table(struct console *console, const struct console_input *input,
  * @param void *context
  *   Not used.
  *
- * @return int
+ * @return enum console_exit_code
  *   CONSOLE_SUCCESS when the inner run failed, so that the outer one has to find out itself that
  *   the results can't be written. Otherwise CONSOLE_INVALID, which no check expects.
  */
-static int run_outer(struct console *console, const struct console_input *input, void *context) {
+static enum console_exit_code run_outer(struct console *console, const struct console_input *input, void *context) {
   (void)input;
   (void)context;
   char program_name[] = "photos";
@@ -131,7 +153,7 @@ static int run_outer(struct console *console, const struct console_input *input,
 }
 
 /**
- * Create the program with all three commands.
+ * Create the program with all four commands.
  *
  * @return struct console*
  *   The program, which console_destroy() frees.
@@ -141,6 +163,7 @@ static struct console* create_program(void) {
 
   // The run reports a command that can't be added.
   (void)console_add_command(console, "print", "prints a line", run_print, NULL);
+  (void)console_add_command(console, "print-value", "prints a line", run_print_value, NULL);
   (void)console_add_command(console, "table", "prints a table", run_table, NULL);
   (void)console_add_command(console, "outer", "runs the first one", run_outer, NULL);
   return console;
@@ -158,11 +181,11 @@ static struct console* create_program(void) {
  * @param size_t length
  *   How many of these bytes the run has to leave as they are.
  *
- * @return int
- *   1 when the run ends in CONSOLE_FAILURE, reports the disk once, and leaves the bytes;
- *   otherwise 0.
+ * @return bool
+ *   true when the run ends in CONSOLE_FAILURE, reports the disk once, and leaves the bytes;
+ *   otherwise false.
  */
-static int is_disk_left_alone(FILE *disk, const char *const *arguments, const char *buffer, size_t length) {
+static bool is_disk_left_alone(FILE *disk, const char *const *arguments, const char *buffer, size_t length) {
   const struct expected_run expected = {.exit_code = CONSOLE_FAILURE, .error = "the results can't be written."};
   char earlier_buffer[DISK_BUFFER_SIZE];
   memcpy(earlier_buffer, buffer, sizeof(earlier_buffer));
@@ -170,10 +193,10 @@ static int is_disk_left_alone(FILE *disk, const char *const *arguments, const ch
   struct console *console = create_program();
   start_capture(&capture, SUBJECT, console);
   send_results(&capture, disk);
-  int is_reported = run_and_compare(&capture, arguments, &expected);
-  int is_untouched = (memcmp(earlier_buffer, buffer, length) == 0);
+  bool is_reported = run_and_compare(&capture, arguments, &expected);
+  bool is_untouched = (memcmp(earlier_buffer, buffer, length) == 0);
   end_capture(&capture);
-  return is_reported != 0 && is_untouched != 0;
+  return is_reported && is_untouched;
 }
 
 /**
@@ -183,20 +206,20 @@ static int is_disk_left_alone(FILE *disk, const char *const *arguments, const ch
  * @param const struct late_case *line
  *   The command line.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-static int check_late_result(const struct late_case *line) {
+static size_t check_late_result(const struct late_case *line) {
   char buffer[DISK_BUFFER_SIZE] = "";
   FILE *disk = unit_test_open_nearly_full_disk(buffer, sizeof(buffer), DISK_ROOM);
   if (disk == NULL) {
-    return unit_test_report(SUBJECT, 0, "a disk that fills up");
+    return unit_test_report(SUBJECT, "a disk that fills up", false);
   }
   (void)fputs(LONG_RESULT, disk); // It fails, which is the start of the test.
-  int is_right = is_disk_left_alone(disk, line->arguments, buffer, sizeof(buffer));
+  bool is_right = is_disk_left_alone(disk, line->arguments, buffer, sizeof(buffer));
   char name[96];
   (void)snprintf(name, sizeof(name), "%s isn't written after a write that failed", line->name);
-  return unit_test_report(SUBJECT, is_right, name);
+  return unit_test_report(SUBJECT, name, is_right);
 }
 
 /**
@@ -206,23 +229,24 @@ static int check_late_result(const struct late_case *line) {
  * @param const struct late_case *line
  *   The command line.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-static int check_half_result(const struct late_case *line) {
+static size_t check_half_result(const struct late_case *line) {
   char buffer[DISK_BUFFER_SIZE] = "";
   FILE *disk = unit_test_open_nearly_full_disk(buffer, sizeof(buffer), DISK_ROOM);
   if (disk == NULL) {
-    return unit_test_report(SUBJECT, 0, "a disk that fills up");
+    return unit_test_report(SUBJECT, "a disk that fills up", false);
   }
-  int is_right = is_disk_left_alone(disk, line->arguments, buffer, 1);
-  return unit_test_report(SUBJECT, is_right, line->name);
+  bool is_right = is_disk_left_alone(disk, line->arguments, buffer, 1);
+  return unit_test_report(SUBJECT, line->name, is_right);
 }
 
 /** {@inheritdoc} */
-int run_failed_write_unit_tests(void) {
+size_t run_failed_write_unit_tests(void) {
   static const struct late_case late_cases[] = {
     {"a line", {"print", NULL}},
+    {"a line with a value", {"print-value", NULL}},
     {"a table", {"table", NULL}},
     {"the help of the program", {"--help", NULL}},
     {"the help of a command", {"table", "--help", NULL}},
@@ -230,15 +254,16 @@ int run_failed_write_unit_tests(void) {
   };
   static const struct late_case half_cases[] = {
     {"nothing follows half a line", {"print", NULL}},
+    {"nothing follows half a line with a value", {"print-value", NULL}},
     {"nothing follows half a table", {"table", NULL}},
     {"a run inside a run fails too, and the user reads it once", {"outer", NULL}},
   };
-  int failures = 0;
+  size_t failures = 0;
   for (size_t i = 0; i < sizeof(late_cases) / sizeof(late_cases[0]); i++) {
     failures += check_late_result(&late_cases[i]);
   }
   for (size_t i = 0; i < sizeof(half_cases) / sizeof(half_cases[0]); i++) {
     failures += check_half_result(&half_cases[i]);
   }
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failures;
 }

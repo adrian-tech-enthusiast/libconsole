@@ -21,12 +21,14 @@
 #ifndef CLOSEST_UNIT_TESTS_H
 #define CLOSEST_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run the unit tests of the search for the closest name.
  *
- * @return int
- *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of checks that failed.
  */
-int run_closest_unit_tests(void);
+size_t run_closest_unit_tests(void);
 
 #endif // CLOSEST_UNIT_TESTS_H

@@ -25,8 +25,8 @@ long options only.
 - **Errors that say what to do:** one line on stderr, such as
   `Error: --width needs a whole number from 1 to 20000, not 'abc'.`, then how to use the command,
   and exit code 2. After a typing mistake, the closest name is given.
-- **Results on stdout, messages on stderr:** `console_print()` and `console_print_formatted()` write
-  a result, and refuse one that was cut off. Messages go through
+- **Results on stdout, messages on stderr:** `console_print()` and `console_print_text()` write a
+  result, and the program ends in 1 when the disk is full. Messages go through
   [liblogger](https://github.com/adrian-tech-enthusiast/liblogger), also those of the libraries that
   your command calls. Every command understands `--quiet`, which shows errors only, and `--verbose`,
   which shows details too.
@@ -58,20 +58,23 @@ long options only.
 
 ## Requirements
 
-You need a C compiler with C11 atomics, such as `gcc` or `clang`. These libraries come first:
+You need a C compiler with C11 atomics, such as `gcc` or `clang`. One header,
+`console_rule_exceptions.h`, also needs an attribute that these two have. A program for another
+compiler can leave it out. These libraries come first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.3.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.3.0) or later | gives the memory, and lets your program replace where it comes from |
-| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [5.8.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v5.8.0) or later | copies, compares and cuts the texts, and reads and writes the numbers |
-| [liblogger](https://github.com/adrian-tech-enthusiast/liblogger#installation) | [2.2.0](https://github.com/adrian-tech-enthusiast/liblogger/releases/tag/v2.2.0) or later | takes the messages of your program and of its libraries |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.0.0) or later | gives the memory, and lets your program replace where it comes from |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [6.1.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v6.1.0) or later | copies, compares and cuts the texts, and reads and writes the numbers |
+| [liblogger](https://github.com/adrian-tech-enthusiast/liblogger#installation) | [3.0.0](https://github.com/adrian-tech-enthusiast/liblogger/releases/tag/v3.0.0) or later | takes the messages of your program and of its libraries |
 
-The build also needs this one, which is only a header. `.github/build.sh` fetches it. A program
-that uses libconsole doesn't need it:
+The build also needs these two, which are only headers. `.github/build.sh` fetches them. A program
+that uses libconsole doesn't need them:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.9.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.9.0) or later | compares sizes, and tells whether a number is between its limits |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.0.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.0.0) or later | compares sizes, and tells whether a number is between its limits |
+| [libutf8](https://github.com/adrian-tech-enthusiast/libutf8#installation) | [1.0.1](https://github.com/adrian-tech-enthusiast/libutf8/releases/tag/v1.0.1) or later | counts the characters of a cell, and finds the control characters |
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest), and
 `.github/build.sh` fetches it.
@@ -80,14 +83,17 @@ Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest)
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libconsole/releases). After the three
-libraries above, these commands install version 2.2.0:
+libraries above, these commands install version 3.0.0:
 
-1. Download the library and its header:
+1. Download the library and its two headers:
 
    ```bash
-   VERSION=v2.2.0
-   sudo curl -fL https://github.com/adrian-tech-enthusiast/libconsole/releases/download/$VERSION/libconsole.so -o /usr/local/lib/libconsole.so
-   sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libconsole/$VERSION/include/console.h -o /usr/local/include/console.h
+   VERSION=v3.0.0
+   sudo curl -fL https://github.com/adrian-tech-enthusiast/libconsole/releases/download/$VERSION/libconsole.so.3 -o /usr/local/lib/libconsole.so.3
+   sudo ln -sf libconsole.so.3 /usr/local/lib/libconsole.so
+   for header in console console_rule_exceptions; do
+     sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libconsole/$VERSION/include/$header.h -o /usr/local/include/$header.h
+   done
    ```
 
 2. Tell the system where it is. The second command prints the path when it is found:
@@ -107,33 +113,10 @@ the folder in `PREFIX`.
 ### Example: a program with one command
 
 ```c
-#include <inttypes.h>
 #include <stdio.h>
 #include <console.h>
+#include <console_rule_exceptions.h>
 #include <logger.h>
-
-static int run_resize(struct console *console, const struct console_input *input, void *context) {
-  (void)context;
-  uint64_t pixels = console_input_number(input, "width");
-  const char *type = console_input_text(input, "format");
-  size_t photo_count = console_input_count(input, "photo");
-  char text[160];
-  for (size_t i = 0; i < photo_count; i++) {
-    const char *path = console_input_text_at(input, "photo", i);
-    logger_log(LOGGER_INFO, "resize", path);
-    int length = snprintf(text, sizeof(text), "%s: %" PRIu64 " pixels wide, as %s", path, pixels, type);
-    console_print_formatted(console, text, length);
-  }
-  if (pixels < 100) {
-    logger_log(LOGGER_WARNING, "resize", "the copies are very small.");
-  }
-  return CONSOLE_SUCCESS;
-}
-
-static const struct console_program program = {
-  .name = "photos",
-  .version = "1.2.0",
-};
 
 static const struct console_argument photo = {
   .name = "photo",
@@ -155,7 +138,28 @@ static const struct console_option format = {
   .default_value = "jpeg",
 };
 
-static const char *const formats[] = {"jpeg", "png", "webp"};
+static enum console_exit_code run_resize(struct console *console, const struct console_input *input, void *context) {
+  (void)context;
+  size_t pixels = console_input_number(input, &width);
+  const char *type = console_input_text(input, &format);
+  size_t photo_count = console_input_argument_count(input, &photo);
+  for (size_t i = 0; i < photo_count; i++) {
+    const char *path = console_input_argument_at(input, &photo, i);
+    logger_log(LOGGER_INFO, "resize", path);
+    console_print_text(console, "%s: %zu pixels wide, as %s", path, pixels, type);
+  }
+  if (pixels < 100) {
+    logger_log(LOGGER_WARNING, "resize", "the copies are very small.");
+  }
+  return CONSOLE_SUCCESS;
+}
+
+static const struct console_program program = {
+  .name = "photos",
+  .version = "1.2.0",
+};
+
+static const char *const formats[] = {"jpeg", "png", "webp", NULL};
 
 int main(int argc, char **argv) {
   struct console *console = console_create(&program);
@@ -166,12 +170,15 @@ int main(int argc, char **argv) {
   struct console_command *resize = console_add_command(console, "resize", "writes smaller copies of photos", run_resize, NULL);
   console_add_argument(resize, &photo);
   console_add_number_option(resize, &width, 1, 20000);
-  console_add_choice_option(resize, &format, formats, 3);
+  console_add_choice_option(resize, &format, formats);
   int exit_code = console_run(console, argc, argv);
-  console_destroy(console);
+  console_destroy(&console);
   return exit_code;
 }
 ```
+
+Each option has one description, which stands at the top of the file. `main()` adds it to the
+command, and the command reads the value with it. So a typing error in `&width` doesn't compile.
 
 This is what it answers:
 
@@ -243,10 +250,14 @@ values are checked, and the last one counts. A repeated one gives all its values
 ### Results and messages
 
 A **result** is what the user asked for. `console_print()` writes a finished text to stdout, and a
-line break behind it. For a text that you built with `snprintf()`, call `console_print_formatted()`
-with what `snprintf()` gave. It formats nothing itself. A text that didn't fit is never taken for a
-whole one: an error takes its place, and the program ends in 1. The same happens to a number that
-isn't the length of the text.
+line break behind it. `console_print_text()` does the same with a text that has values in it, as
+`printf()` takes them. The text can have any length. A value that can't be written never gives half
+a line: an error takes its place, and the program ends in 1.
+
+`console_print_text()` and `console_table_add_text()` have a header of their own. They take any
+number of values, and have an attribute for the compiler. Both aren't in the rules for the code of
+this library, and the header says why they have them all the same. In your program, the compiler
+warns when a value doesn't fit its `%zu` or `%s`.
 
 A **message** tells the user about the work. Send it with `logger_log()` of
 [liblogger](https://github.com/adrian-tech-enthusiast/liblogger), and so does every library that
@@ -262,9 +273,10 @@ your command calls. While a command runs, `console_run()` shows the messages on 
 - When stdout and stderr go into one file, as with `> both.txt 2>&1`, the messages can stand before
   the results: C writes the results into a file in large pieces, and the messages at once. On a
   screen, both come in the order in which they were written.
-- For a log file, add the file to liblogger yourself, with `logger_add_destination()`. It gets the
+- For a log file, add the file to liblogger yourself, with `logger_add_stream()`. It gets the
   messages that you choose there, whatever the user writes.
-- Don't add stderr to liblogger yourself: each message of a command would stand there twice.
+- When you add stderr to liblogger yourself, it shows what you chose, and `--quiet` and `--verbose`
+  change nothing.
 - Seven destinations of your own are the most. With eight, there is no place for the messages, and
   the command doesn't start.
 - A command that starts threads waits for them before it returns, and before it runs another
@@ -273,7 +285,7 @@ your command calls. While a command runs, `console_run()` shows the messages on 
 ### Tables
 
 A command fills a table cell by cell, from left to right, and prints it at the end. The library
-copies each cell, so one array for its text does for all of them:
+copies each cell:
 
 ```c
 struct photo {
@@ -282,16 +294,14 @@ struct photo {
 };
 
 static void print_sizes(struct console *console, const struct photo *photos, size_t photo_count) {
-  static const char *const header[] = {"Photo", "Size"};
-  struct console_table *table = console_table_create(console, header, 2);
-  char text[32];
+  static const char *const header[] = {"Photo", "Size", NULL};
+  struct console_table *table = console_table_create(console, header);
   for (size_t i = 0; i < photo_count; i++) {
     console_table_add(table, photos[i].name);
-    int length = snprintf(text, sizeof(text), "%.1f MB", photos[i].megabytes);
-    console_table_add_formatted(table, text, length);
+    console_table_add_text(table, "%.1f MB", photos[i].megabytes);
   }
   console_table_print(table);
-  console_table_destroy(table);
+  console_table_destroy(&table);
 }
 ```
 
@@ -304,7 +314,7 @@ sea.jpeg   2.1 MB
 
 - Two spaces stand between columns. A line break or a tab in a cell is printed as a space, so that a
   row stays one line.
-- The table is looked at before the first line is printed. After a cell that was cut off, a row that
+- The table is looked at before the first line is printed. After a cell that is `NULL`, a row that
   isn't full or memory that was missing, an error takes its place, and the program ends in 1.
 - None of these functions needs a check: they take the `NULL` of a table that couldn't be made.
 - A column counts one place for each character. A Chinese letter or an emoji takes two places on
@@ -317,12 +327,15 @@ sea.jpeg   2.1 MB
 | Exit code | When |
 |---|---|
 | 0, `CONSOLE_SUCCESS` | the command did its work, or the help or the version was printed |
-| 1, `CONSOLE_FAILURE` | the command failed or printed a text that was cut off, the description has a mistake, there is no memory left, liblogger can't take the messages, or stdout can't be written |
+| 1, `CONSOLE_FAILURE` | the command failed or printed a text that is `NULL` or can't be written, the description has a mistake, there is no memory left, liblogger can't take the messages, or stdout can't be written |
 | 2, `CONSOLE_INVALID` | the command line was refused, by the library or by the command |
 
 A command returns `CONSOLE_INVALID` when only it can tell that the values are wrong, such as two
 that don't fit together. It sends the reason as an error, and the library adds how to use the
 command. It sends the reason for a `CONSOLE_FAILURE` too, because the library adds nothing to that.
+
+These three are all there are. A command that returns any other number, such as `3`, ends the
+program in 1.
 
 A command returns, and doesn't call `exit()`. The end of the run looks whether all results could be
 written, and after an `exit()` nobody does.
@@ -349,7 +362,8 @@ gcc -o photos photos.c libconsole.a libstr.a liblogger.a liballocator.a
 
 ## API
 
-Each function is described in [`include/console.h`](include/console.h):
+Each function is described in [`include/console.h`](include/console.h), and the two with `_text` at
+the end in [`include/console_rule_exceptions.h`](include/console_rule_exceptions.h):
 
 | Function | What it does |
 |---|---|
@@ -358,12 +372,17 @@ Each function is described in [`include/console.h`](include/console.h):
 | `console_add_flag()`, `console_add_text_option()`, `console_add_number_option()`, `console_add_decimal_option()`, `console_add_choice_option()` | describe an option of a command |
 | `console_add_argument()`, `console_add_choice_argument()` | describe a value without a name |
 | `console_run()` | reads the command line, and runs the command or prints the help |
-| `console_input_count()` | says how many times a flag, an option or an argument was given |
+| `console_input_is_given()` | says whether the user gave a flag or an option |
 | `console_input_text()`, `console_input_number()`, `console_input_decimal()` | give a command the last value of an option, or its default |
-| `console_input_text_at()`, `console_input_number_at()`, `console_input_decimal_at()` | give one of the values of a repeated option or argument |
-| `console_print()`, `console_print_formatted()` | print a result and a line break |
+| `console_input_count()` | says how many times an option was given that can be repeated |
+| `console_input_text_at()`, `console_input_number_at()`, `console_input_decimal_at()` | give one of the values of a repeated option |
+| `console_input_has_argument()`, `console_input_argument()` | say whether the user gave an argument, and give its last value or its default |
+| `console_input_argument_count()`, `console_input_argument_at()` | say how many times a repeated argument was given, and give one of its values |
+| `console_print()` | prints a result and a line break |
+| `console_print_text()` | does the same with values in the text, as `printf()` writes them |
 | `console_table_create()`, `console_table_destroy()` | start a table with the names of its columns, and free it |
-| `console_table_add()`, `console_table_add_formatted()` | add the next cell |
+| `console_table_add()` | adds the next cell |
+| `console_table_add_text()` | does the same with values in the text, as `printf()` writes them |
 | `console_table_print()` | prints the table |
 
 ## How it is built
@@ -376,7 +395,6 @@ for the library itself. The structs of a console and of a command stand in `cons
 | File | What it does |
 |---|---|
 | **For all of them** | |
-| `list.c` | has a list of pointers that grows |
 | `output.c` | writes to the two streams: how an error looks, and how a text stays on its line |
 | `mistake.c` | says what the program did wrong: keeps the first mistake of its description, or reports the one of a command that runs |
 | `library_options.c` | has the library's own options in one table: `--help`, `--quiet`, `--verbose` and `--version` |

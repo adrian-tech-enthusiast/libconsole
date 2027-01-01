@@ -22,63 +22,69 @@
 #ifndef SCREEN_H
 #define SCREEN_H
 
+#include <stdbool.h>
+#include <stdio.h>
 #include <logger.h>
 
 /**
- * A destination of liblogger that belongs to a console. The logger keeps its
- * address while it is on, so it stays where it is.
+ * What the messages of liblogger do on a stream: nothing, or they are shown down to a level.
  */
 struct console_screen {
 
   /**
-   * The stream, and what a line looks like.
+   * The stream.
    *
-   * @var struct logger_stream stream.
+   * @var FILE *stream.
    */
-  struct logger_stream stream;
+  FILE *stream;
 
   /**
-   * What the logger gets. Its level is the least important one that is shown.
+   * The least important level that is shown while it is on. While it is off, the one that a command
+   * line asks for with neither --quiet nor --verbose.
    *
-   * @var struct logger_destination destination.
+   * @var enum logger_level lowest_level.
    */
-  struct logger_destination destination;
+  enum logger_level lowest_level;
 
   /**
-   * 1 while the logger has it; otherwise 0.
+   * true while the logger has the stream from this console. false also when the program gave it
+   * to the logger itself.
    *
-   * @var int is_on.
+   * @var bool is_on.
    */
-  int is_on;
+  bool is_on;
 };
 
 /**
- * Make a screen that is off, with the level of a command line that has neither
- * --quiet nor --verbose. It writes to stderr, or where console_internal_set_streams() says.
+ * Show the messages on a screen, also when it shows others already. A run does it before its
+ * command.
+ *
+ * When the program gave this stream to the logger itself, the messages are there already, down to
+ * the level that the program chose. Then nothing is added, so that none comes twice.
  *
  * @param struct console_screen *screen
  *   The screen.
- */
-void console_internal_screen_init(struct console_screen *screen);
-
-/**
- * Turn a screen on or off, and choose what it shows.
- *
- * A run does it before its command, and again afterwards with what was there
- * before. So a run inside a run gives the outer one its screen back.
- *
- * @param struct console_screen *screen
- *   The screen.
- * @param int is_on
- *   1 to show messages; 0 for none.
  * @param enum logger_level lowest_level
  *   The least important level that is shown.
  *
- * @return int
- *   0 on success. 1 when the logger has no place for it, and the screen is off; or
- *   when the logger can't give it back, because one of its destinations runs this,
- *   and the screen stays as it was.
+ * @return bool
+ *   true when they are shown. false when the logger has no place for the stream, and the screen is
+ *   off; or when a destination of the logger runs this, and the screen stays as it was.
  */
-int console_internal_screen_set(struct console_screen *screen, int is_on, enum logger_level lowest_level);
+bool console_internal_screen_show(struct console_screen *screen, enum logger_level lowest_level);
+
+/**
+ * Put a screen back to what it was before the run. So a run inside a run gives the outer one its
+ * screen back.
+ *
+ * When the logger refuses that, messages are missing or shown too long. The command has run then,
+ * and nobody can do anything about it.
+ *
+ * @param struct console_screen *screen
+ *   The screen.
+ * @param const struct console_screen *earlier_screen
+ *   A copy of it from before the run.
+ */
+void console_internal_screen_restore(struct console_screen *screen, const struct console_screen *earlier_screen);
 
 #endif // SCREEN_H

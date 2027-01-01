@@ -22,9 +22,10 @@
 #ifndef CONSOLE_FIELDS_H
 #define CONSOLE_FIELDS_H
 
+#include <stdbool.h>
 #include <stdio.h>
+#include <allocator_list_type.h>
 #include "../include/console.h"
-#include "list.h"
 #include "mistake.h"
 #include "screen.h"
 
@@ -68,12 +69,12 @@ struct console {
   char *version;
 
   /**
-   * Its commands, each a struct console_command, in the order they were
-   * described.
+   * Its commands, each a struct console_command *, in the order they were described. Only
+   * command.c looks inside.
    *
-   * @var struct console_list commands.
+   * @var struct allocator_list commands.
    */
-  struct console_list commands;
+  struct allocator_list commands;
 
   /**
    * The first mistake of the description; empty without one.
@@ -91,12 +92,12 @@ struct console {
   const struct console_command *running_command;
 
   /**
-   * 1 when the command that runs asked for something it doesn't have, or
-   * described something; otherwise 0.
+   * true when the command that runs asked for something it doesn't have, or
+   * described something.
    *
-   * @var int has_command_mistake.
+   * @var bool has_command_mistake.
    */
-  int has_command_mistake;
+  bool has_command_mistake;
 
   /**
    * Where results go. It is the program's, and is never closed here.

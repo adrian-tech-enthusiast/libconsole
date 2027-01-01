@@ -20,6 +20,7 @@
  *   decided in run.c.
  */
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <logger.h>
 #include "command.h"
@@ -32,18 +33,17 @@
 /**
  * Work out how a run ends from what its command gave back.
  *
- * @param int exit_code
- *   What the command gave back. It can be any number.
- * @param int has_mistake
- *   1 when the command asked for something it doesn't have, or described something;
- *   otherwise 0.
+ * @param enum console_exit_code exit_code
+ *   What the command gave back. It can be a number that the enum doesn't have.
+ * @param bool has_mistake
+ *   true when the command asked for something it doesn't have, or described something.
  *
- * @return int
- *   One of enum console_exit_code.
+ * @return enum console_exit_code
+ *   How the run ends.
  */
-static int find_exit_code(int exit_code, int has_mistake) {
-  int is_known = exit_code == CONSOLE_SUCCESS || exit_code == CONSOLE_INVALID;
-  return (is_known != 0 && has_mistake == 0) ? exit_code : CONSOLE_FAILURE;
+static enum console_exit_code find_exit_code(enum console_exit_code exit_code, bool has_mistake) {
+  bool is_known = exit_code == CONSOLE_SUCCESS || exit_code == CONSOLE_INVALID;
+  return (is_known && !has_mistake) ? exit_code : CONSOLE_FAILURE;
 }
 
 /**
@@ -56,17 +56,17 @@ static int find_exit_code(int exit_code, int has_mistake) {
  * @param const struct console_input *input
  *   The values.
  *
- * @return int
- *   One of enum console_exit_code.
+ * @return enum console_exit_code
+ *   How the run ends.
  */
-static int call_command(struct console *console, const struct console_command *command, const struct console_input *input) {
+static enum console_exit_code call_command(struct console *console, const struct console_command *command, const struct console_input *input) {
   // This can be a run inside a run. What the outer command has comes back after it.
   const struct console_command *outer_command = console->running_command;
-  int has_outer_mistake = console->has_command_mistake;
+  bool has_outer_mistake = console->has_command_mistake;
   console->running_command = command;
-  console->has_command_mistake = 0;
-  int answer = command->run(console, input, command->context);
-  int exit_code = find_exit_code(answer, console->has_command_mistake);
+  console->has_command_mistake = false;
+  enum console_exit_code answer = command->run(console, input, command->context);
+  enum console_exit_code exit_code = find_exit_code(answer, console->has_command_mistake);
   console->running_command = outer_command;
   console->has_command_mistake = has_outer_mistake;
   return exit_code;
@@ -87,19 +87,15 @@ static void write_logger_error(const struct console *console) {
 }
 
 /** {@inheritdoc} */
-int console_internal_run_command(struct console *console, const struct console_command *command, const struct console_input *input) {
+enum console_exit_code console_internal_run_command(struct console *console, const struct console_command *command, const struct console_input *input) {
   // In a run inside a run, the screen shows what the outer command line asks for.
-  int is_outer_on = console->screen.is_on;
-  enum logger_level outer_level = console->screen.destination.lowest_level;
-  int exit_code = CONSOLE_FAILURE;
-  if (console_internal_screen_set(&console->screen, 1, input->lowest_level) == 0) {
+  const struct console_screen outer_screen = console->screen;
+  enum console_exit_code exit_code = CONSOLE_FAILURE;
+  if (console_internal_screen_show(&console->screen, input->lowest_level)) {
     exit_code = call_command(console, command, input);
   } else {
     write_logger_error(console);
   }
-
-  // When the logger refuses this, messages are missing or shown too long. The command has run,
-  // and its exit code stays.
-  (void)console_internal_screen_set(&console->screen, is_outer_on, outer_level);
+  console_internal_screen_restore(&console->screen, &outer_screen);
   return exit_code;
 }

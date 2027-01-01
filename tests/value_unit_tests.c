@@ -19,11 +19,12 @@
  */
 
 #include <float.h>
-#include <inttypes.h>
+#include <stdint.h>
 #include <math.h>
+#include <stdbool.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <test.h>
+#include <test_surroundings.h>
 #include "capture.h"
 #include "sample_program.h"
 #include "value_unit_tests.h"
@@ -41,16 +42,16 @@ struct number_case {
   /**
    * The smallest number the option takes.
    *
-   * @var uint64_t minimum.
+   * @var size_t minimum.
    */
-  uint64_t minimum;
+  size_t minimum;
 
   /**
    * The largest number the option takes.
    *
-   * @var uint64_t maximum.
+   * @var size_t maximum.
    */
-  uint64_t maximum;
+  size_t maximum;
 
   /**
    * What the user writes.
@@ -62,9 +63,9 @@ struct number_case {
   /**
    * The number the command gets; 0 when none runs.
    *
-   * @var uint64_t number.
+   * @var size_t number.
    */
-  uint64_t number;
+  size_t number;
 
   /**
    * What the option needs, when it refuses the text; empty when it doesn't.
@@ -123,16 +124,23 @@ struct seen_number {
   /**
    * How many times it ran.
    *
-   * @var int run_count.
+   * @var size_t run_count.
    */
-  int run_count;
+  size_t run_count;
 
   /**
-   * The whole number.
+   * The whole number, as the last value of the option.
    *
-   * @var uint64_t number.
+   * @var size_t number.
    */
-  uint64_t number;
+  size_t number;
+
+  /**
+   * The same number, as the first value of the option.
+   *
+   * @var size_t first_number.
+   */
+  size_t first_number;
 
   /**
    * The decimal number.
@@ -167,17 +175,18 @@ static const struct number_case number_cases[] = {
   {0, 9, "10", 0, "a whole number of at most 9"},
   {0, 9, "", 0, "a whole number of at most 9"},
   {0, 0, "1", 0, "a whole number of at most 0"},
-  {2, UINT64_MAX, "1", 0, "a whole number of at least 2"},
-  {2, UINT64_MAX, "18446744073709551615", UINT64_MAX, ""},
-  {2, UINT64_MAX, "18446744073709551616", 0, "a whole number from 2 to 18446744073709551615"},
-  {2, UINT64_MAX, "99999999999999999999999", 0, "a whole number from 2 to 18446744073709551615"},
-  {0, UINT64_MAX, "0", 0, ""},
-  {0, UINT64_MAX, "18446744073709551615", UINT64_MAX, ""},
-  {0, UINT64_MAX, "18446744073709551616", 0, "a whole number of at most 18446744073709551615"},
-  {0, UINT64_MAX, "184467440737095516150", 0, "a whole number of at most 18446744073709551615"},
-  {0, UINT64_MAX, "x", 0, "a whole number"},
-  {0, UINT64_MAX, "", 0, "a whole number"},
-  {UINT64_MAX, UINT64_MAX, "18446744073709551614", 0, "a whole number of at least 18446744073709551615"},
+  {2, SIZE_MAX, "1", 0, "a whole number of at least 2"},
+  {2, SIZE_MAX, "18446744073709551615", SIZE_MAX, ""},
+  {2, SIZE_MAX, "18446744073709551616", 0, "a whole number from 2 to 18446744073709551615"},
+  {2, SIZE_MAX, "99999999999999999999999", 0, "a whole number from 2 to 18446744073709551615"},
+  {0, SIZE_MAX, "0", 0, ""},
+  {0, SIZE_MAX, "18446744073709551615", SIZE_MAX, ""},
+  {0, SIZE_MAX, "18446744073709551616", 0, "a whole number of at most 18446744073709551615"},
+  {0, SIZE_MAX, "184467440737095516150", 0, "a whole number of at most 18446744073709551615"},
+  {0, SIZE_MAX, "x", 0, "a whole number"},
+  {0, SIZE_MAX, "", 0, "a whole number"},
+  {0, SIZE_MAX - 1, "18446744073709551615", 0, "a whole number of at most 18446744073709551614"},
+  {SIZE_MAX, SIZE_MAX, "18446744073709551614", 0, "a whole number of at least 18446744073709551615"},
 };
 
 /**
@@ -257,6 +266,56 @@ static const struct decimal_case decimal_cases[] = {
 };
 
 /**
+ * A language that a program can be set to.
+ */
+struct language_case {
+
+  /**
+   * Its name, as setlocale() takes it.
+   *
+   * @var const char *language.
+   */
+  const char *language;
+
+  /**
+   * How it writes 0.5.
+   *
+   * @var const char *half.
+   */
+  const char *half;
+};
+
+/**
+ * The languages. The second writes another decimal sign than a point, and the third one of two
+ * bytes. The user still writes and reads a point.
+ */
+static const struct language_case language_cases[] = {
+  {"C", "0.5"},
+  {"es_ES.utf8", "0,5"},
+  {"ps_AF.utf8", "0\xD9\xAB" "5"},
+};
+
+/**
+ * The option of a command that reads a whole number.
+ */
+static const struct console_option number_option = {
+  .name = "value",
+  .value_name = "n",
+  .description = "a number",
+  .use = CONSOLE_REQUIRED,
+};
+
+/**
+ * The option of a command that reads a decimal number.
+ */
+static const struct console_option decimal_option = {
+  .name = "value",
+  .value_name = "x",
+  .description = "a number",
+  .use = CONSOLE_REQUIRED,
+};
+
+/**
  * Keep the number that the command gets.
  *
  * @param struct console *console
@@ -266,14 +325,15 @@ static const struct decimal_case decimal_cases[] = {
  * @param void *context
  *   A struct seen_number, whose kind of number the command has.
  *
- * @return int
+ * @return enum console_exit_code
  *   CONSOLE_SUCCESS.
  */
-static int see_number(struct console *console, const struct console_input *input, void *context) {
+static enum console_exit_code see_number(struct console *console, const struct console_input *input, void *context) {
   struct seen_number *seen = context;
   (void)console;
   seen->run_count++;
-  seen->number = console_input_number(input, "value");
+  seen->number = console_input_number(input, &number_option);
+  seen->first_number = console_input_number_at(input, &number_option, 0);
   return CONSOLE_SUCCESS;
 }
 
@@ -287,14 +347,14 @@ static int see_number(struct console *console, const struct console_input *input
  * @param void *context
  *   A struct seen_number.
  *
- * @return int
+ * @return enum console_exit_code
  *   CONSOLE_SUCCESS.
  */
-static int see_decimal(struct console *console, const struct console_input *input, void *context) {
+static enum console_exit_code see_decimal(struct console *console, const struct console_input *input, void *context) {
   struct seen_number *seen = context;
   (void)console;
   seen->run_count++;
-  seen->decimal = console_input_decimal(input, "value");
+  seen->decimal = console_input_decimal(input, &decimal_option);
   return CONSOLE_SUCCESS;
 }
 
@@ -311,10 +371,10 @@ static int see_decimal(struct console *console, const struct console_input *inpu
  * @param const char *usage
  *   The usage line that follows when the value is refused.
  *
- * @return int
- *   1 when the value was taken or refused as expected; otherwise 0.
+ * @return bool
+ *   true when the value was taken or refused as expected; otherwise false.
  */
-static int run_value(struct capture *capture, const char *text, const char *need, const char *usage) {
+static bool run_value(struct capture *capture, const char *text, const char *need, const char *usage) {
   char option[64];
   (void)snprintf(option, sizeof(option), "--value=%s", text); // Every text of the tables fits.
   const char *const arguments[] = {"read", option, NULL};
@@ -334,23 +394,24 @@ static int run_value(struct capture *capture, const char *text, const char *need
  * @param const struct number_case *line
  *   The number.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-static int check_number(const struct number_case *line) {
+static size_t check_number(const struct number_case *line) {
   struct seen_number seen = {0};
   struct capture capture;
   struct console *console = create_photos_console();
   start_capture(&capture, SUBJECT, console);
   struct console_command *command = console_add_command(console, "read", "reads a number", see_number, &seen);
-  console_add_number_option(command, &(struct console_option){.name = "value", .value_name = "n", .description = "a number", .use = CONSOLE_REQUIRED}, line->minimum, line->maximum);
-  int is_ended_right = run_value(&capture, line->text, line->need, "photos read --value <n> [options]");
+  console_add_number_option(command, &number_option, line->minimum, line->maximum);
+  bool is_ended_right = run_value(&capture, line->text, line->need, "photos read --value <n> [options]");
   end_capture(&capture);
-  int expected_run_count = (line->need[0] == '\0') ? 1 : 0;
-  int is_seen_right = seen.run_count == expected_run_count && seen.number == line->number;
+  size_t expected_run_count = (line->need[0] == '\0') ? 1 : 0;
+  bool is_number_right = seen.number == line->number && seen.first_number == line->number;
+  bool is_seen_right = seen.run_count == expected_run_count && is_number_right;
   char name[128];
-  (void)snprintf(name, sizeof(name), "'%s' from %" PRIu64 " to %" PRIu64, line->text, line->minimum, line->maximum); // Every text fits.
-  return unit_test_report(SUBJECT, is_ended_right != 0 && is_seen_right != 0, name);
+  (void)snprintf(name, sizeof(name), "'%s' from %zu to %zu", line->text, line->minimum, line->maximum); // Every text fits.
+  return unit_test_report(SUBJECT, name, is_ended_right && is_seen_right);
 }
 
 /**
@@ -362,69 +423,52 @@ static int check_number(const struct number_case *line) {
  * @param const char *language
  *   The language that the program is set to.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-static int check_decimal(const struct decimal_case *line, const char *language) {
+static size_t check_decimal(const struct decimal_case *line, const char *language) {
   struct seen_number seen = {0};
   struct capture capture;
   struct console *console = create_photos_console();
   start_capture(&capture, SUBJECT, console);
   struct console_command *command = console_add_command(console, "read", "reads a number", see_decimal, &seen);
-  console_add_decimal_option(command, &(struct console_option){.name = "value", .value_name = "x", .description = "a number", .use = CONSOLE_REQUIRED}, line->minimum, line->maximum);
-  int is_ended_right = run_value(&capture, line->text, line->need, "photos read --value <x> [options]");
+  console_add_decimal_option(command, &decimal_option, line->minimum, line->maximum);
+  bool is_ended_right = run_value(&capture, line->text, line->need, "photos read --value <x> [options]");
   end_capture(&capture);
-  int expected_run_count = (line->need[0] == '\0') ? 1 : 0;
-  int is_seen_right = seen.run_count == expected_run_count && seen.decimal <= line->number && seen.decimal >= line->number;
+  size_t expected_run_count = (line->need[0] == '\0') ? 1 : 0;
+  bool is_seen_right = seen.run_count == expected_run_count && seen.decimal <= line->number && seen.decimal >= line->number;
   char name[128];
   (void)snprintf(name, sizeof(name), "'%s' from %g to %g, in %s", line->text, line->minimum, line->maximum, language); // Every text fits.
-  return unit_test_report(SUBJECT, is_ended_right != 0 && is_seen_right != 0, name);
+  return unit_test_report(SUBJECT, name, is_ended_right && is_seen_right);
 }
 
 /**
  * Check every decimal number.
  *
- * @param const char *language
- *   The language that the program is set to.
+ * @param void *context
+ *   The language that the program is set to, a struct language_case.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-static int check_decimals(const char *language) {
-  int failures = 0;
+static size_t check_decimals(void *context) {
+  const struct language_case *line = context;
+  size_t failures = 0;
   for (size_t i = 0; i < sizeof(decimal_cases) / sizeof(decimal_cases[0]); i++) {
-    failures += check_decimal(&decimal_cases[i], language);
+    failures += check_decimal(&decimal_cases[i], line->language);
   }
-  return failures;
-}
-
-/**
- * Check the decimal numbers in a program that is set to a language with another
- * decimal sign. The user still writes and reads a point.
- *
- * @param const char *language
- *   The language, as setlocale() takes it.
- * @param const char *half
- *   How it writes 0.5.
- *
- * @return int
- *   The number of checks that failed.
- */
-static int check_language(const char *language, const char *half) {
-  int failures = unit_test_enter_language(language, half);
-  failures += check_decimals(language);
-  unit_test_leave_language();
   return failures;
 }
 
 /** {@inheritdoc} */
-int run_value_unit_tests(void) {
-  int failures = 0;
+size_t run_value_unit_tests(void) {
+  size_t failures = 0;
   for (size_t i = 0; i < sizeof(number_cases) / sizeof(number_cases[0]); i++) {
     failures += check_number(&number_cases[i]);
   }
-  failures += check_decimals("C");
-  failures += check_language("es_ES.utf8", "0,5");
-  failures += check_language("ps_AF.utf8", "0\xD9\xAB" "5");
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  for (size_t i = 0; i < sizeof(language_cases) / sizeof(language_cases[0]); i++) {
+    struct language_case line = language_cases[i];
+    failures += unit_test_in_language(line.language, line.half, check_decimals, &line);
+  }
+  return failures;
 }

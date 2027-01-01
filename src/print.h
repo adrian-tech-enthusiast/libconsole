@@ -21,6 +21,9 @@
 #ifndef PRINT_H
 #define PRINT_H
 
+#include <stdarg.h>
+#include <stddef.h>
+
 /**
  * Check a text that the program gives.
  *
@@ -33,17 +36,19 @@
 const char* console_internal_find_text_problem(const char *text);
 
 /**
- * Check a text that the program gives with the result of snprintf().
+ * Check a format and its values, and write nothing.
  *
- * @param const char *text
- *   The text, or NULL.
- * @param int length
- *   The result.
+ * @param const char *format
+ *   The format, as printf() takes it, or NULL.
+ * @param va_list values
+ *   Its values. Afterwards they are used up, and the caller ends them.
+ * @param size_t *length_out
+ *   Receives the length of the text that they give, when nothing is wrong.
  *
  * @return const char*
- *   NULL when the text is whole and has this length; otherwise what is wrong, such as "that was
- *   cut off".
+ *   NULL when they give a text; otherwise what is wrong: "that is NULL", or "that couldn't be
+ *   written as a text".
  */
-const char* console_internal_find_formatted_problem(const char *text, int length);
+const char* console_internal_find_format_problem(const char *format, va_list values, size_t *length_out);
 
 #endif // PRINT_H

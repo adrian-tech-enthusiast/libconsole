@@ -19,33 +19,33 @@
  *   description_check.c looks at each one, and command.c makes a copy of it.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
-#include <stdint.h>
+#include <str.h>
 #include "command.h"
 #include "console_fields.h"
 #include "description_check.h"
-#include "list.h"
 #include "mistake.h"
 #include "output.h"
 #include "value.h"
 
 /**
- * Check that the program can still describe something. While a command runs it can't,
+ * Let the program describe something, or say that it can't any more. While a command runs it can't,
  * because the values of the run belong to the description it started with.
  *
  * @param struct console *console
  *   The console.
  *
- * @return int
- *   0 when it can. 1 while a command runs, which is reported at once as a mistake of that
- *   command, and after an earlier mistake.
+ * @return bool
+ *   true when it can. false while a command runs, which is reported at once as a mistake of
+ *   that command, and after an earlier mistake.
  */
-static int check_describing(struct console *console) {
+static bool accept_describing(struct console *console) {
   if (console->running_command != NULL) {
     console_internal_report_mistake(console, "described something while it ran.");
-    return 1;
+    return false;
   }
-  return (console->mistake[0] != '\0') ? 1 : 0;
+  return console->mistake[0] == '\0';
 }
 
 /**
@@ -57,23 +57,23 @@ static int check_describing(struct console *console) {
  * @param struct console_item *item
  *   The option or argument, which may have a default.
  *
- * @return int
- *   0 when it is right, or there is none; 1 after a mistake.
+ * @return bool
+ *   true when it is right, or there is none; false after a mistake.
  */
-static int read_default(const struct console_command *command, struct console_item *item) {
+static bool read_default(const struct console_command *command, struct console_item *item) {
   if (item->default_text == NULL) {
-    return 0;
+    return true;
   }
   enum console_value_status status = console_internal_value_read(item, item->default_text, &item->default_value);
   if (status == CONSOLE_VALUE_READ) {
-    return 0;
+    return true;
   }
   if (status == CONSOLE_VALUE_NO_MEMORY) {
     console_internal_keep_mistake(command->console, CONSOLE_NO_MEMORY);
-    return 1;
+    return false;
   }
   console_internal_keep_item_mistake(command, item->name, "can't have the default", item->default_text);
-  return 1;
+  return false;
 }
 
 /**
@@ -85,10 +85,10 @@ static int read_default(const struct console_command *command, struct console_it
  *   The option or argument.
  */
 static void add_item(struct console_command *command, const struct console_item_description *description) {
-  if (command == NULL || check_describing(command->console) != 0) {
+  if (command == NULL || !accept_describing(command->console)) {
     return;
   }
-  if (console_internal_check_item(command, description) != 0) {
+  if (!console_internal_accept_item(command, description)) {
     return;
   }
   struct console_item *item = console_internal_item_create(description, command->items.count);
@@ -96,11 +96,11 @@ static void add_item(struct console_command *command, const struct console_item_
     console_internal_keep_mistake(command->console, CONSOLE_NO_MEMORY);
     return;
   }
-  if (read_default(command, item) != 0) {
+  if (!read_default(command, item)) {
     console_internal_item_destroy(item);
     return;
   }
-  if (console_internal_list_add(&command->items, item) != 0) {
+  if (!console_internal_add_item(command, item)) {
     console_internal_item_destroy(item);
     console_internal_keep_mistake(command->console, CONSOLE_NO_MEMORY);
   }
@@ -115,7 +115,7 @@ static void add_item(struct console_command *command, const struct console_item_
  *   The option, or NULL.
  *
  * @return struct console_item_description
- *   The same. For NULL it has no name, which console_internal_check_item() reports.
+ *   The same. For NULL it has no name, which console_internal_accept_item() reports.
  */
 static struct console_item_description describe_option(enum console_item_kind kind, const struct console_option *option) {
   struct console_item_description description = {.role = CONSOLE_ROLE_OPTION, .kind = kind};
@@ -139,7 +139,7 @@ static struct console_item_description describe_option(enum console_item_kind ki
  *   The argument, or NULL.
  *
  * @return struct console_item_description
- *   The same. For NULL it has no name, which console_internal_check_item() reports.
+ *   The same. For NULL it has no name, which console_internal_accept_item() reports.
  */
 static struct console_item_description describe_argument(enum console_item_kind kind, const struct console_argument *argument) {
   struct console_item_description description = {.role = CONSOLE_ROLE_ARGUMENT, .kind = kind};
@@ -154,10 +154,10 @@ static struct console_item_description describe_argument(enum console_item_kind 
 
 /** {@inheritdoc} */
 struct console_command* console_add_command(struct console *console, const char *name, const char *description, console_command_function run, void *context) {
-  if (console == NULL || check_describing(console) != 0) {
+  if (console == NULL || !accept_describing(console)) {
     return NULL;
   }
-  if (console_internal_check_command(console, name, description, run) != 0) {
+  if (!console_internal_accept_command(console, name, description, run)) {
     return NULL;
   }
   struct console_command *command = console_internal_command_create(console, name, description);
@@ -167,7 +167,7 @@ struct console_command* console_add_command(struct console *console, const char 
   }
   command->run = run;
   command->context = context;
-  if (console_internal_list_add(&console->commands, command) != 0) {
+  if (!console_internal_add_command(console, command)) {
     console_internal_command_destroy(command);
     console_internal_keep_mistake(console, CONSOLE_NO_MEMORY);
     return NULL;
@@ -188,7 +188,7 @@ void console_add_text_option(struct console_command *command, const struct conso
 }
 
 /** {@inheritdoc} */
-void console_add_number_option(struct console_command *command, const struct console_option *option, uint64_t minimum, uint64_t maximum) {
+void console_add_number_option(struct console_command *command, const struct console_option *option, size_t minimum, size_t maximum) {
   struct console_item_description description = describe_option(CONSOLE_ITEM_NUMBER, option);
   description.minimum_number = minimum;
   description.maximum_number = maximum;
@@ -204,10 +204,10 @@ void console_add_decimal_option(struct console_command *command, const struct co
 }
 
 /** {@inheritdoc} */
-void console_add_choice_option(struct console_command *command, const struct console_option *option, const char *const *choices, size_t choice_count) {
+void console_add_choice_option(struct console_command *command, const struct console_option *option, const char *const *choices) {
   struct console_item_description description = describe_option(CONSOLE_ITEM_CHOICE, option);
   description.choices = choices;
-  description.choice_count = choice_count;
+  description.choice_count = str_count_texts(choices);
   add_item(command, &description);
 }
 
@@ -218,9 +218,9 @@ void console_add_argument(struct console_command *command, const struct console_
 }
 
 /** {@inheritdoc} */
-void console_add_choice_argument(struct console_command *command, const struct console_argument *argument, const char *const *choices, size_t choice_count) {
+void console_add_choice_argument(struct console_command *command, const struct console_argument *argument, const char *const *choices) {
   struct console_item_description description = describe_argument(CONSOLE_ITEM_CHOICE, argument);
   description.choices = choices;
-  description.choice_count = choice_count;
+  description.choice_count = str_count_texts(choices);
   add_item(command, &description);
 }

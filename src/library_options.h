@@ -22,6 +22,7 @@
 #ifndef LIBRARY_OPTIONS_H
 #define LIBRARY_OPTIONS_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <logger.h>
 
@@ -50,18 +51,18 @@ struct console_library_option {
   const char *description;
 
   /**
-   * 1 when every command has it, so no option of a command can have its name; otherwise 0.
+   * true when every command has it, so no option of a command can have its name.
    *
-   * @var int is_of_every_command.
+   * @var bool is_of_every_command.
    */
-  int is_of_every_command;
+  bool is_of_every_command;
 
   /**
-   * 1 when it can stand in the place of a command; otherwise 0.
+   * true when it can stand in the place of a command.
    *
-   * @var int replaces_command.
+   * @var bool replaces_command.
    */
-  int replaces_command;
+  bool replaces_command;
 
   /**
    * The least important message that a command shows with it.

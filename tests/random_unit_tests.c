@@ -18,9 +18,9 @@
  * @brief Run many random command lines.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <test.h>
 #include "capture.h"
@@ -93,23 +93,23 @@ struct random_ends {
   /**
    * How many ended in a way that isn't right.
    *
-   * @var int wrong_count.
+   * @var size_t wrong_count.
    */
-  int wrong_count;
+  size_t wrong_count;
 
   /**
    * How many times a command ran.
    *
-   * @var int run_count.
+   * @var size_t run_count.
    */
-  int run_count;
+  size_t run_count;
 
   /**
    * How many printed the help or the version.
    *
-   * @var int help_count.
+   * @var size_t help_count.
    */
-  int help_count;
+  size_t help_count;
 };
 
 /**
@@ -158,20 +158,20 @@ static void make_argument(uint32_t *state, char *text) {
  *
  * @param const struct capture *capture
  *   What it wrote.
- * @param int run_count
+ * @param size_t run_count
  *   How many times a command ran.
  *
- * @return int
- *   1 when it did; otherwise 0.
+ * @return bool
+ *   true when it did; otherwise false.
  */
-static int is_success_right(const struct capture *capture, int run_count) {
+static bool is_success_right(const struct capture *capture, size_t run_count) {
   if (capture->errors[0] != '\0') {
-    return 0;
+    return false;
   }
   if (run_count == 0) {
-    int is_help = (strncmp(capture->results, "Usage: photos ", 14) == 0);
-    int is_version = (strcmp(capture->results, "photos 1.2.0\n") == 0);
-    return is_help != 0 || is_version != 0;
+    bool is_help = (strncmp(capture->results, "Usage: photos ", 14) == 0);
+    bool is_version = (strcmp(capture->results, "photos 1.2.0\n") == 0);
+    return is_help || is_version;
   }
   return run_count == 1 && capture->results[0] == '\0';
 }
@@ -185,20 +185,20 @@ static int is_success_right(const struct capture *capture, int run_count) {
  * @param const char *first_argument
  *   The first argument of the command line.
  *
- * @return int
- *   1 when it did; otherwise 0.
+ * @return bool
+ *   true when it did; otherwise false.
  */
-static int is_refusal_right(const struct capture *capture, const char *first_argument) {
+static bool is_refusal_right(const struct capture *capture, const char *first_argument) {
   char expected_end[128];
   const char *usage = find_sample_usage(first_argument);
   (void)snprintf(expected_end, sizeof(expected_end), "\nUsage: %s\n", usage); // A cut text isn't found below.
   size_t line_length = strcspn(capture->errors, "\n");
   if (strcmp(capture->errors + line_length, expected_end) != 0 || capture->results[0] != '\0') {
-    return 0;
+    return false;
   }
-  int has_start = (strncmp(capture->errors, "Error: ", 7) == 0);
-  int has_control = (strchr(capture->errors, '\x1B') != NULL);
-  return has_start != 0 && has_control == 0;
+  bool has_start = (strncmp(capture->errors, "Error: ", 7) == 0);
+  bool has_control = (strchr(capture->errors, '\x1B') != NULL);
+  return has_start && !has_control;
 }
 
 /**
@@ -211,20 +211,20 @@ static int is_refusal_right(const struct capture *capture, const char *first_arg
  *   The first argument of the command line.
  * @param int exit_code
  *   What console_run() returned.
- * @param int run_count
+ * @param size_t run_count
  *   How many times a command ran.
  *
- * @return int
- *   1 when it did; otherwise 0.
+ * @return bool
+ *   true when it did; otherwise false.
  */
-static int is_run_right(const struct capture *capture, const char *first_argument, int exit_code, int run_count) {
+static bool is_run_right(const struct capture *capture, const char *first_argument, int exit_code, size_t run_count) {
   if (exit_code == CONSOLE_SUCCESS) {
     return is_success_right(capture, run_count);
   }
   if (exit_code == CONSOLE_INVALID && run_count == 0) {
     return is_refusal_right(capture, first_argument);
   }
-  return 0;
+  return false;
 }
 
 /**
@@ -265,7 +265,7 @@ static void make_line(uint32_t *state, struct random_line *line) {
 static void run_line(struct capture *capture, struct sample_record *record, const char *const *arguments, struct random_ends *ends) {
   record->run_count = 0;
   int exit_code = run_captured(capture, arguments);
-  int is_help = exit_code == CONSOLE_SUCCESS && record->run_count == 0;
+  bool is_help = exit_code == CONSOLE_SUCCESS && record->run_count == 0;
   ends->run_count += record->run_count;
   ends->help_count += is_help;
   if (!is_run_right(capture, arguments[0], exit_code, record->run_count)) {
@@ -277,33 +277,33 @@ static void run_line(struct capture *capture, struct sample_record *record, cons
 /**
  * Run the random command lines on one console.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-static int check_random_lines(void) {
+static size_t check_random_lines(void) {
   uint32_t state = SEED;
   struct random_ends ends = {0};
   struct sample_record record;
   struct capture capture;
   struct console *console = create_sample_program(&record);
   start_capture(&capture, SUBJECT, console);
-  for (int i = 0; i < LINE_COUNT; i++) {
+  for (size_t i = 0; i < LINE_COUNT; i++) {
     struct random_line line;
     make_line(&state, &line);
     run_line(&capture, &record, line.arguments, &ends);
   }
   end_capture(&capture);
-  printf("%d of the random command lines ran a command, and %d asked for help.\n", ends.run_count, ends.help_count);
-  int failures = unit_test_report(SUBJECT, ends.wrong_count == 0 && record.has_wrong_value == 0, "100,000 random command lines");
+  printf("%zu of the random command lines ran a command, and %zu asked for help.\n", ends.run_count, ends.help_count);
+  size_t failures = unit_test_report(SUBJECT, "100,000 random command lines", ends.wrong_count == 0 && !record.has_wrong_value);
 
   // Lines that are all refused would show nothing about the values.
-  failures += unit_test_report(SUBJECT, ends.run_count > (LINE_COUNT / 100), "enough of them run a command");
-  failures += unit_test_report(SUBJECT, ends.help_count > (LINE_COUNT / 100), "enough of them ask for help");
+  failures += unit_test_report(SUBJECT, "enough of them run a command", ends.run_count > (LINE_COUNT / 100));
+  failures += unit_test_report(SUBJECT, "enough of them ask for help", ends.help_count > (LINE_COUNT / 100));
   return failures;
 }
 
 /** {@inheritdoc} */
-int run_random_unit_tests(void) {
-  int failures = check_random_lines();
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+size_t run_random_unit_tests(void) {
+  size_t failures = check_random_lines();
+  return failures;
 }

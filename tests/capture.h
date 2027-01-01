@@ -21,6 +21,7 @@
 #ifndef CAPTURE_H
 #define CAPTURE_H
 
+#include <stdbool.h>
 #include <stdio.h>
 #include "../include/console.h"
 
@@ -104,9 +105,9 @@ struct expected_run {
   /**
    * What console_run() returns.
    *
-   * @var int exit_code.
+   * @var enum console_exit_code exit_code.
    */
-  int exit_code;
+  enum console_exit_code exit_code;
 
   /**
    * What stdout gets.
@@ -140,7 +141,7 @@ struct expected_run {
 /**
  * Add a text at the end of another one. What has no room is left out.
  *
- * st_buffer_append() would ask for memory, and the sample program calls this function while
+ * str_buffer_append() would ask for memory, and the sample program calls this function while
  * the tests count the requests. It also cuts between any two bytes, which the checks of a cut
  * mistake need.
  *
@@ -184,10 +185,10 @@ void send_results(struct capture *capture, FILE *stream);
  * @param struct capture *capture
  *   The capture. Its two texts receive it.
  *
- * @return int
- *   0 on success; 1, after a line that says why, when it can't be read.
+ * @return bool
+ *   true on success; false, after a line that says why, when it can't be read.
  */
-int read_capture(struct capture *capture);
+bool read_capture(struct capture *capture);
 
 /**
  * Run the console, and read what it wrote.
@@ -215,10 +216,10 @@ int run_captured(struct capture *capture, const char *const *arguments);
  * @param const char *errors
  *   What stderr has to have.
  *
- * @return int
- *   1 when it did; otherwise 0.
+ * @return bool
+ *   true when it did; otherwise false.
  */
-int has_written(const struct capture *capture, const char *results, const char *errors);
+bool has_written(const struct capture *capture, const char *results, const char *errors);
 
 /**
  * Run the console, and compare how the run ends. What it wrote is printed when that is
@@ -231,10 +232,10 @@ int has_written(const struct capture *capture, const char *results, const char *
  * @param const struct expected_run *expected
  *   How it has to end.
  *
- * @return int
- *   1 when it ends so; otherwise 0.
+ * @return bool
+ *   true when it ends so; otherwise false.
  */
-int run_and_compare(struct capture *capture, const char *const *arguments, const struct expected_run *expected);
+bool run_and_compare(struct capture *capture, const char *const *arguments, const struct expected_run *expected);
 
 /**
  * Run the console, and check how the run ends.
@@ -248,10 +249,10 @@ int run_and_compare(struct capture *capture, const char *const *arguments, const
  * @param const char *name
  *   What the check shows.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed: 0 or 1.
  */
-int check_run(struct capture *capture, const char *const *arguments, const struct expected_run *expected, const char *name);
+size_t check_run(struct capture *capture, const char *const *arguments, const struct expected_run *expected, const char *name);
 
 /**
  * Free the console, and close the files.
@@ -260,27 +261,5 @@ int check_run(struct capture *capture, const char *const *arguments, const struc
  *   The capture.
  */
 void end_capture(struct capture *capture);
-
-/**
- * The folder for the file that keeps the real standard error for a moment. The tests start in the
- * folder above it.
- */
-#define ERROR_FOLDER "build"
-
-/**
- * Take what the real standard error got since unit_test_keep_errors(), and compare it: for a call
- * without a console, whose errors no capture has.
- *
- * @param const char *subject
- *   The function that the check is about.
- * @param const char *expected
- *   What it should have got.
- * @param const char *name
- *   What the check shows.
- *
- * @return int
- *   The number of checks that failed.
- */
-int check_kept_errors(const char *subject, const char *expected, const char *name);
 
 #endif // CAPTURE_H

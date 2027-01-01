@@ -18,8 +18,9 @@
  * @brief A program with two commands, for the tests of the command line and of the help.
  */
 
-#include <inttypes.h>
+#include <stdint.h>
 #include <math.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 #include "capture.h"
@@ -29,6 +30,148 @@
  * The most values of one option that are written down.
  */
 #define MAX_SHOWN_COUNT 8
+
+/**
+ * The photos of "resize".
+ */
+static const struct console_argument photo_argument = {
+  .name = "photo",
+  .description = "the photos to copy",
+  .use = CONSOLE_AT_LEAST_ONCE,
+};
+
+/**
+ * A whole number that has to be given.
+ */
+static const struct console_option width_option = {
+  .name = "width",
+  .value_name = "n",
+  .description = "the width in pixels",
+  .use = CONSOLE_REQUIRED,
+};
+
+/**
+ * A decimal number with a default.
+ */
+static const struct console_option quality_option = {
+  .name = "quality",
+  .value_name = "x",
+  .description = "how much detail is kept",
+  .default_value = "0.9",
+};
+
+/**
+ * A word of a list, with a default.
+ */
+static const struct console_option format_option = {
+  .name = "format",
+  .value_name = "name",
+  .description = "how the copies are stored",
+  .default_value = "jpeg",
+};
+
+/**
+ * A text that can be repeated.
+ */
+static const struct console_option tag_option = {
+  .name = "tag",
+  .value_name = "text",
+  .description = "a word to write into each copy",
+  .use = CONSOLE_REPEATED,
+};
+
+/**
+ * A whole number that needs another option.
+ */
+static const struct console_option tag_size_option = {
+  .name = "tag-size",
+  .value_name = "n",
+  .description = "the height of the words in pixels",
+  .needs = "tag",
+};
+
+/**
+ * A flag.
+ */
+static const struct console_option force_flag = {
+  .name = "force",
+  .description = "replaces copies that are already there",
+};
+
+/**
+ * A whole number without a limit.
+ */
+static const struct console_option depth_option = {
+  .name = "depth",
+  .value_name = "n",
+  .description = "how many folders deep",
+};
+
+/**
+ * The folder of "list".
+ */
+static const struct console_argument folder_argument = {
+  .name = "folder",
+  .description = "where the photos are",
+  .use = CONSOLE_REQUIRED,
+};
+
+/**
+ * A whole number that can be repeated.
+ */
+static const struct console_option skip_option = {
+  .name = "skip",
+  .value_name = "n",
+  .description = "photos with this rating",
+  .use = CONSOLE_REPEATED,
+};
+
+/**
+ * A word of a list as an argument, with a default.
+ */
+static const struct console_argument order_argument = {
+  .name = "order",
+  .description = "what comes first",
+  .default_value = "name",
+};
+
+/**
+ * A decimal number that can be below 0.
+ */
+static const struct console_option shift_option = {
+  .name = "shift",
+  .value_name = "hours",
+  .description = "added to each time",
+};
+
+/**
+ * A decimal number that can be repeated, without a limit.
+ */
+static const struct console_option scale_option = {
+  .name = "scale",
+  .value_name = "x",
+  .description = "sizes to show",
+  .use = CONSOLE_REPEATED,
+};
+
+/**
+ * A word of a list that can be repeated, and that needs a flag.
+ */
+static const struct console_option kind_option = {
+  .name = "kind",
+  .value_name = "name",
+  .description = "which photos",
+  .use = CONSOLE_REPEATED,
+  .needs = "all",
+};
+
+/**
+ * A flag that another option needs.
+ */
+static const struct console_option all_flag = {
+  .name = "all",
+  .description = "also shows hidden photos",
+};
 
 /**
  * Add a text to what a command saw. What doesn't fit is left out, and the
@@ -66,29 +209,31 @@ static void see_name(struct sample_record *record, const char *name, size_t coun
  *   The record.
  * @param const struct console_input *input
  *   The input.
- * @param const char *name
- *   The flag's name.
+ * @param const struct console_option *flag
+ *   The flag.
  */
-static void see_flag(struct sample_record *record, const struct console_input *input, const char *name) {
-  size_t count = console_input_count(input, name);
+static void see_flag(struct sample_record *record, const struct console_input *input, const struct console_option *flag) {
+  size_t count = console_input_count(input, flag);
   if (count > 0) {
-    see_name(record, name, count);
+    see_name(record, flag->name, count);
   }
 }
 
 /**
- * Write down a text, a choice or an argument, with all its values.
+ * Write down the texts of an option or argument, or its default.
  *
  * @param struct sample_record *record
  *   The record.
- * @param const struct console_input *input
- *   The input.
  * @param const char *name
- *   The name.
+ *   The name of the option or argument.
+ * @param const char *const *texts
+ *   Its first texts, one for each time it was given, and MAX_SHOWN_COUNT at most.
+ * @param size_t count
+ *   How many times it was given.
+ * @param const char *last_text
+ *   The text that counts; NULL when it has none.
  */
-static void see_text(struct sample_record *record, const struct console_input *input, const char *name) {
-  size_t count = console_input_count(input, name);
-  const char *last_text = console_input_text(input, name);
+static void see_texts(struct sample_record *record, const char *name, const char *const *texts, size_t count, const char *last_text) {
   if (last_text == NULL) {
     return;
   }
@@ -99,14 +244,58 @@ static void see_text(struct sample_record *record, const struct console_input *i
     return;
   }
   for (size_t i = 0; i < count && i < MAX_SHOWN_COUNT; i++) {
-    const char *text = console_input_text_at(input, name, i);
     see(record, (i > 0) ? "," : "");
-    see(record, text);
+    see(record, texts[i]);
   }
+}
+
+/**
+ * Write down an option that takes a text or a word of a list, with all its values.
+ *
+ * @param struct sample_record *record
+ *   The record.
+ * @param const struct console_input *input
+ *   The input.
+ * @param const struct console_option *option
+ *   The option.
+ */
+static void see_text(struct sample_record *record, const struct console_input *input, const struct console_option *option) {
+  const char *texts[MAX_SHOWN_COUNT];
+  for (size_t i = 0; i < MAX_SHOWN_COUNT; i++) {
+    texts[i] = console_input_text_at(input, option, i);
+  }
+  size_t count = console_input_count(input, option);
+  const char *last_text = console_input_text(input, option);
+  see_texts(record, option->name, texts, count, last_text);
 
   // The last value is the one that counts, and there is none after it.
-  const char *text_at_end = console_input_text_at(input, name, count - 1);
-  const char *text_after_end = console_input_text_at(input, name, count);
+  const char *text_at_end = (count == 0) ? last_text : console_input_text_at(input, option, count - 1);
+  const char *text_after_end = console_input_text_at(input, option, count);
+  record->has_wrong_value |= text_at_end != last_text || text_after_end != NULL;
+}
+
+/**
+ * Write down an argument, with all its values.
+ *
+ * @param struct sample_record *record
+ *   The record.
+ * @param const struct console_input *input
+ *   The input.
+ * @param const struct console_argument *argument
+ *   The argument.
+ */
+static void see_argument(struct sample_record *record, const struct console_input *input, const struct console_argument *argument) {
+  const char *texts[MAX_SHOWN_COUNT];
+  for (size_t i = 0; i < MAX_SHOWN_COUNT; i++) {
+    texts[i] = console_input_argument_at(input, argument, i);
+  }
+  size_t count = console_input_argument_count(input, argument);
+  const char *last_text = console_input_argument(input, argument);
+  see_texts(record, argument->name, texts, count, last_text);
+
+  // The same as for an option.
+  const char *text_at_end = (count == 0) ? last_text : console_input_argument_at(input, argument, count - 1);
+  const char *text_after_end = console_input_argument_at(input, argument, count);
   record->has_wrong_value |= text_at_end != last_text || text_after_end != NULL;
 }
 
@@ -117,31 +306,31 @@ static void see_text(struct sample_record *record, const struct console_input *i
  *   The record.
  * @param const struct console_input *input
  *   The input.
- * @param const char *name
- *   The option's name.
- * @param uint64_t minimum
+ * @param const struct console_option *option
+ *   The option.
+ * @param size_t minimum
  *   The smallest number it takes.
- * @param uint64_t maximum
+ * @param size_t maximum
  *   The largest number it takes.
  */
-static void see_number(struct sample_record *record, const struct console_input *input, const char *name, uint64_t minimum, uint64_t maximum) {
-  size_t count = console_input_count(input, name);
+static void see_number(struct sample_record *record, const struct console_input *input, const struct console_option *option, size_t minimum, size_t maximum) {
+  size_t count = console_input_count(input, option);
   if (count == 0) {
     return;
   }
-  see_name(record, name, count);
+  see_name(record, option->name, count);
   for (size_t i = 0; i < count; i++) {
-    uint64_t number = console_input_number_at(input, name, i);
+    size_t number = console_input_number_at(input, option, i);
     record->has_wrong_value |= number < minimum || number > maximum;
     if (i < MAX_SHOWN_COUNT) {
       char text[32];
-      snprintf(text, sizeof(text), "%s%" PRIu64, (i > 0) ? "," : "=", number);
+      snprintf(text, sizeof(text), "%s%zu", (i > 0) ? "," : "=", number);
       see(record, text);
     }
   }
-  uint64_t last_number = console_input_number(input, name);
-  uint64_t number_at_end = console_input_number_at(input, name, count - 1);
-  uint64_t number_after_end = console_input_number_at(input, name, count);
+  size_t last_number = console_input_number(input, option);
+  size_t number_at_end = console_input_number_at(input, option, count - 1);
+  size_t number_after_end = console_input_number_at(input, option, count);
   record->has_wrong_value |= number_at_end != last_number || number_after_end != 0;
 }
 
@@ -170,22 +359,22 @@ static void see_default_decimal(struct sample_record *record, const char *name, 
  *
  * @param const struct console_input *input
  *   The input.
- * @param const char *name
- *   The option's name.
+ * @param const struct console_option *option
+ *   The option.
  * @param size_t count
  *   How many times it is given, at least 1.
  *
- * @return int
- *   1 when the last place has the value that counts, and the one after it has 0;
- *   otherwise 0.
+ * @return bool
+ *   true when the last place has the value that counts, and the one after it has 0;
+ *   otherwise false.
  */
-static int is_decimal_end_right(const struct console_input *input, const char *name, size_t count) {
-  double last_number = console_input_decimal(input, name);
-  double number_at_end = console_input_decimal_at(input, name, count - 1);
-  double number_after_end = console_input_decimal_at(input, name, count);
-  int is_last = number_at_end <= last_number && number_at_end >= last_number;
-  int is_nothing_behind = number_after_end <= 0 && number_after_end >= 0;
-  return is_last != 0 && is_nothing_behind != 0;
+static bool is_decimal_end_right(const struct console_input *input, const struct console_option *option, size_t count) {
+  double last_number = console_input_decimal(input, option);
+  double number_at_end = console_input_decimal_at(input, option, count - 1);
+  double number_after_end = console_input_decimal_at(input, option, count);
+  bool is_last = number_at_end <= last_number && number_at_end >= last_number;
+  bool is_nothing_behind = number_after_end <= 0 && number_after_end >= 0;
+  return is_last && is_nothing_behind;
 }
 
 /**
@@ -195,23 +384,23 @@ static int is_decimal_end_right(const struct console_input *input, const char *n
  *   The record.
  * @param const struct console_input *input
  *   The input.
- * @param const char *name
- *   The option's name.
+ * @param const struct console_option *option
+ *   The option.
  * @param double minimum
  *   The smallest number it takes.
  * @param double maximum
  *   The largest number it takes.
  */
-static void see_decimal(struct sample_record *record, const struct console_input *input, const char *name, double minimum, double maximum) {
-  size_t count = console_input_count(input, name);
+static void see_decimal(struct sample_record *record, const struct console_input *input, const struct console_option *option, double minimum, double maximum) {
+  size_t count = console_input_count(input, option);
   if (count == 0) {
-    double default_number = console_input_decimal(input, name);
-    see_default_decimal(record, name, default_number);
+    double default_number = console_input_decimal(input, option);
+    see_default_decimal(record, option->name, default_number);
     return;
   }
-  see_name(record, name, count);
+  see_name(record, option->name, count);
   for (size_t i = 0; i < count; i++) {
-    double number = console_input_decimal_at(input, name, i);
+    double number = console_input_decimal_at(input, option, i);
     record->has_wrong_value |= !isfinite(number) || number < minimum || number > maximum;
     if (i < MAX_SHOWN_COUNT) {
       char text[32];
@@ -219,7 +408,7 @@ static void see_decimal(struct sample_record *record, const struct console_input
       see(record, text);
     }
   }
-  record->has_wrong_value |= !is_decimal_end_right(input, name, count);
+  record->has_wrong_value |= !is_decimal_end_right(input, option, count);
 }
 
 /**
@@ -246,20 +435,20 @@ static void see_command(struct sample_record *record, const char *name) {
  * @param void *context
  *   The record.
  *
- * @return int
+ * @return enum console_exit_code
  *   What the record says.
  */
-static int run_resize(struct console *console, const struct console_input *input, void *context) {
+static enum console_exit_code run_resize(struct console *console, const struct console_input *input, void *context) {
   struct sample_record *record = context;
   record->has_wrong_value |= (console == NULL);
   see_command(record, "resize");
-  see_text(record, input, "photo");
-  see_number(record, input, "width", 1, 20000);
-  see_decimal(record, input, "quality", 0, 1);
-  see_text(record, input, "format");
-  see_text(record, input, "tag");
-  see_number(record, input, "tag-size", 1, UINT64_MAX);
-  see_flag(record, input, "force");
+  see_argument(record, input, &photo_argument);
+  see_number(record, input, &width_option, 1, 20000);
+  see_decimal(record, input, &quality_option, 0, 1);
+  see_text(record, input, &format_option);
+  see_text(record, input, &tag_option);
+  see_number(record, input, &tag_size_option, 1, SIZE_MAX);
+  see_flag(record, input, &force_flag);
   return record->exit_code;
 }
 
@@ -273,21 +462,21 @@ static int run_resize(struct console *console, const struct console_input *input
  * @param void *context
  *   The record.
  *
- * @return int
+ * @return enum console_exit_code
  *   What the record says.
  */
-static int run_list(struct console *console, const struct console_input *input, void *context) {
+static enum console_exit_code run_list(struct console *console, const struct console_input *input, void *context) {
   struct sample_record *record = context;
   record->has_wrong_value |= (console == NULL);
   see_command(record, "list");
-  see_text(record, input, "folder");
-  see_text(record, input, "order");
-  see_number(record, input, "depth", 0, UINT64_MAX);
-  see_number(record, input, "skip", 0, 9);
-  see_decimal(record, input, "shift", -0.5, HUGE_VAL);
-  see_decimal(record, input, "scale", -HUGE_VAL, HUGE_VAL);
-  see_text(record, input, "kind");
-  see_flag(record, input, "all");
+  see_argument(record, input, &folder_argument);
+  see_argument(record, input, &order_argument);
+  see_number(record, input, &depth_option, 0, SIZE_MAX);
+  see_number(record, input, &skip_option, 0, 9);
+  see_decimal(record, input, &shift_option, -0.5, HUGE_VAL);
+  see_decimal(record, input, &scale_option, -HUGE_VAL, HUGE_VAL);
+  see_text(record, input, &kind_option);
+  see_flag(record, input, &all_flag);
   return record->exit_code;
 }
 
@@ -300,15 +489,15 @@ static int run_list(struct console *console, const struct console_input *input, 
  *   Receives what the command sees.
  */
 static void add_resize(struct console *console, struct sample_record *record) {
-  const char *const formats[] = {"jpeg", "png", "webp"};
+  const char *const formats[] = {"jpeg", "png", "webp", NULL};
   struct console_command *resize = console_add_command(console, "resize", "writes smaller copies of photos", run_resize, record);
-  console_add_argument(resize, &(struct console_argument){.name = "photo", .description = "the photos to copy", .use = CONSOLE_AT_LEAST_ONCE});
-  console_add_number_option(resize, &(struct console_option){.name = "width", .value_name = "n", .description = "the width in pixels", .use = CONSOLE_REQUIRED}, 1, 20000);
-  console_add_decimal_option(resize, &(struct console_option){.name = "quality", .value_name = "x", .description = "how much detail is kept", .default_value = "0.9"}, 0, 1);
-  console_add_choice_option(resize, &(struct console_option){.name = "format", .value_name = "name", .description = "how the copies are stored", .default_value = "jpeg"}, formats, 3);
-  console_add_text_option(resize, &(struct console_option){.name = "tag", .value_name = "text", .description = "a word to write into each copy", .use = CONSOLE_REPEATED});
-  console_add_number_option(resize, &(struct console_option){.name = "tag-size", .value_name = "n", .description = "the height of the words in pixels", .needs = "tag"}, 1, UINT64_MAX);
-  console_add_flag(resize, &(struct console_option){.name = "force", .description = "replaces copies that are already there"});
+  console_add_argument(resize, &photo_argument);
+  console_add_number_option(resize, &width_option, 1, 20000);
+  console_add_decimal_option(resize, &quality_option, 0, 1);
+  console_add_choice_option(resize, &format_option, formats);
+  console_add_text_option(resize, &tag_option);
+  console_add_number_option(resize, &tag_size_option, 1, SIZE_MAX);
+  console_add_flag(resize, &force_flag);
 }
 
 /**
@@ -321,17 +510,17 @@ static void add_resize(struct console *console, struct sample_record *record) {
  *   Receives what the command sees.
  */
 static void add_list(struct console *console, struct sample_record *record) {
-  const char *const kinds[] = {"jpeg", "png", "webp"};
-  const char *const orders[] = {"name", "size"};
+  const char *const kinds[] = {"jpeg", "png", "webp", NULL};
+  const char *const orders[] = {"name", "size", NULL};
   struct console_command *list = console_add_command(console, "list", "shows the photos of a folder", run_list, record);
-  console_add_number_option(list, &(struct console_option){.name = "depth", .value_name = "n", .description = "how many folders deep"}, 0, UINT64_MAX);
-  console_add_argument(list, &(struct console_argument){.name = "folder", .description = "where the photos are", .use = CONSOLE_REQUIRED});
-  console_add_number_option(list, &(struct console_option){.name = "skip", .value_name = "n", .description = "photos with this rating", .use = CONSOLE_REPEATED}, 0, 9);
-  console_add_choice_argument(list, &(struct console_argument){.name = "order", .description = "what comes first", .default_value = "name"}, orders, 2);
-  console_add_decimal_option(list, &(struct console_option){.name = "shift", .value_name = "hours", .description = "added to each time"}, -0.5, HUGE_VAL);
-  console_add_decimal_option(list, &(struct console_option){.name = "scale", .value_name = "x", .description = "sizes to show", .use = CONSOLE_REPEATED}, -HUGE_VAL, HUGE_VAL);
-  console_add_choice_option(list, &(struct console_option){.name = "kind", .value_name = "name", .description = "which photos", .use = CONSOLE_REPEATED, .needs = "all"}, kinds, 3);
-  console_add_flag(list, &(struct console_option){.name = "all", .description = "also shows hidden photos"});
+  console_add_number_option(list, &depth_option, 0, SIZE_MAX);
+  console_add_argument(list, &folder_argument);
+  console_add_number_option(list, &skip_option, 0, 9);
+  console_add_choice_argument(list, &order_argument, orders);
+  console_add_decimal_option(list, &shift_option, -0.5, HUGE_VAL);
+  console_add_decimal_option(list, &scale_option, -HUGE_VAL, HUGE_VAL);
+  console_add_choice_option(list, &kind_option, kinds);
+  console_add_flag(list, &all_flag);
 }
 
 /** {@inheritdoc} */
@@ -350,11 +539,11 @@ struct console* create_sample_program(struct sample_record *record) {
 }
 
 /** {@inheritdoc} */
-int count_run(struct console *console, const struct console_input *input, void *context) {
+enum console_exit_code count_run(struct console *console, const struct console_input *input, void *context) {
   (void)console;
   (void)input;
   if (context != NULL) {
-    int *run_count = context;
+    size_t *run_count = context;
     (*run_count)++;
   }
   return CONSOLE_SUCCESS;
