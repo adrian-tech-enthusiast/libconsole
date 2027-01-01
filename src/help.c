@@ -157,7 +157,7 @@ static void write_notes(FILE *stream, const struct console_item *item) {
  */
 static bool has_items(const struct console_command *command, enum console_item_role role) {
   for (size_t i = 0; i < command->items.count; i++) {
-    const struct console_item *item = command->items.elements[i];
+    const struct console_item *item = console_internal_get_item(command, i);
     if (item->role == role) {
       return true;
     }
@@ -197,7 +197,7 @@ static void write_item(FILE *stream, const struct console_item *item, size_t wid
  */
 static void write_items(FILE *stream, const struct console_command *command, enum console_item_role role, size_t width) {
   for (size_t i = 0; i < command->items.count; i++) {
-    const struct console_item *item = command->items.elements[i];
+    const struct console_item *item = console_internal_get_item(command, i);
     if (item->role == role) {
       write_item(stream, item, width);
     }
@@ -214,7 +214,7 @@ static void write_items(FILE *stream, const struct console_command *command, enu
  */
 static void write_required_options(FILE *stream, const struct console_command *command) {
   for (size_t i = 0; i < command->items.count; i++) {
-    const struct console_item *item = command->items.elements[i];
+    const struct console_item *item = console_internal_get_item(command, i);
     if (item->role == CONSOLE_ROLE_OPTION && console_internal_is_required(item->use)) {
       struct console_form form = console_internal_form_of_item(item);
       fputc(' ', stream);
@@ -234,7 +234,7 @@ static void write_required_options(FILE *stream, const struct console_command *c
  */
 static void write_usage_arguments(FILE *stream, const struct console_command *command) {
   for (size_t i = 0; i < command->items.count; i++) {
-    const struct console_item *item = command->items.elements[i];
+    const struct console_item *item = console_internal_get_item(command, i);
     if (item->role == CONSOLE_ROLE_ARGUMENT) {
       bool is_required = console_internal_is_required(item->use);
       struct console_form form = make_listed_form(item);
@@ -272,7 +272,7 @@ void console_internal_help_write_usage(FILE *stream, const struct console *conso
 static size_t find_name_width(const struct console *console) {
   size_t width = 0;
   for (size_t i = 0; i < console->commands.count; i++) {
-    const struct console_command *command = console->commands.elements[i];
+    const struct console_command *command = console_internal_get_command(console, i);
     size_t length = strlen(command->name);
     width = num_larger_size(width, length);
   }
@@ -291,7 +291,7 @@ static void write_commands(FILE *stream, const struct console *console) {
   size_t width = find_name_width(console);
   fputs("\nCommands:\n", stream);
   for (size_t i = 0; i < console->commands.count; i++) {
-    const struct console_command *command = console->commands.elements[i];
+    const struct console_command *command = console_internal_get_command(console, i);
     struct console_form form = {.parts = {command->name, "", "", "", ""}};
     write_first_column(stream, &form, width);
     write_line_part(stream, command->description);
@@ -375,7 +375,8 @@ static size_t find_form_width(const struct console_command *command) {
     }
   }
   for (size_t i = 0; i < command->items.count; i++) {
-    struct console_form form = make_listed_form(command->items.elements[i]);
+    const struct console_item *item = console_internal_get_item(command, i);
+    struct console_form form = make_listed_form(item);
     size_t form_width = console_internal_form_width(&form);
     width = num_larger_size(width, form_width);
   }

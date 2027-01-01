@@ -24,8 +24,8 @@
 
 #include <stdbool.h>
 #include <stdio.h>
+#include <allocator_list_type.h>
 #include "../include/console.h"
-#include "list.h"
 #include "mistake.h"
 #include "screen.h"
 
@@ -69,12 +69,12 @@ struct console {
   char *version;
 
   /**
-   * Its commands, each a struct console_command, in the order they were
-   * described.
+   * Its commands, each a struct console_command *, in the order they were described. Only
+   * command.c looks inside.
    *
-   * @var struct console_list commands.
+   * @var struct allocator_list commands.
    */
-  struct console_list commands;
+  struct allocator_list commands;
 
   /**
    * The first mistake of the description; empty without one.

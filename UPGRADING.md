@@ -95,6 +95,11 @@ A list of words and the header of a table end with `NULL`, as `argv` does, and n
 The compiler finds the count that is too much, and it doesn't find a `NULL` that is missing. So write
 the `NULL` first, and take the count out then.
 
+The library needs new versions of the three that it is linked with: liballocator 4, libstr 6.1 and
+liblogger 3. Each has an `UPGRADING.md` of its own. What a command sends to liblogger looks the same
+on stderr as before, and one thing is new: a program that adds stderr to liblogger itself sees each
+message once. In version 2 it came twice.
+
 An old compiler only warns of a command's function that gives an `int`. Change it all the same.
 
 `console_run()` still gives an `int`, for `main()` to return. So a command that returns what an inner

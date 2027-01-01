@@ -21,13 +21,13 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <allocator.h>
-#include <strutils.h>
+#include <allocator_list.h>
+#include <logger.h>
+#include <str.h>
 #include "command.h"
 #include "console_fields.h"
-#include "list.h"
 #include "mistake.h"
 #include "output.h"
-#include "screen.h"
 
 /**
  * Copy the name and the version of a program. When one is missing, that is kept as the
@@ -42,16 +42,16 @@
  *   true on success, also after a mistake. false when there is no memory left.
  */
 static bool copy_texts(struct console *console, const struct console_program *program) {
-  if (program == NULL || st_is_empty(program->name)) {
+  if (program == NULL || str_is_empty(program->name)) {
     console_internal_keep_mistake(console, "the program has no name.");
     return true;
   }
-  if (st_is_empty(program->version)) {
+  if (str_is_empty(program->version)) {
     console_internal_keep_mistake(console, "the program has no version.");
     return true;
   }
-  console->name = st_copy_string(program->name);
-  console->version = st_copy_string(program->version);
+  console->name = str_copy_text(program->name);
+  console->version = str_copy_text(program->version);
   return console->name != NULL && console->version != NULL;
 }
 
@@ -63,9 +63,10 @@ static bool copy_texts(struct console *console, const struct console_program *pr
  */
 static void destroy_console(struct console *console) {
   for (size_t i = 0; i < console->commands.count; i++) {
-    console_internal_command_destroy(console->commands.elements[i]);
+    struct console_command *command = console_internal_get_command(console, i);
+    console_internal_command_destroy(command);
   }
-  allocator_free(console->commands.elements);
+  allocator_list_free(&console->commands);
   allocator_free(console->name);
   allocator_free(console->version);
   allocator_free(console);
@@ -78,10 +79,9 @@ struct console* console_create(const struct console_program *program) {
     return NULL;
   }
 
-  // There is no command, no mistake, and nothing runs.
-  *console = (struct console){.running_command = NULL};
-  console_internal_list_init(&console->commands);
-  console_internal_screen_init(&console->screen);
+  // There is no command, no mistake, nothing runs, and no message is shown.
+  *console = (struct console){.screen = {.lowest_level = LOGGER_NOTICE}};
+  allocator_list_start(&console->commands, sizeof(struct console_command *));
   console_internal_set_streams(console, stdout, stderr);
   if (!copy_texts(console, program)) {
     destroy_console(console);

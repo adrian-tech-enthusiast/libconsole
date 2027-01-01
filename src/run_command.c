@@ -89,17 +89,13 @@ static void write_logger_error(const struct console *console) {
 /** {@inheritdoc} */
 enum console_exit_code console_internal_run_command(struct console *console, const struct console_command *command, const struct console_input *input) {
   // In a run inside a run, the screen shows what the outer command line asks for.
-  bool is_outer_on = console->screen.is_on;
-  enum logger_level outer_level = console->screen.destination.lowest_level;
+  const struct console_screen outer_screen = console->screen;
   enum console_exit_code exit_code = CONSOLE_FAILURE;
-  if (console_internal_screen_set(&console->screen, true, input->lowest_level)) {
+  if (console_internal_screen_show(&console->screen, input->lowest_level)) {
     exit_code = call_command(console, command, input);
   } else {
     write_logger_error(console);
   }
-
-  // When the logger refuses this, messages are missing or shown too long. The command has run,
-  // and its exit code stays.
-  (void)console_internal_screen_set(&console->screen, is_outer_on, outer_level);
+  console_internal_screen_restore(&console->screen, &outer_screen);
   return exit_code;
 }

@@ -23,15 +23,15 @@
 #include <stdio.h>
 #include <string.h>
 #include <allocator.h>
+#include <allocator_list.h>
 #include <num.h>
-#include <strutils.h>
+#include <str.h>
+#include <utf8.h>
 #include "../include/console_rule_exceptions.h"
 #include "console_fields.h"
-#include "list.h"
 #include "mistake.h"
 #include "output.h"
 #include "print.h"
-#include "texts.h"
 
 /**
  * A table: its cells, and how wide its columns are.
@@ -46,11 +46,11 @@ struct console_table {
   struct console *console;
 
   /**
-   * Copies of the cells, one row after another. The first row is the header.
+   * Copies of the cells, each a char *, one row after another. The first row is the header.
    *
-   * @var struct console_list cells.
+   * @var struct allocator_list cells.
    */
-  struct console_list cells;
+  struct allocator_list cells;
 
   /**
    * The characters of the longest cell of each column, column_count of them.
@@ -94,7 +94,7 @@ struct console_table {
  *   The cell.
  */
 static void widen_column(struct console_table *table, size_t column, const char *text) {
-  size_t width = st_count_characters(text);
+  size_t width = utf8_count_characters(text);
   table->widths[column] = num_larger_size(table->widths[column], width);
 }
 
@@ -116,12 +116,14 @@ static bool take_cell(struct console_table *table, char *text) {
   }
 
   // A row stays one line.
-  st_replace_controls(text);
+  utf8_replace_controls(text);
   size_t column = table->cells.count % table->column_count;
-  if (!console_internal_list_add(&table->cells, text)) {
+  char **place = allocator_list_add(&table->cells);
+  if (place == NULL) {
     allocator_free(text);
     return false;
   }
+  *place = text;
   widen_column(table, column, text);
   return true;
 }
@@ -143,7 +145,7 @@ static bool add_header(struct console_table *table, const char *const *header) {
     return false;
   }
   for (size_t i = 0; i < table->column_count; i++) {
-    char *name = st_copy_string(header[i]);
+    char *name = str_copy_text(header[i]);
     if (!take_cell(table, name)) {
       return false;
     }
@@ -158,10 +160,11 @@ static bool add_header(struct console_table *table, const char *const *header) {
  *   The table. Its list of widths can be missing.
  */
 static void destroy_table(struct console_table *table) {
+  char *const *cells = table->cells.items;
   for (size_t i = 0; i < table->cells.count; i++) {
-    allocator_free(table->cells.elements[i]);
+    allocator_free(cells[i]);
   }
-  allocator_free(table->cells.elements);
+  allocator_list_free(&table->cells);
   allocator_free(table->widths);
   allocator_free(table);
 }
@@ -185,7 +188,7 @@ static struct console_table* make_table(struct console *console, const char *con
     return NULL;
   }
   *table = (struct console_table){.console = console, .column_count = column_count};
-  console_internal_list_init(&table->cells);
+  allocator_list_start(&table->cells, sizeof(char *));
   if (!add_header(table, header)) {
     destroy_table(table);
     return NULL;
@@ -198,7 +201,7 @@ struct console_table* console_table_create(struct console *console, const char *
   if (console == NULL) {
     return NULL;
   }
-  size_t column_count = console_internal_count_texts(header);
+  size_t column_count = str_count_texts(header);
   if (column_count == 0) {
     console_internal_report_mistake(console, "has a table without a header.");
     return NULL;
@@ -236,7 +239,7 @@ void console_table_add(struct console_table *table, const char *text) {
   if (!accept_cell(table, problem)) {
     return;
   }
-  char *copy = st_copy_string(text);
+  char *copy = str_copy_text(text);
   table->is_memory_missing = !take_cell(table, copy);
 }
 
@@ -302,14 +305,15 @@ static void write_repeated(const struct console *console, char character, size_t
  *   The number of spaces that wait. It becomes the number that waits after this cell.
  */
 static void write_cell(const struct console_table *table, size_t index, size_t *space_count) {
-  const char *text = table->cells.elements[index];
+  char *const *cells = table->cells.items;
+  const char *text = cells[index];
   if (text[0] != '\0') {
     write_repeated(table->console, ' ', *space_count);
     write_part(table->console, text);
     *space_count = 0;
   }
   size_t width = table->widths[index % table->column_count];
-  *space_count += width - st_count_characters(text) + CONSOLE_COLUMN_GAP;
+  *space_count += width - utf8_count_characters(text) + CONSOLE_COLUMN_GAP;
 }
 
 /**

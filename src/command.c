@@ -22,10 +22,10 @@
 #include <stdbool.h>
 #include <string.h>
 #include <allocator.h>
-#include <strutils.h>
+#include <allocator_list.h>
+#include <str.h>
 #include "command.h"
 #include "console_fields.h"
-#include "list.h"
 
 /**
  * Copy the texts of an option or argument.
@@ -40,12 +40,11 @@
  *   that could be made.
  */
 static bool copy_texts(struct console_item *item, const struct console_item_description *description) {
-  int missing_count = st_copy_optional_string(description->name, &item->name);
-  missing_count += st_copy_optional_string(description->text, &item->description);
-  missing_count += st_copy_optional_string(description->value_name, &item->value_name);
-  missing_count += st_copy_optional_string(description->default_value, &item->default_text);
-  missing_count += st_copy_optional_string(description->needed_name, &item->needed_name);
-  return missing_count == 0;
+  bool is_copied = (str_copy_optional_text(description->name, &item->name) == STR_OK);
+  is_copied = str_copy_optional_text(description->text, &item->description) == STR_OK && is_copied;
+  is_copied = str_copy_optional_text(description->value_name, &item->value_name) == STR_OK && is_copied;
+  is_copied = str_copy_optional_text(description->default_value, &item->default_text) == STR_OK && is_copied;
+  return str_copy_optional_text(description->needed_name, &item->needed_name) == STR_OK && is_copied;
 }
 
 /**
@@ -69,7 +68,7 @@ static bool copy_choices(struct console_item *item, const struct console_item_de
     return false;
   }
   for (size_t i = 0; i < description->choice_count; i++) {
-    item->choices[i] = st_copy_string(description->choices[i]);
+    item->choices[i] = str_copy_text(description->choices[i]);
     if (item->choices[i] == NULL) {
       return false;
     }
@@ -82,7 +81,7 @@ static bool copy_choices(struct console_item *item, const struct console_item_de
 
 /** {@inheritdoc} */
 void console_internal_item_destroy(struct console_item *item) {
-  st_free_texts(item->choices, item->choice_count);
+  str_free_texts(item->choices, item->choice_count);
   allocator_free(item->name);
   allocator_free(item->value_name);
   allocator_free(item->description);
@@ -117,9 +116,10 @@ struct console_item* console_internal_item_create(const struct console_item_desc
 /** {@inheritdoc} */
 void console_internal_command_destroy(struct console_command *command) {
   for (size_t i = 0; i < command->items.count; i++) {
-    console_internal_item_destroy(command->items.elements[i]);
+    struct console_item *item = console_internal_get_item(command, i);
+    console_internal_item_destroy(item);
   }
-  allocator_free(command->items.elements);
+  allocator_list_free(&command->items);
   allocator_free(command->name);
   allocator_free(command->description);
   allocator_free(command);
@@ -132,9 +132,9 @@ struct console_command* console_internal_command_create(struct console *console,
     return NULL;
   }
   *command = (struct console_command){.console = console};
-  console_internal_list_init(&command->items);
-  command->name = st_copy_string(name);
-  command->description = st_copy_string(description);
+  allocator_list_start(&command->items, sizeof(struct console_item *));
+  command->name = str_copy_text(name);
+  command->description = str_copy_text(description);
   if (command->name == NULL || command->description == NULL) {
     console_internal_command_destroy(command);
     return NULL;
@@ -143,9 +143,41 @@ struct console_command* console_internal_command_create(struct console *console,
 }
 
 /** {@inheritdoc} */
+bool console_internal_add_command(struct console *console, struct console_command *command) {
+  struct console_command **place = allocator_list_add(&console->commands);
+  if (place == NULL) {
+    return false;
+  }
+  *place = command;
+  return true;
+}
+
+/** {@inheritdoc} */
+bool console_internal_add_item(struct console_command *command, struct console_item *item) {
+  struct console_item **place = allocator_list_add(&command->items);
+  if (place == NULL) {
+    return false;
+  }
+  *place = item;
+  return true;
+}
+
+/** {@inheritdoc} */
+struct console_command* console_internal_get_command(const struct console *console, size_t index) {
+  struct console_command *const *commands = console->commands.items;
+  return commands[index];
+}
+
+/** {@inheritdoc} */
+struct console_item* console_internal_get_item(const struct console_command *command, size_t index) {
+  struct console_item *const *items = command->items.items;
+  return items[index];
+}
+
+/** {@inheritdoc} */
 struct console_command* console_internal_find_command(const struct console *console, const char *name) {
   for (size_t i = 0; i < console->commands.count; i++) {
-    struct console_command *command = console->commands.elements[i];
+    struct console_command *command = console_internal_get_command(console, i);
     if (strcmp(command->name, name) == 0) {
       return command;
     }
@@ -156,8 +188,8 @@ struct console_command* console_internal_find_command(const struct console *cons
 /** {@inheritdoc} */
 const struct console_item* console_internal_find_item(const struct console_command *command, const char *name, size_t length) {
   for (size_t i = 0; i < command->items.count; i++) {
-    const struct console_item *item = command->items.elements[i];
-    if (st_is_same_text(name, length, item->name)) {
+    const struct console_item *item = console_internal_get_item(command, i);
+    if (str_is_same_text(name, length, item->name)) {
       return item;
     }
   }

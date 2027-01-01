@@ -21,13 +21,12 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <str.h>
 #include "command.h"
 #include "console_fields.h"
 #include "description_check.h"
-#include "list.h"
 #include "mistake.h"
 #include "output.h"
-#include "texts.h"
 #include "value.h"
 
 /**
@@ -101,7 +100,7 @@ static void add_item(struct console_command *command, const struct console_item_
     console_internal_item_destroy(item);
     return;
   }
-  if (!console_internal_list_add(&command->items, item)) {
+  if (!console_internal_add_item(command, item)) {
     console_internal_item_destroy(item);
     console_internal_keep_mistake(command->console, CONSOLE_NO_MEMORY);
   }
@@ -168,7 +167,7 @@ struct console_command* console_add_command(struct console *console, const char 
   }
   command->run = run;
   command->context = context;
-  if (!console_internal_list_add(&console->commands, command)) {
+  if (!console_internal_add_command(console, command)) {
     console_internal_command_destroy(command);
     console_internal_keep_mistake(console, CONSOLE_NO_MEMORY);
     return NULL;
@@ -208,7 +207,7 @@ void console_add_decimal_option(struct console_command *command, const struct co
 void console_add_choice_option(struct console_command *command, const struct console_option *option, const char *const *choices) {
   struct console_item_description description = describe_option(CONSOLE_ITEM_CHOICE, option);
   description.choices = choices;
-  description.choice_count = console_internal_count_texts(choices);
+  description.choice_count = str_count_texts(choices);
   add_item(command, &description);
 }
 
@@ -222,6 +221,6 @@ void console_add_argument(struct console_command *command, const struct console_
 void console_add_choice_argument(struct console_command *command, const struct console_argument *argument, const char *const *choices) {
   struct console_item_description description = describe_argument(CONSOLE_ITEM_CHOICE, argument);
   description.choices = choices;
-  description.choice_count = console_internal_count_texts(choices);
+  description.choice_count = str_count_texts(choices);
   add_item(command, &description);
 }

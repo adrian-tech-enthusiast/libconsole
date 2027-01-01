@@ -24,8 +24,8 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <allocator_list_type.h>
 #include "../include/console.h"
-#include "list.h"
 
 /**
  * The most characters in a name.
@@ -281,12 +281,12 @@ struct console_command {
   void *context;
 
   /**
-   * Its options and arguments, each a struct console_item, in the order they
-   * were described.
+   * Its options and arguments, each a struct console_item *, in the order they were described.
+   * Only command.c looks inside.
    *
-   * @var struct console_list items.
+   * @var struct allocator_list items.
    */
-  struct console_list items;
+  struct allocator_list items;
 };
 
 /**
@@ -438,6 +438,58 @@ struct console_command* console_internal_command_create(struct console *console,
  *   The command.
  */
 void console_internal_command_destroy(struct console_command *command);
+
+/**
+ * Add a command to a console, which frees it from now on.
+ *
+ * @param struct console *console
+ *   The console.
+ * @param struct console_command *command
+ *   The command.
+ *
+ * @return bool
+ *   true on success. false when there is no memory left; the command still belongs to the caller.
+ */
+bool console_internal_add_command(struct console *console, struct console_command *command);
+
+/**
+ * Add an option or argument to a command, which frees it from now on.
+ *
+ * @param struct console_command *command
+ *   The command.
+ * @param struct console_item *item
+ *   The option or argument.
+ *
+ * @return bool
+ *   true on success. false when there is no memory left; the item still belongs to the caller.
+ */
+bool console_internal_add_item(struct console_command *command, struct console_item *item);
+
+/**
+ * Get one of the commands of a console.
+ *
+ * @param const struct console *console
+ *   The console.
+ * @param size_t index
+ *   Which one, from 0, and less than its count.
+ *
+ * @return struct console_command*
+ *   The command.
+ */
+struct console_command* console_internal_get_command(const struct console *console, size_t index);
+
+/**
+ * Get one of the options and arguments of a command.
+ *
+ * @param const struct console_command *command
+ *   The command.
+ * @param size_t index
+ *   Which one, from 0, and less than their count.
+ *
+ * @return struct console_item*
+ *   The option or argument.
+ */
+struct console_item* console_internal_get_item(const struct console_command *command, size_t index);
 
 /**
  * Find a command by its name.

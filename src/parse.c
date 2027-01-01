@@ -86,9 +86,9 @@ static void group_values(const struct console_parser *parser, struct console_inp
  *   true when it is; false when the command line is refused.
  */
 static bool accept_required(struct console_parser *parser, const struct console_input *input) {
-  const struct console_list *items = &parser->command->items;
-  for (size_t i = 0; i < items->count; i++) {
-    const struct console_item *item = items->elements[i];
+  const struct console_command *command = parser->command;
+  for (size_t i = 0; i < command->items.count; i++) {
+    const struct console_item *item = console_internal_get_item(command, i);
     if (console_internal_is_required(item->use) && console_internal_count_values(input, item) == 0) {
       *parser->refusal = (struct console_refusal){.kind = CONSOLE_REFUSAL_MISSING, .item = item};
       return false;
@@ -128,9 +128,9 @@ static bool is_need_missing(const struct console_input *input, const struct cons
  *   true when it does; false when the command line is refused.
  */
 static bool accept_needs(struct console_parser *parser, const struct console_input *input) {
-  const struct console_list *items = &parser->command->items;
-  for (size_t i = 0; i < items->count; i++) {
-    const struct console_item *item = items->elements[i];
+  const struct console_command *command = parser->command;
+  for (size_t i = 0; i < command->items.count; i++) {
+    const struct console_item *item = console_internal_get_item(command, i);
     if (is_need_missing(input, item)) {
       *parser->refusal = (struct console_refusal){.kind = CONSOLE_REFUSAL_NEED, .item = item};
       return false;
@@ -186,7 +186,7 @@ enum console_parse_result console_internal_parse(const struct console_command *c
   struct console_parser parser = {.command = command, .arguments = arguments, .argument_count = argument_count, .refusal = refusal_out};
 
   // What is shown now: a run inside a run keeps what the outer one shows.
-  parser.lowest_level = command->console->screen.destination.lowest_level;
+  parser.lowest_level = command->console->screen.lowest_level;
   *input_out = (struct console_input){.command = command};
   enum console_parse_result result = CONSOLE_PARSE_NO_MEMORY;
   if (allocate_values(&parser, input_out)) {
