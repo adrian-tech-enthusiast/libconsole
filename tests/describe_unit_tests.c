@@ -20,7 +20,6 @@
 
 #include <math.h>
 #include <stdbool.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <test.h>
@@ -687,7 +686,7 @@ static struct console_command* make_call(struct console *console, struct console
       console_add_text_option(command, &option);
       break;
     case ADD_NUMBER:
-      console_add_number_option(command, &option, (uint64_t)call->minimum, (uint64_t)call->maximum);
+      console_add_number_option(command, &option, (size_t)call->minimum, (size_t)call->maximum);
       break;
     case ADD_DECIMAL:
       console_add_decimal_option(command, &option, call->minimum, call->maximum);

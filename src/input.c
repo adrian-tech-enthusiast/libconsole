@@ -19,7 +19,6 @@
  */
 
 #include <stdbool.h>
-#include <stdint.h>
 #include <string.h>
 #include <allocator.h>
 #include "command.h"
@@ -203,7 +202,7 @@ const char* console_input_text(const struct console_input *input, const struct c
 }
 
 /** {@inheritdoc} */
-uint64_t console_input_number(const struct console_input *input, const struct console_option *option) {
+size_t console_input_number(const struct console_input *input, const struct console_option *option) {
   const struct console_item *item = find_option(input, option);
   const struct console_value *value = find_last_value(input, item, CONSOLE_ITEM_NUMBER);
   return (value == NULL) ? 0 : value->number;
@@ -224,7 +223,7 @@ const char* console_input_text_at(const struct console_input *input, const struc
 }
 
 /** {@inheritdoc} */
-uint64_t console_input_number_at(const struct console_input *input, const struct console_option *option, size_t index) {
+size_t console_input_number_at(const struct console_input *input, const struct console_option *option, size_t index) {
   const struct console_item *item = find_option(input, option);
   const struct console_value *value = find_value_at(input, item, CONSOLE_ITEM_NUMBER, index);
   return (value == NULL) ? 0 : value->number;

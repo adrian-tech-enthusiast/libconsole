@@ -21,7 +21,6 @@
 
 #include <stdbool.h>
 #include <stddef.h>
-#include <stdint.h>
 #include "command.h"
 #include "console_fields.h"
 #include "description_check.h"
@@ -190,7 +189,7 @@ void console_add_text_option(struct console_command *command, const struct conso
 }
 
 /** {@inheritdoc} */
-void console_add_number_option(struct console_command *command, const struct console_option *option, uint64_t minimum, uint64_t maximum) {
+void console_add_number_option(struct console_command *command, const struct console_option *option, size_t minimum, size_t maximum) {
   struct console_item_description description = describe_option(CONSOLE_ITEM_NUMBER, option);
   description.minimum_number = minimum;
   description.maximum_number = maximum;

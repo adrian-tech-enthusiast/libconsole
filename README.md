@@ -108,7 +108,6 @@ the folder in `PREFIX`.
 ### Example: a program with one command
 
 ```c
-#include <inttypes.h>
 #include <stdio.h>
 #include <console.h>
 #include <logger.h>
@@ -135,14 +134,14 @@ static const struct console_option format = {
 
 static enum console_exit_code run_resize(struct console *console, const struct console_input *input, void *context) {
   (void)context;
-  uint64_t pixels = console_input_number(input, &width);
+  size_t pixels = console_input_number(input, &width);
   const char *type = console_input_text(input, &format);
   size_t photo_count = console_input_argument_count(input, &photo);
   char text[160];
   for (size_t i = 0; i < photo_count; i++) {
     const char *path = console_input_argument_at(input, &photo, i);
     logger_log(LOGGER_INFO, "resize", path);
-    int length = snprintf(text, sizeof(text), "%s: %" PRIu64 " pixels wide, as %s", path, pixels, type);
+    int length = snprintf(text, sizeof(text), "%s: %zu pixels wide, as %s", path, pixels, type);
     console_print_formatted(console, text, length);
   }
   if (pixels < 100) {

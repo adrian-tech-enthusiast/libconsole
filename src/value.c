@@ -18,7 +18,7 @@
  * @brief Turn a text into a checked value, and say what a value must be.
  */
 
-#include <inttypes.h>
+#include <stdint.h>
 #include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -28,15 +28,13 @@
 #include "output.h"
 #include "value.h"
 
-_Static_assert(SIZE_MAX == UINT64_MAX, "libconsole needs a size_t of 64 bits: st_parse_size() reads a whole number into one");
-
 /**
  * The digits of a number.
  */
 #define DIGITS "0123456789"
 
 /**
- * Room for the text of any uint64_t: 20 digits and the zero byte.
+ * Room for the text of any size_t: 20 digits and the zero byte.
  */
 #define NUMBER_TEXT_SIZE 21
 
@@ -70,13 +68,13 @@ static enum console_value_status find_status(enum st_number_status status) {
  *   The option.
  * @param const char *text
  *   The text.
- * @param uint64_t *number_out
+ * @param size_t *number_out
  *   Receives the number, when the text is one.
  *
  * @return enum console_value_status
  *   What came of it.
  */
-static enum console_value_status read_number(const struct console_item *item, const char *text, uint64_t *number_out) {
+static enum console_value_status read_number(const struct console_item *item, const char *text, size_t *number_out) {
   size_t length = strlen(text);
   size_t result = 0;
   enum st_number_status number_status = st_parse_size(text, length, &result);
@@ -181,14 +179,14 @@ static void write_limits(FILE *stream, const char *minimum, const char *maximum)
 /**
  * Write a whole number into a text, which fits every one.
  *
- * @param uint64_t number
+ * @param size_t number
  *   The number.
  * @param char *text_out
  *   Receives its digits; NUMBER_TEXT_SIZE bytes fit.
  */
-static void write_whole_number(uint64_t number, char *text_out) {
+static void write_whole_number(size_t number, char *text_out) {
   // It fits: the largest one has 20 digits.
-  (void)snprintf(text_out, NUMBER_TEXT_SIZE, "%" PRIu64, number);
+  (void)snprintf(text_out, NUMBER_TEXT_SIZE, "%zu", number);
 }
 
 /**
@@ -221,7 +219,7 @@ static void describe_number(FILE *stream, const struct console_item *item, enum 
   write_whole_number(item->maximum_number, maximum);
 
   // Somebody who wrote a number that is larger than any has to see the largest one.
-  bool has_maximum = item->maximum_number < UINT64_MAX || status == CONSOLE_VALUE_OUT_OF_RANGE;
+  bool has_maximum = item->maximum_number < SIZE_MAX || status == CONSOLE_VALUE_OUT_OF_RANGE;
   const char *shown_minimum = (item->minimum_number > 0) ? minimum : NULL;
   const char *shown_maximum = has_maximum ? maximum : NULL;
   fputs("a whole number", stream);

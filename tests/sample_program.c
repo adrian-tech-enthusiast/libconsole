@@ -18,7 +18,7 @@
  * @brief A program with two commands, for the tests of the command line and of the help.
  */
 
-#include <inttypes.h>
+#include <stdint.h>
 #include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -308,29 +308,29 @@ static void see_argument(struct sample_record *record, const struct console_inpu
  *   The input.
  * @param const struct console_option *option
  *   The option.
- * @param uint64_t minimum
+ * @param size_t minimum
  *   The smallest number it takes.
- * @param uint64_t maximum
+ * @param size_t maximum
  *   The largest number it takes.
  */
-static void see_number(struct sample_record *record, const struct console_input *input, const struct console_option *option, uint64_t minimum, uint64_t maximum) {
+static void see_number(struct sample_record *record, const struct console_input *input, const struct console_option *option, size_t minimum, size_t maximum) {
   size_t count = console_input_count(input, option);
   if (count == 0) {
     return;
   }
   see_name(record, option->name, count);
   for (size_t i = 0; i < count; i++) {
-    uint64_t number = console_input_number_at(input, option, i);
+    size_t number = console_input_number_at(input, option, i);
     record->has_wrong_value |= number < minimum || number > maximum;
     if (i < MAX_SHOWN_COUNT) {
       char text[32];
-      snprintf(text, sizeof(text), "%s%" PRIu64, (i > 0) ? "," : "=", number);
+      snprintf(text, sizeof(text), "%s%zu", (i > 0) ? "," : "=", number);
       see(record, text);
     }
   }
-  uint64_t last_number = console_input_number(input, option);
-  uint64_t number_at_end = console_input_number_at(input, option, count - 1);
-  uint64_t number_after_end = console_input_number_at(input, option, count);
+  size_t last_number = console_input_number(input, option);
+  size_t number_at_end = console_input_number_at(input, option, count - 1);
+  size_t number_after_end = console_input_number_at(input, option, count);
   record->has_wrong_value |= number_at_end != last_number || number_after_end != 0;
 }
 
@@ -447,7 +447,7 @@ static enum console_exit_code run_resize(struct console *console, const struct c
   see_decimal(record, input, &quality_option, 0, 1);
   see_text(record, input, &format_option);
   see_text(record, input, &tag_option);
-  see_number(record, input, &tag_size_option, 1, UINT64_MAX);
+  see_number(record, input, &tag_size_option, 1, SIZE_MAX);
   see_flag(record, input, &force_flag);
   return record->exit_code;
 }
@@ -471,7 +471,7 @@ static enum console_exit_code run_list(struct console *console, const struct con
   see_command(record, "list");
   see_argument(record, input, &folder_argument);
   see_argument(record, input, &order_argument);
-  see_number(record, input, &depth_option, 0, UINT64_MAX);
+  see_number(record, input, &depth_option, 0, SIZE_MAX);
   see_number(record, input, &skip_option, 0, 9);
   see_decimal(record, input, &shift_option, -0.5, HUGE_VAL);
   see_decimal(record, input, &scale_option, -HUGE_VAL, HUGE_VAL);
@@ -496,7 +496,7 @@ static void add_resize(struct console *console, struct sample_record *record) {
   console_add_decimal_option(resize, &quality_option, 0, 1);
   console_add_choice_option(resize, &format_option, formats);
   console_add_text_option(resize, &tag_option);
-  console_add_number_option(resize, &tag_size_option, 1, UINT64_MAX);
+  console_add_number_option(resize, &tag_size_option, 1, SIZE_MAX);
   console_add_flag(resize, &force_flag);
 }
 
@@ -513,7 +513,7 @@ static void add_list(struct console *console, struct sample_record *record) {
   const char *const kinds[] = {"jpeg", "png", "webp", NULL};
   const char *const orders[] = {"name", "size", NULL};
   struct console_command *list = console_add_command(console, "list", "shows the photos of a folder", run_list, record);
-  console_add_number_option(list, &depth_option, 0, UINT64_MAX);
+  console_add_number_option(list, &depth_option, 0, SIZE_MAX);
   console_add_argument(list, &folder_argument);
   console_add_number_option(list, &skip_option, 0, 9);
   console_add_choice_argument(list, &order_argument, orders);

@@ -342,7 +342,7 @@ static bool ask_unknown_count(const struct console_input *input) {
  *   true when the answer is 0; otherwise false.
  */
 static bool ask_unknown_number_at(const struct console_input *input) {
-  uint64_t number = console_input_number_at(input, &longer_option, 0);
+  size_t number = console_input_number_at(input, &longer_option, 0);
   return number == 0;
 }
 
@@ -356,7 +356,7 @@ static bool ask_unknown_number_at(const struct console_input *input) {
  *   true when the answer is 0; otherwise false.
  */
 static bool ask_other_command(const struct console_input *input) {
-  uint64_t number = console_input_number(input, &other_option);
+  size_t number = console_input_number(input, &other_option);
   return number == 0;
 }
 
@@ -506,7 +506,7 @@ static bool ask_number_as_text(const struct console_input *input) {
  *   true when the answer is 0; otherwise false.
  */
 static bool ask_decimal_as_number(const struct console_input *input) {
-  uint64_t number = console_input_number(input, &scale_option);
+  size_t number = console_input_number(input, &scale_option);
   return number == 0;
 }
 
@@ -565,14 +565,14 @@ static bool ask_defaults(const struct console_input *input) {
   const char *title = console_input_text(input, &title_option);
   const char *format = console_input_text(input, &format_option);
   const char *order = console_input_argument(input, &order_argument);
-  uint64_t height = console_input_number(input, &height_option);
+  size_t height = console_input_number(input, &height_option);
   double shift = console_input_decimal(input, &shift_option);
   bool are_texts_right = strcmp(title, "sea") == 0 && strcmp(format, "png") == 0 && strcmp(order, "size") == 0;
   bool are_numbers_right = height == 4 && shift <= -0.25 && shift >= -0.25;
 
   // A default isn't given, so it has no place in the list of values.
   size_t count = console_input_count(input, &height_option);
-  uint64_t first_height = console_input_number_at(input, &height_option, 0);
+  size_t first_height = console_input_number_at(input, &height_option, 0);
   double first_shift = console_input_decimal_at(input, &shift_option, 0);
   const char *first_title = console_input_text_at(input, &title_option, 0);
   bool is_list_empty = count == 0 && first_height == 0 && first_title == NULL;
@@ -631,7 +631,7 @@ static bool ask_not_given(const struct console_input *input) {
  */
 static bool ask_missing(const struct console_input *input) {
   const char *text = console_input_text(input, &word_option);
-  uint64_t number = console_input_number(input, &depth_option);
+  size_t number = console_input_number(input, &depth_option);
   double decimal = console_input_decimal(input, &speed_option);
   size_t count = console_input_count(input, &fast_flag);
   bool is_nothing_there = text == NULL && count == 0;
@@ -648,7 +648,7 @@ static bool ask_missing(const struct console_input *input) {
  *   true when each answer is 0 or NULL; otherwise false.
  */
 static bool ask_far_away(const struct console_input *input) {
-  uint64_t number = console_input_number_at(input, &width_option, SIZE_MAX);
+  size_t number = console_input_number_at(input, &width_option, SIZE_MAX);
   double decimal = console_input_decimal_at(input, &scale_option, SIZE_MAX);
   const char *text = console_input_text_at(input, &title_option, SIZE_MAX);
   bool is_decimal_zero = is_zero(decimal);
@@ -669,8 +669,8 @@ static bool ask_null(const struct console_input *input) {
   size_t count = console_input_count(NULL, &width_option);
   const char *text = console_input_text(NULL, &title_option);
   const char *first_text = console_input_text_at(NULL, &title_option, 0);
-  uint64_t number = console_input_number(NULL, &width_option);
-  uint64_t first_number = console_input_number_at(NULL, &width_option, 0);
+  size_t number = console_input_number(NULL, &width_option);
+  size_t first_number = console_input_number_at(NULL, &width_option, 0);
   double decimal = console_input_decimal(NULL, &scale_option);
   double first_decimal = console_input_decimal_at(NULL, &scale_option, 0);
   bool are_texts_missing = text == NULL && first_text == NULL;

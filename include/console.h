@@ -56,7 +56,6 @@
 
 #include <stdbool.h>
 #include <stddef.h>
-#include <stdint.h>
 
 /**
  * A program: its name and its commands.
@@ -362,13 +361,13 @@ void console_add_text_option(struct console_command *command, const struct conso
  *   The command.
  * @param const struct console_option *option
  *   The option.
- * @param uint64_t minimum
+ * @param size_t minimum
  *   The smallest number it takes. 0 is no limit. Two limits in the wrong order are a
  *   mistake.
- * @param uint64_t maximum
- *   The largest number it takes. UINT64_MAX is no limit.
+ * @param size_t maximum
+ *   The largest number it takes. SIZE_MAX is no limit.
  */
-void console_add_number_option(struct console_command *command, const struct console_option *option, uint64_t minimum, uint64_t maximum);
+void console_add_number_option(struct console_command *command, const struct console_option *option, size_t minimum, size_t maximum);
 
 /**
  * Describe an option whose value is a decimal number, such as --quality <x>.
@@ -500,7 +499,7 @@ int console_run(struct console *console, int argc, char **argv);
  * that the command has of an option or an argument: the same struct that described it, so
  * that the compiler finds a wrong one.
  *
- *   uint64_t pixels = console_input_number(input, &width);
+ *   size_t pixels = console_input_number(input, &width);
  *
  * Each command has its own options, and only the name of a description is compared. So the
  * description of another command's option asks for the option of that name in this command.
@@ -557,10 +556,10 @@ const char* console_input_text(const struct console_input *input, const struct c
  * @param const struct console_option *option
  *   The option.
  *
- * @return uint64_t
+ * @return size_t
  *   The last value given, or the default; 0 without either.
  */
-uint64_t console_input_number(const struct console_input *input, const struct console_option *option);
+size_t console_input_number(const struct console_input *input, const struct console_option *option);
 
 /**
  * Get the value of an option that takes a decimal number.
@@ -600,10 +599,10 @@ const char* console_input_text_at(const struct console_input *input, const struc
  * @param size_t index
  *   Which one, from 0, in the order they were given.
  *
- * @return uint64_t
+ * @return size_t
  *   The value; 0 when there are not that many.
  */
-uint64_t console_input_number_at(const struct console_input *input, const struct console_option *option, size_t index);
+size_t console_input_number_at(const struct console_input *input, const struct console_option *option, size_t index);
 
 /**
  * Get one of the values of a repeated option that takes a decimal number.
