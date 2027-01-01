@@ -19,7 +19,7 @@
  */
 
 #include <float.h>
-#include <inttypes.h>
+#include <stdint.h>
 #include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -42,16 +42,16 @@ struct number_case {
   /**
    * The smallest number the option takes.
    *
-   * @var uint64_t minimum.
+   * @var size_t minimum.
    */
-  uint64_t minimum;
+  size_t minimum;
 
   /**
    * The largest number the option takes.
    *
-   * @var uint64_t maximum.
+   * @var size_t maximum.
    */
-  uint64_t maximum;
+  size_t maximum;
 
   /**
    * What the user writes.
@@ -63,9 +63,9 @@ struct number_case {
   /**
    * The number the command gets; 0 when none runs.
    *
-   * @var uint64_t number.
+   * @var size_t number.
    */
-  uint64_t number;
+  size_t number;
 
   /**
    * What the option needs, when it refuses the text; empty when it doesn't.
@@ -129,11 +129,18 @@ struct seen_number {
   size_t run_count;
 
   /**
-   * The whole number.
+   * The whole number, as the last value of the option.
    *
-   * @var uint64_t number.
+   * @var size_t number.
    */
-  uint64_t number;
+  size_t number;
+
+  /**
+   * The same number, as the first value of the option.
+   *
+   * @var size_t first_number.
+   */
+  size_t first_number;
 
   /**
    * The decimal number.
@@ -168,17 +175,18 @@ static const struct number_case number_cases[] = {
   {0, 9, "10", 0, "a whole number of at most 9"},
   {0, 9, "", 0, "a whole number of at most 9"},
   {0, 0, "1", 0, "a whole number of at most 0"},
-  {2, UINT64_MAX, "1", 0, "a whole number of at least 2"},
-  {2, UINT64_MAX, "18446744073709551615", UINT64_MAX, ""},
-  {2, UINT64_MAX, "18446744073709551616", 0, "a whole number from 2 to 18446744073709551615"},
-  {2, UINT64_MAX, "99999999999999999999999", 0, "a whole number from 2 to 18446744073709551615"},
-  {0, UINT64_MAX, "0", 0, ""},
-  {0, UINT64_MAX, "18446744073709551615", UINT64_MAX, ""},
-  {0, UINT64_MAX, "18446744073709551616", 0, "a whole number of at most 18446744073709551615"},
-  {0, UINT64_MAX, "184467440737095516150", 0, "a whole number of at most 18446744073709551615"},
-  {0, UINT64_MAX, "x", 0, "a whole number"},
-  {0, UINT64_MAX, "", 0, "a whole number"},
-  {UINT64_MAX, UINT64_MAX, "18446744073709551614", 0, "a whole number of at least 18446744073709551615"},
+  {2, SIZE_MAX, "1", 0, "a whole number of at least 2"},
+  {2, SIZE_MAX, "18446744073709551615", SIZE_MAX, ""},
+  {2, SIZE_MAX, "18446744073709551616", 0, "a whole number from 2 to 18446744073709551615"},
+  {2, SIZE_MAX, "99999999999999999999999", 0, "a whole number from 2 to 18446744073709551615"},
+  {0, SIZE_MAX, "0", 0, ""},
+  {0, SIZE_MAX, "18446744073709551615", SIZE_MAX, ""},
+  {0, SIZE_MAX, "18446744073709551616", 0, "a whole number of at most 18446744073709551615"},
+  {0, SIZE_MAX, "184467440737095516150", 0, "a whole number of at most 18446744073709551615"},
+  {0, SIZE_MAX, "x", 0, "a whole number"},
+  {0, SIZE_MAX, "", 0, "a whole number"},
+  {0, SIZE_MAX - 1, "18446744073709551615", 0, "a whole number of at most 18446744073709551614"},
+  {SIZE_MAX, SIZE_MAX, "18446744073709551614", 0, "a whole number of at least 18446744073709551615"},
 };
 
 /**
@@ -325,6 +333,7 @@ static enum console_exit_code see_number(struct console *console, const struct c
   (void)console;
   seen->run_count++;
   seen->number = console_input_number(input, &number_option);
+  seen->first_number = console_input_number_at(input, &number_option, 0);
   return CONSOLE_SUCCESS;
 }
 
@@ -398,9 +407,10 @@ static size_t check_number(const struct number_case *line) {
   bool is_ended_right = run_value(&capture, line->text, line->need, "photos read --value <n> [options]");
   end_capture(&capture);
   size_t expected_run_count = (line->need[0] == '\0') ? 1 : 0;
-  bool is_seen_right = seen.run_count == expected_run_count && seen.number == line->number;
+  bool is_number_right = seen.number == line->number && seen.first_number == line->number;
+  bool is_seen_right = seen.run_count == expected_run_count && is_number_right;
   char name[128];
-  (void)snprintf(name, sizeof(name), "'%s' from %" PRIu64 " to %" PRIu64, line->text, line->minimum, line->maximum); // Every text fits.
+  (void)snprintf(name, sizeof(name), "'%s' from %zu to %zu", line->text, line->minimum, line->maximum); // Every text fits.
   return unit_test_report(SUBJECT, name, is_ended_right && is_seen_right);
 }
 

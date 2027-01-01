@@ -50,7 +50,7 @@ In version 3, it has this:
 static const struct console_option width = {.name = "width", .value_name = "n", .description = "the width"};
 
 static enum console_exit_code run_resize(struct console *console, const struct console_input *input, void *context) {
-  uint64_t pixels = console_input_number(input, &width);
+  size_t pixels = console_input_number(input, &width);
   …
 }
 
@@ -58,6 +58,18 @@ static void describe(struct console_command *resize) {
   console_add_number_option(resize, &width, 1, 20000);
 }
 ```
+
+A whole number is a `size_t`, the type in which C counts:
+
+| Version 2 | Version 3 |
+|---|---|
+| `uint64_t count = console_input_number(…)`, and the same for `console_input_number_at()` | `size_t count = console_input_number(…)` |
+| `console_add_number_option(resize, &width, 1, UINT64_MAX)` | `console_add_number_option(resize, &width, 1, SIZE_MAX)` |
+| `printf("%" PRIu64, count)` | `printf("%zu", count)` |
+
+Version 2 only built where the two types are equally large. So an old call still compiles there and
+gives the same number, and a `(size_t)` in front of it can go out. `console.h` no longer includes
+`<stdint.h>`: a program that writes `SIZE_MAX` or `uint64_t` includes it.
 
 A list of words and the header of a table end with `NULL`, as `argv` does, and nobody counts them:
 

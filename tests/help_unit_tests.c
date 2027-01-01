@@ -367,7 +367,7 @@ static void describe_notes(struct console_command *show) {
   console_add_text_option(show, &(struct console_option){.name = "tag", .value_name = "t", .description = "a tag", .default_value = "new"});
   console_add_text_option(show, &(struct console_option){.name = "word", .value_name = "w", .description = "a word", .needs = "kind"});
   console_add_flag(show, &(struct console_option){.name = "fast", .description = "is fast", .needs = "tag"});
-  console_add_number_option(show, &(struct console_option){.name = "size", .value_name = "n", .description = "a size", .use = CONSOLE_REQUIRED, .needs = "word"}, 0, UINT64_MAX);
+  console_add_number_option(show, &(struct console_option){.name = "size", .value_name = "n", .description = "a size", .use = CONSOLE_REQUIRED, .needs = "word"}, 0, SIZE_MAX);
   console_add_decimal_option(show, &(struct console_option){.name = "part", .value_name = "x", .description = "a part", .use = CONSOLE_AT_LEAST_ONCE}, 0.1234567, 1e22);
 }
 

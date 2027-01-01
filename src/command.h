@@ -24,7 +24,6 @@
 
 #include <stdbool.h>
 #include <stddef.h>
-#include <stdint.h>
 #include "../include/console.h"
 #include "list.h"
 
@@ -103,9 +102,9 @@ struct console_value {
   /**
    * The whole number, when the item takes one; otherwise 0.
    *
-   * @var uint64_t number.
+   * @var size_t number.
    */
-  uint64_t number;
+  size_t number;
 
   /**
    * The decimal number, when the item takes one; otherwise 0.
@@ -172,16 +171,16 @@ struct console_item {
   /**
    * The smallest whole number it takes.
    *
-   * @var uint64_t minimum_number.
+   * @var size_t minimum_number.
    */
-  uint64_t minimum_number;
+  size_t minimum_number;
 
   /**
    * The largest whole number it takes.
    *
-   * @var uint64_t maximum_number.
+   * @var size_t maximum_number.
    */
-  uint64_t maximum_number;
+  size_t maximum_number;
 
   /**
    * The smallest decimal number it takes.
@@ -354,16 +353,16 @@ struct console_item_description {
   /**
    * The smallest whole number.
    *
-   * @var uint64_t minimum_number.
+   * @var size_t minimum_number.
    */
-  uint64_t minimum_number;
+  size_t minimum_number;
 
   /**
    * The largest whole number.
    *
-   * @var uint64_t maximum_number.
+   * @var size_t maximum_number.
    */
-  uint64_t maximum_number;
+  size_t maximum_number;
 
   /**
    * The smallest decimal number.

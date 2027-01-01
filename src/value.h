@@ -40,7 +40,7 @@ enum console_value_status {
   CONSOLE_VALUE_WRONG,
 
   /**
-   * It is a number that its type can't hold: larger than the largest uint64_t, farther from 0 than
+   * It is a number that its type can't hold: larger than the largest size_t, farther from 0 than
    * the largest double, or so close to 0 that a double would become 0.
    */
   CONSOLE_VALUE_OUT_OF_RANGE,
