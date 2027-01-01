@@ -96,7 +96,7 @@ struct print_order {
   const char *text;
 
   /**
-   * 1 when it calls console_print_formatted(), and 0 when it calls console_print().
+   * true when it calls console_print_formatted(), and false when it calls console_print().
    *
    * @var bool is_formatted.
    */
@@ -110,7 +110,7 @@ struct print_order {
   int length;
 
   /**
-   * 1 when it prints a good line before the text and one after it; otherwise 0.
+   * true when it prints a good line before the text and one after it.
    *
    * @var bool has_neighbors.
    */

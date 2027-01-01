@@ -66,8 +66,8 @@ struct sample_record {
   char seen[MAX_SEEN_LENGTH];
 
   /**
-   * 1 when a value was outside its limits or the functions didn't agree about
-   * it; otherwise 0.
+   * true when a value was outside its limits or the functions didn't agree about
+   * it.
    *
    * @var bool has_wrong_value.
    */

@@ -53,21 +53,21 @@ struct work_record {
   struct console_command *command;
 
   /**
-   * 1 when it describes something; otherwise 0.
+   * true when it describes something.
    *
    * @var bool is_describing.
    */
   bool is_describing;
 
   /**
-   * 1 when console_add_command() gave it a command; otherwise 0.
+   * true when console_add_command() gave it a command.
    *
    * @var bool has_new_command.
    */
   bool has_new_command;
 
   /**
-   * 1 when the text it got at its start is the same at its end; otherwise 0.
+   * true when the text it got at its start is the same at its end.
    *
    * @var bool is_text_kept.
    */
@@ -87,23 +87,22 @@ struct nested_case {
   const char *name;
 
   /**
-   * 1 when the outer command asks for something it doesn't have, before it runs the
-   * inner one; otherwise 0.
+   * true when the outer command asks for something it doesn't have, before it runs the
+   * inner one.
    *
    * @var bool is_outer_asking.
    */
   bool is_outer_asking;
 
   /**
-   * 1 when the inner command asks for something it doesn't have; otherwise 0.
+   * true when the inner command asks for something it doesn't have.
    *
    * @var bool is_inner_asking.
    */
   bool is_inner_asking;
 
   /**
-   * 1 when the outer command describes something after it ran the inner one;
-   * otherwise 0.
+   * true when the outer command describes something after it ran the inner one.
    *
    * @var bool is_outer_describing.
    */
@@ -174,6 +173,24 @@ static const struct nested_case nested_cases[] = {
 static const char *const work_arguments[] = {"work", NULL};
 
 /**
+ * The option of the command "work". Every other command doesn't have it.
+ */
+static const struct console_option size_option = {
+  .name = "size",
+  .value_name = "text",
+  .description = "a text",
+  .default_value = "small",
+};
+
+/**
+ * A flag that the command "work" describes too late.
+ */
+static const struct console_option extra_flag = {
+  .name = "extra",
+  .description = "a flag",
+};
+
+/**
  * Call each function that describes something once.
  *
  * @param struct console *console
@@ -187,7 +204,7 @@ static const char *const work_arguments[] = {"work", NULL};
 static bool describe_everything(struct console *console, struct console_command *command) {
   const char *const words[] = {"jpeg", "png"};
   const struct console_command *new_command = console_add_command(console, "new", "does nothing", NULL, NULL);
-  console_add_flag(command, &(struct console_option){.name = "extra", .description = "a flag"});
+  console_add_flag(command, &extra_flag);
   console_add_text_option(command, &(struct console_option){.name = "title", .value_name = "text", .description = "a text", .use = CONSOLE_OPTIONAL});
   console_add_number_option(command, &(struct console_option){.name = "width", .value_name = "n", .description = "a number", .use = CONSOLE_OPTIONAL}, 0, 9);
   console_add_decimal_option(command, &(struct console_option){.name = "scale", .value_name = "x", .description = "a number", .use = CONSOLE_OPTIONAL}, 0, 9);
@@ -212,10 +229,10 @@ static bool describe_everything(struct console *console, struct console_command 
  */
 static enum console_exit_code work(struct console *console, const struct console_input *input, void *context) {
   struct work_record *record = context;
-  const char *size = console_input_text(input, "size");
+  const char *size = console_input_text(input, &size_option);
   if (record->is_describing) {
     record->has_new_command = describe_everything(console, record->command);
-    (void)console_input_count(input, "extra");
+    (void)console_input_count(input, &extra_flag);
   }
   record->is_text_kept = (strcmp(size, "small") == 0);
   return CONSOLE_SUCCESS;
@@ -233,7 +250,7 @@ static enum console_exit_code work(struct console *console, const struct console
 static struct console* create_work_program(struct work_record *record) {
   struct console *console = create_photos_console();
   record->command = console_add_command(console, "work", "describes something", work, record);
-  console_add_text_option(record->command, &(struct console_option){.name = "size", .value_name = "text", .description = "a text", .default_value = "small"});
+  console_add_text_option(record->command, &size_option);
   return console;
 }
 
@@ -286,7 +303,7 @@ static size_t check_late_descriptions(void) {
   failures += unit_test_report(SUBJECT, "the next run is right, with the same default", is_right && record.is_text_kept);
   failures += check_run(&capture, extra_arguments, &no_option, "the option was not added");
   failures += check_run(&capture, new_arguments, &no_command, "the command was not added");
-  console_add_flag(record.command, &(struct console_option){.name = "extra", .description = "a flag"});
+  console_add_flag(record.command, &extra_flag);
   failures += check_run(&capture, extra_arguments, &success, "an option is added between two runs");
   end_capture(&capture);
   return failures;
@@ -309,7 +326,7 @@ static enum console_exit_code run_inner(struct console *console, const struct co
   const struct nested_record *record = context;
   (void)console;
   if (record->line->is_inner_asking) {
-    (void)console_input_count(input, "size");
+    (void)console_input_count(input, &size_option);
   }
   return CONSOLE_SUCCESS;
 }
@@ -333,12 +350,12 @@ static enum console_exit_code run_outer(struct console *console, const struct co
   char command_name[] = "inner";
   char *argv[] = {program_name, command_name, NULL};
   if (record->line->is_outer_asking) {
-    (void)console_input_count(input, "size");
+    (void)console_input_count(input, &size_option);
   }
   int exit_code = console_run(console, 2, argv);
   record->inner_exit_code = (enum console_exit_code)exit_code;
   if (record->line->is_outer_describing) {
-    console_add_flag(record->outer_command, &(struct console_option){.name = "extra", .description = "a flag"});
+    console_add_flag(record->outer_command, &extra_flag);
   }
   return CONSOLE_SUCCESS;
 }

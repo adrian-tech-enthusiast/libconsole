@@ -113,29 +113,6 @@ the folder in `PREFIX`.
 #include <console.h>
 #include <logger.h>
 
-static enum console_exit_code run_resize(struct console *console, const struct console_input *input, void *context) {
-  (void)context;
-  uint64_t pixels = console_input_number(input, "width");
-  const char *type = console_input_text(input, "format");
-  size_t photo_count = console_input_count(input, "photo");
-  char text[160];
-  for (size_t i = 0; i < photo_count; i++) {
-    const char *path = console_input_text_at(input, "photo", i);
-    logger_log(LOGGER_INFO, "resize", path);
-    int length = snprintf(text, sizeof(text), "%s: %" PRIu64 " pixels wide, as %s", path, pixels, type);
-    console_print_formatted(console, text, length);
-  }
-  if (pixels < 100) {
-    logger_log(LOGGER_WARNING, "resize", "the copies are very small.");
-  }
-  return CONSOLE_SUCCESS;
-}
-
-static const struct console_program program = {
-  .name = "photos",
-  .version = "1.2.0",
-};
-
 static const struct console_argument photo = {
   .name = "photo",
   .description = "the photos to copy",
@@ -156,6 +133,29 @@ static const struct console_option format = {
   .default_value = "jpeg",
 };
 
+static enum console_exit_code run_resize(struct console *console, const struct console_input *input, void *context) {
+  (void)context;
+  uint64_t pixels = console_input_number(input, &width);
+  const char *type = console_input_text(input, &format);
+  size_t photo_count = console_input_argument_count(input, &photo);
+  char text[160];
+  for (size_t i = 0; i < photo_count; i++) {
+    const char *path = console_input_argument_at(input, &photo, i);
+    logger_log(LOGGER_INFO, "resize", path);
+    int length = snprintf(text, sizeof(text), "%s: %" PRIu64 " pixels wide, as %s", path, pixels, type);
+    console_print_formatted(console, text, length);
+  }
+  if (pixels < 100) {
+    logger_log(LOGGER_WARNING, "resize", "the copies are very small.");
+  }
+  return CONSOLE_SUCCESS;
+}
+
+static const struct console_program program = {
+  .name = "photos",
+  .version = "1.2.0",
+};
+
 static const char *const formats[] = {"jpeg", "png", "webp"};
 
 int main(int argc, char **argv) {
@@ -173,6 +173,9 @@ int main(int argc, char **argv) {
   return exit_code;
 }
 ```
+
+Each option has one description, which stands at the top of the file. `main()` adds it to the
+command, and the command reads the value with it. So a typing error in `&width` doesn't compile.
 
 This is what it answers:
 
@@ -362,10 +365,12 @@ Each function is described in [`include/console.h`](include/console.h):
 | `console_add_flag()`, `console_add_text_option()`, `console_add_number_option()`, `console_add_decimal_option()`, `console_add_choice_option()` | describe an option of a command |
 | `console_add_argument()`, `console_add_choice_argument()` | describe a value without a name |
 | `console_run()` | reads the command line, and runs the command or prints the help |
-| `console_input_is_given()` | says whether the user gave a flag, an option or an argument |
-| `console_input_count()` | says how many times an option or an argument was given that can be repeated |
+| `console_input_is_given()` | says whether the user gave a flag or an option |
 | `console_input_text()`, `console_input_number()`, `console_input_decimal()` | give a command the last value of an option, or its default |
-| `console_input_text_at()`, `console_input_number_at()`, `console_input_decimal_at()` | give one of the values of a repeated option or argument |
+| `console_input_count()` | says how many times an option was given that can be repeated |
+| `console_input_text_at()`, `console_input_number_at()`, `console_input_decimal_at()` | give one of the values of a repeated option |
+| `console_input_has_argument()`, `console_input_argument()` | say whether the user gave an argument, and give its last value or its default |
+| `console_input_argument_count()`, `console_input_argument_at()` | say how many times a repeated argument was given, and give one of its values |
 | `console_print()`, `console_print_formatted()` | print a result and a line break |
 | `console_table_create()`, `console_table_destroy()` | start a table with the names of its columns, and free it |
 | `console_table_add()`, `console_table_add_formatted()` | add the next cell |

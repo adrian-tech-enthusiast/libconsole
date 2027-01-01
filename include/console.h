@@ -308,7 +308,8 @@ void console_destroy(struct console **console);
  * Describe a command.
  *
  * A name, also that of an option or an argument, has up to 63 lower-case letters,
- * digits and hyphens, and starts with a letter. "help" is the library's.
+ * digits and hyphens, and starts with a letter. "help" is the library's. Two options or
+ * arguments of one command with the same name are a mistake; two commands may share one.
  *
  * @param struct console *console
  *   The console.
@@ -332,8 +333,7 @@ struct console_command* console_add_command(struct console *console, const char 
  * Describe an option without a value, such as --force. All options are long ones,
  * as in section 4.8 of the GNU Coding Standards.
  *
- * "help", "quiet" and "verbose" are the library's. An option and an argument of
- * one command can't have the same name.
+ * "help", "quiet" and "verbose" are the library's.
  *
  * @param struct console_command *command
  *   The command.
@@ -496,122 +496,186 @@ void console_add_choice_argument(struct console_command *command, const struct c
 int console_run(struct console *console, int argc, char **argv);
 
 /**
- * Tell whether the user gave a flag, an option or an argument.
+ * Tell whether the user gave a flag or an option.
  *
- * In this function and the seven below, a name that the command doesn't have, or a
- * value of another kind, is a mistake of the program: the function prints an
- * error and gives false, 0 or NULL, and console_run() ends in CONSOLE_FAILURE. NULL in
- * place of the input gives the same, but in silence: without it there is no console that
- * could report it.
+ * This function and the eleven below read what the user gave. Each takes the description
+ * that the command has of an option or an argument: the same struct that described it, so
+ * that the compiler finds a wrong one.
+ *
+ *   uint64_t pixels = console_input_number(input, &width);
+ *
+ * Each command has its own options, and only the name of a description is compared. So the
+ * description of another command's option asks for the option of that name in this command.
+ * When this one has none, or its value is of another kind, that is a mistake of the program:
+ * the function prints an error and gives false, 0 or NULL, and console_run() ends in
+ * CONSOLE_FAILURE.
+ *
+ * NULL in place of the input gives the same, but in silence: without it there is no console
+ * that could report it.
  *
  * @param const struct console_input *input
  *   The input.
- * @param const char *name
- *   The name, without hyphens.
+ * @param const struct console_option *option
+ *   The flag or option.
  *
  * @return bool
  *   true when it was given, once or more. A default doesn't count.
  */
-bool console_input_is_given(const struct console_input *input, const char *name);
+bool console_input_is_given(const struct console_input *input, const struct console_option *option);
 
 /**
- * Count how many times the user gave an option or an argument that can be repeated. Whether
- * one was given at all is the question of console_input_is_given().
+ * Count how many times the user gave an option that can be repeated. Whether one was given
+ * at all is the question of console_input_is_given().
  *
  * @param const struct console_input *input
  *   The input.
- * @param const char *name
- *   The name, without hyphens.
+ * @param const struct console_option *option
+ *   The option.
  *
  * @return size_t
  *   The count. A default doesn't count.
  */
-size_t console_input_count(const struct console_input *input, const char *name);
+size_t console_input_count(const struct console_input *input, const struct console_option *option);
 
 /**
- * Get a text, a choice or an argument.
+ * Get the value of an option that takes a text or one of a list of words.
  *
  * @param const struct console_input *input
  *   The input.
- * @param const char *name
- *   The name, without hyphens.
+ * @param const struct console_option *option
+ *   The option.
  *
  * @return const char*
  *   The last value given, or the default; NULL without either. It is valid until
  *   the command returns.
  */
-const char* console_input_text(const struct console_input *input, const char *name);
+const char* console_input_text(const struct console_input *input, const struct console_option *option);
 
 /**
- * Get a whole number.
+ * Get the value of an option that takes a whole number.
  *
  * @param const struct console_input *input
  *   The input.
- * @param const char *name
- *   The option's name, without hyphens.
+ * @param const struct console_option *option
+ *   The option.
  *
  * @return uint64_t
  *   The last value given, or the default; 0 without either.
  */
-uint64_t console_input_number(const struct console_input *input, const char *name);
+uint64_t console_input_number(const struct console_input *input, const struct console_option *option);
 
 /**
- * Get a decimal number.
+ * Get the value of an option that takes a decimal number.
  *
  * @param const struct console_input *input
  *   The input.
- * @param const char *name
- *   The option's name, without hyphens.
+ * @param const struct console_option *option
+ *   The option.
  *
  * @return double
  *   The last value given, or the default; 0 without either.
  */
-double console_input_decimal(const struct console_input *input, const char *name);
+double console_input_decimal(const struct console_input *input, const struct console_option *option);
 
 /**
- * Get one of the values of a repeated text, choice or argument.
+ * Get one of the values of a repeated option that takes a text or one of a list of words.
  *
  * @param const struct console_input *input
  *   The input.
- * @param const char *name
- *   The name, without hyphens.
+ * @param const struct console_option *option
+ *   The option.
  * @param size_t index
  *   Which one, from 0, in the order they were given.
  *
  * @return const char*
  *   The value; NULL when there are not that many.
  */
-const char* console_input_text_at(const struct console_input *input, const char *name, size_t index);
+const char* console_input_text_at(const struct console_input *input, const struct console_option *option, size_t index);
 
 /**
- * Get one of the values of a repeated whole number.
+ * Get one of the values of a repeated option that takes a whole number.
  *
  * @param const struct console_input *input
  *   The input.
- * @param const char *name
- *   The option's name, without hyphens.
+ * @param const struct console_option *option
+ *   The option.
  * @param size_t index
  *   Which one, from 0, in the order they were given.
  *
  * @return uint64_t
  *   The value; 0 when there are not that many.
  */
-uint64_t console_input_number_at(const struct console_input *input, const char *name, size_t index);
+uint64_t console_input_number_at(const struct console_input *input, const struct console_option *option, size_t index);
 
 /**
- * Get one of the values of a repeated decimal number.
+ * Get one of the values of a repeated option that takes a decimal number.
  *
  * @param const struct console_input *input
  *   The input.
- * @param const char *name
- *   The option's name, without hyphens.
+ * @param const struct console_option *option
+ *   The option.
  * @param size_t index
  *   Which one, from 0, in the order they were given.
  *
  * @return double
  *   The value; 0 when there are not that many.
  */
-double console_input_decimal_at(const struct console_input *input, const char *name, size_t index);
+double console_input_decimal_at(const struct console_input *input, const struct console_option *option, size_t index);
+
+/**
+ * Tell whether the user gave an argument.
+ *
+ * @param const struct console_input *input
+ *   The input.
+ * @param const struct console_argument *argument
+ *   The argument.
+ *
+ * @return bool
+ *   true when it was given, once or more. A default doesn't count.
+ */
+bool console_input_has_argument(const struct console_input *input, const struct console_argument *argument);
+
+/**
+ * Count how many times the user gave an argument that can be repeated.
+ *
+ * @param const struct console_input *input
+ *   The input.
+ * @param const struct console_argument *argument
+ *   The argument.
+ *
+ * @return size_t
+ *   The count. A default doesn't count.
+ */
+size_t console_input_argument_count(const struct console_input *input, const struct console_argument *argument);
+
+/**
+ * Get the value of an argument, which is always a text.
+ *
+ * @param const struct console_input *input
+ *   The input.
+ * @param const struct console_argument *argument
+ *   The argument.
+ *
+ * @return const char*
+ *   The last value given, or the default; NULL without either. It is valid until
+ *   the command returns.
+ */
+const char* console_input_argument(const struct console_input *input, const struct console_argument *argument);
+
+/**
+ * Get one of the values of a repeated argument.
+ *
+ * @param const struct console_input *input
+ *   The input.
+ * @param const struct console_argument *argument
+ *   The argument.
+ * @param size_t index
+ *   Which one, from 0, in the order they were given.
+ *
+ * @return const char*
+ *   The value; NULL when there are not that many.
+ */
+const char* console_input_argument_at(const struct console_input *input, const struct console_argument *argument, size_t index);
 
 /**
  * Print a result to stdout, and end it with a line break.

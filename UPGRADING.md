@@ -4,13 +4,60 @@ What a program has to change for each new major version of libconsole, with the 
 
 ## From version 2 to version 3
 
-The type of a function says which kind of answer it gives. The compiler finds each of these places:
+The compiler finds each of the places in the two tables. The type of a function says which kind of
+answer it gives:
 
 | Version 2 | Version 3 |
 |---|---|
 | `static int run_resize(…)`, the function of a command | `static enum console_exit_code run_resize(…)` |
 | `console_destroy(console)` | `console_destroy(&console)`. The pointer is `NULL` afterwards, so a second call does nothing |
 | `console_table_destroy(table)` | `console_table_destroy(&table)` |
+
+A command reads an option with the description of it, and no longer with its name. An argument has
+functions of its own:
+
+| Version 2 | Version 3 |
+|---|---|
+| `console_input_text(input, "format")`, for an option | `console_input_text(input, &format)` |
+| `console_input_number(input, "width")` | `console_input_number(input, &width)` |
+| `console_input_decimal(input, "quality")` | `console_input_decimal(input, &quality)` |
+| `console_input_count(input, "force") > 0` | `console_input_is_given(input, &force)` |
+| `console_input_count(input, "tag")` | `console_input_count(input, &tag)` |
+| `console_input_text_at(input, "tag", i)`, `console_input_number_at()`, `console_input_decimal_at()` | `console_input_text_at(input, &tag, i)`, and the same for the other two |
+| `console_input_text(input, "photo")`, for an argument | `console_input_argument(input, &photo)` |
+| `console_input_count(input, "photo") > 0` | `console_input_has_argument(input, &photo)` |
+| `console_input_count(input, "photo")` | `console_input_argument_count(input, &photo)` |
+| `console_input_text_at(input, "photo", i)` | `console_input_argument_at(input, &photo, i)` |
+
+So the description moves from the function that adds it to the top of the file, where the command sees
+it too. In version 2, a program had this:
+
+```text
+static int run_resize(struct console *console, const struct console_input *input, void *context) {
+  uint64_t pixels = console_input_number(input, "width");
+  …
+}
+
+static void describe(struct console_command *resize) {
+  const struct console_option width = {.name = "width", .value_name = "n", .description = "the width"};
+  console_add_number_option(resize, &width, 1, 20000);
+}
+```
+
+In version 3, it has this:
+
+```text
+static const struct console_option width = {.name = "width", .value_name = "n", .description = "the width"};
+
+static enum console_exit_code run_resize(struct console *console, const struct console_input *input, void *context) {
+  uint64_t pixels = console_input_number(input, &width);
+  …
+}
+
+static void describe(struct console_command *resize) {
+  console_add_number_option(resize, &width, 1, 20000);
+}
+```
 
 An old compiler only warns of a command's function that gives an `int`. Change it all the same.
 
@@ -20,11 +67,6 @@ run gave writes the type: `return (enum console_exit_code)exit_code;`.
 Look at what each command returns, too. A status of a library and a `bool` were an `int` like any other,
 and a `true` ended the program in 1. Now the compiler finds a status of another library, with `-Wextra`.
 It doesn't find a `bool`.
-
-This is new, and can make your program shorter:
-
-- **`console_input_is_given(input, "force")`** says whether the user gave a flag, an option or an
-  argument. Version 2 needed `console_input_count(input, "force") > 0`.
 
 ## From version 1 to version 2
 

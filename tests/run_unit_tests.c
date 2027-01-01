@@ -501,6 +501,15 @@ static size_t check_two_consoles(void) {
 }
 
 /**
+ * The photos of the longest command line.
+ */
+static const struct console_argument photo_argument = {
+  .name = "photo",
+  .description = "the photos",
+  .use = CONSOLE_REPEATED,
+};
+
+/**
  * Compare the photos of the longest command line with their names.
  *
  * @param struct console *console
@@ -516,11 +525,11 @@ static size_t check_two_consoles(void) {
 static enum console_exit_code count_photos(struct console *console, const struct console_input *input, void *context) {
   size_t *right_count = context;
   (void)console;
-  size_t photo_count = console_input_count(input, "photo");
+  size_t photo_count = console_input_argument_count(input, &photo_argument);
   for (size_t i = 0; i < photo_count; i++) {
     char expected[PHOTO_NAME_SIZE];
     (void)snprintf(expected, sizeof(expected), "%06zu", i % PHOTO_COUNT); // It always fits.
-    const char *photo = console_input_text_at(input, "photo", i);
+    const char *photo = console_input_argument_at(input, &photo_argument, i);
     *right_count += (strcmp(photo, expected) == 0);
   }
   return CONSOLE_SUCCESS;
@@ -546,7 +555,7 @@ static size_t check_many_arguments(void) {
   size_t right_count = 0;
   struct console *console = create_photos_console();
   struct console_command *count = console_add_command(console, "count", "counts photos", count_photos, &right_count);
-  console_add_argument(count, &(struct console_argument){.name = "photo", .description = "the photos", .use = CONSOLE_REPEATED});
+  console_add_argument(count, &photo_argument);
   int exit_code = console_run(console, PHOTO_COUNT + 2, argv);
   console_destroy(&console);
   return unit_test_report(SUBJECT, "100,000 arguments, in their order", exit_code == CONSOLE_SUCCESS && right_count == PHOTO_COUNT);
