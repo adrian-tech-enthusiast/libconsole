@@ -26,6 +26,7 @@
 #include <allocator_list.h>
 #include <num.h>
 #include <str.h>
+#include <str_rule_exceptions.h>
 #include <utf8.h>
 #include "../include/console_rule_exceptions.h"
 #include "console_fields.h"
@@ -365,7 +366,7 @@ static void report_short_row(const struct console_table *table, size_t cell_coun
   const char *ending = (cell_count == 1) ? "" : "s";
 
   // It fits: a number has at most 20 digits.
-  (void)snprintf(mistake, sizeof(mistake), "has a table with a row of %zu cell%s, and %zu columns.", cell_count, ending, table->column_count);
+  str_format_text(mistake, sizeof(mistake), "has a table with a row of %zu cell%s, and %zu columns.", cell_count, ending, table->column_count);
   console_internal_report_mistake(table->console, mistake);
 }
 
