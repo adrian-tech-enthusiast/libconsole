@@ -136,6 +136,19 @@ static bool ask_unknown_text(const struct console_input *input) {
 }
 
 /**
+ * Ask whether an option was given that isn't described.
+ *
+ * @param const struct console_input *input
+ *   The values.
+ *
+ * @return bool
+ *   true when the answer is no; otherwise false.
+ */
+static bool ask_unknown_given(const struct console_input *input) {
+  return !console_input_is_given(input, "With");
+}
+
+/**
  * Count an option that isn't described.
  *
  * @param const struct console_input *input
@@ -276,6 +289,46 @@ static bool ask_defaults(const struct console_input *input) {
 }
 
 /**
+ * Ask of each kind whether it was given.
+ *
+ * @param const struct console_input *input
+ *   The values.
+ *
+ * @return bool
+ *   true when each one was; otherwise false.
+ */
+static bool ask_given(const struct console_input *input) {
+  static const char *const names[] = {"width", "scale", "force", "photo"};
+  for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+    if (!console_input_is_given(input, names[i])) {
+      printf("'%s' was given, and the answer is no.\n", names[i]);
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Ask of each kind whether it was given when it wasn't, without a default and with one.
+ *
+ * @param const struct console_input *input
+ *   The values.
+ *
+ * @return bool
+ *   true when none was; otherwise false.
+ */
+static bool ask_not_given(const struct console_input *input) {
+  static const char *const names[] = {"depth", "speed", "word", "fast", "height", "shift", "title", "format", "order"};
+  for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+    if (console_input_is_given(input, names[i])) {
+      printf("'%s' wasn't given, and the answer is yes.\n", names[i]);
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
  * Ask for what isn't given and has no default.
  *
  * @param const struct console_input *input
@@ -329,7 +382,8 @@ static bool ask_null(const struct console_input *input) {
   double decimal = console_input_decimal(NULL, "scale");
   double first_decimal = console_input_decimal_at(NULL, "scale", 0);
   bool are_texts_missing = text == NULL && first_text == NULL;
-  bool are_numbers_zero = count == 0 && number == 0 && first_number == 0;
+  bool is_nothing_given = !console_input_is_given(NULL, "width") && count == 0;
+  bool are_numbers_zero = is_nothing_given && number == 0 && first_number == 0;
   bool are_decimals_zero = is_zero(decimal) && is_zero(first_decimal);
   return are_texts_missing && are_numbers_zero && are_decimals_zero;
 }
@@ -339,6 +393,7 @@ static bool ask_null(const struct console_input *input) {
  */
 static const struct question_case question_cases[] = {
   {"the text of an unknown name", ask_unknown_text, "the command 'show': it asked for 'titel', which isn't described."},
+  {"whether an unknown name was given", ask_unknown_given, "the command 'show': it asked for 'With', which isn't described."},
   {"the count of an unknown name", ask_unknown_count, "the command 'show': it asked for 'Width', which isn't described."},
   {"a number of an unknown name", ask_unknown_number_at, "the command 'show': it asked for 'widths', which isn't described."},
   {"a name that is cut behind a whole letter", ask_long_name, "the command 'show': it asked for '" KEPT_LETTERS "...', which isn't described."},
@@ -348,6 +403,8 @@ static const struct question_case question_cases[] = {
   {"a whole number as a decimal one", ask_number_as_decimal, "the command 'show': it asked for 'width' as another kind of value."},
   {"a flag as a text", ask_flag_as_text, "the command 'show': it asked for 'force' as another kind of value."},
   {"defaults", ask_defaults, ""},
+  {"whether each kind was given", ask_given, ""},
+  {"whether each kind was given when it wasn't", ask_not_given, ""},
   {"what isn't given and has no default", ask_missing, ""},
   {"a place after the last value", ask_far_away, ""},
   {"NULL in place of the values", ask_null, ""},

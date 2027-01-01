@@ -21,6 +21,11 @@ Look at what each command returns, too. A status of a library and a `bool` were 
 and a `true` ended the program in 1. Now the compiler finds a status of another library, with `-Wextra`.
 It doesn't find a `bool`.
 
+This is new, and can make your program shorter:
+
+- **`console_input_is_given(input, "force")`** says whether the user gave a flag, an option or an
+  argument. Version 2 needed `console_input_count(input, "force") > 0`.
+
 ## From version 1 to version 2
 
 A program, an option and an argument are described by a struct now, so that two texts can't change
