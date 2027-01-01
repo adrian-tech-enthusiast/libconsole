@@ -18,12 +18,14 @@
  * @brief Print a table whose columns line up.
  */
 
+#include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 #include <allocator.h>
 #include <num.h>
 #include <strutils.h>
+#include "../include/console_rule_exceptions.h"
 #include "console_fields.h"
 #include "list.h"
 #include "mistake.h"
@@ -97,30 +99,30 @@ static void widen_column(struct console_table *table, size_t column, const char 
 }
 
 /**
- * Copy a cell to the end of a table.
+ * Put a cell at the end of a table.
  *
  * @param struct console_table *table
  *   The table.
- * @param const char *text
- *   The cell.
+ * @param char *text
+ *   The cell, which belongs to the table from now on, also after a failure. NULL when there was
+ *   no memory for it.
  *
  * @return bool
  *   true on success; false when there is no memory left, and the table is as before.
  */
-static bool add_copy(struct console_table *table, const char *text) {
-  char *copy = st_copy_string(text);
-  if (copy == NULL) {
+static bool take_cell(struct console_table *table, char *text) {
+  if (text == NULL) {
     return false;
   }
 
   // A row stays one line.
-  st_replace_controls(copy);
+  st_replace_controls(text);
   size_t column = table->cells.count % table->column_count;
-  if (!console_internal_list_add(&table->cells, copy)) {
-    allocator_free(copy);
+  if (!console_internal_list_add(&table->cells, text)) {
+    allocator_free(text);
     return false;
   }
-  widen_column(table, column, copy);
+  widen_column(table, column, text);
   return true;
 }
 
@@ -141,7 +143,8 @@ static bool add_header(struct console_table *table, const char *const *header) {
     return false;
   }
   for (size_t i = 0; i < table->column_count; i++) {
-    if (!add_copy(table, header[i])) {
+    char *name = st_copy_string(header[i]);
+    if (!take_cell(table, name)) {
       return false;
     }
   }
@@ -208,36 +211,52 @@ struct console_table* console_table_create(struct console *console, const char *
 }
 
 /**
- * Add the next cell, or keep what is wrong with it.
+ * Accept the next cell, or keep what is wrong with it.
  *
  * @param struct console_table *table
- *   The table, or NULL, which does nothing.
- * @param const char *text
- *   The cell.
+ *   The table, or NULL, which takes none.
  * @param const char *problem
- *   What is wrong with it; NULL when it is right.
+ *   What is wrong with the cell; NULL when it is right.
+ *
+ * @return bool
+ *   true when the table takes the cell; otherwise false.
  */
-static void add_cell(struct console_table *table, const char *text, const char *problem) {
+static bool accept_cell(struct console_table *table, const char *problem) {
   // Only the first mistake is kept.
   if (table == NULL || table->cell_problem != NULL || table->is_memory_missing) {
-    return;
+    return false;
   }
   table->cell_problem = problem;
-  if (problem == NULL) {
-    table->is_memory_missing = !add_copy(table, text);
-  }
+  return problem == NULL;
 }
 
 /** {@inheritdoc} */
 void console_table_add(struct console_table *table, const char *text) {
   const char *problem = console_internal_find_text_problem(text);
-  add_cell(table, text, problem);
+  if (!accept_cell(table, problem)) {
+    return;
+  }
+  char *copy = st_copy_string(text);
+  table->is_memory_missing = !take_cell(table, copy);
 }
 
 /** {@inheritdoc} */
-void console_table_add_formatted(struct console_table *table, const char *text, int length) {
-  const char *problem = console_internal_find_formatted_problem(text, length);
-  add_cell(table, text, problem);
+void console_table_add_text(struct console_table *table, const char *format, ...) {
+  size_t length = 0;
+  va_list values;
+  va_start(values, format);
+  const char *problem = console_internal_find_format_problem(format, values, &length);
+  va_end(values);
+  if (!accept_cell(table, problem)) {
+    return;
+  }
+  char *text = allocator_allocate(length + 1, 1);
+  if (text != NULL) {
+    va_start(values, format);
+    (void)vsnprintf(text, length + 1, format, values); // It fits: this is the length it gave before.
+    va_end(values);
+  }
+  table->is_memory_missing = !take_cell(table, text);
 }
 
 /**

@@ -23,6 +23,7 @@
 #include <string.h>
 #include <test.h>
 #include <test_files.h>
+#include "../include/console_rule_exceptions.h"
 #include "capture.h"
 #include "failed_write_unit_tests.h"
 #include "sample_program.h"
@@ -84,6 +85,26 @@ static enum console_exit_code run_print(struct console *console, const struct co
 }
 
 /**
+ * Print the same result as a value, as the command "print-value".
+ *
+ * @param struct console *console
+ *   The console.
+ * @param const struct console_input *input
+ *   Not used.
+ * @param void *context
+ *   Not used.
+ *
+ * @return enum console_exit_code
+ *   CONSOLE_SUCCESS.
+ */
+static enum console_exit_code run_print_value(struct console *console, const struct console_input *input, void *context) {
+  (void)input;
+  (void)context;
+  console_print_text(console, "%s", LONG_RESULT);
+  return CONSOLE_SUCCESS;
+}
+
+/**
  * Print a table, as the command "table".
  *
  * @param struct console *console
@@ -132,7 +153,7 @@ static enum console_exit_code run_outer(struct console *console, const struct co
 }
 
 /**
- * Create the program with all three commands.
+ * Create the program with all four commands.
  *
  * @return struct console*
  *   The program, which console_destroy() frees.
@@ -142,6 +163,7 @@ static struct console* create_program(void) {
 
   // The run reports a command that can't be added.
   (void)console_add_command(console, "print", "prints a line", run_print, NULL);
+  (void)console_add_command(console, "print-value", "prints a line", run_print_value, NULL);
   (void)console_add_command(console, "table", "prints a table", run_table, NULL);
   (void)console_add_command(console, "outer", "runs the first one", run_outer, NULL);
   return console;
@@ -224,6 +246,7 @@ static size_t check_half_result(const struct late_case *line) {
 size_t run_failed_write_unit_tests(void) {
   static const struct late_case late_cases[] = {
     {"a line", {"print", NULL}},
+    {"a line with a value", {"print-value", NULL}},
     {"a table", {"table", NULL}},
     {"the help of the program", {"--help", NULL}},
     {"the help of a command", {"table", "--help", NULL}},
@@ -231,6 +254,7 @@ size_t run_failed_write_unit_tests(void) {
   };
   static const struct late_case half_cases[] = {
     {"nothing follows half a line", {"print", NULL}},
+    {"nothing follows half a line with a value", {"print-value", NULL}},
     {"nothing follows half a table", {"table", NULL}},
     {"a run inside a run fails too, and the user reads it once", {"outer", NULL}},
   };
