@@ -20,6 +20,7 @@
  */
 
 #include <math.h>
+#include <stdbool.h>
 #include <string.h>
 #include <strutils.h>
 #include "command.h"
@@ -59,17 +60,17 @@
  * @param const char *name
  *   The name.
  *
- * @return int
- *   1 when it has; otherwise 0.
+ * @return bool
+ *   true when it has; otherwise false.
  */
-static int is_library_name(const char *name) {
+static bool is_library_name(const char *name) {
   const struct console_library_option *options = console_internal_get_library_options();
   for (size_t i = 0; i < CONSOLE_LIBRARY_OPTION_COUNT; i++) {
-    if (options[i].is_of_every_command != 0 && strcmp(options[i].name, name) == 0) {
-      return 1;
+    if (options[i].is_of_every_command && strcmp(options[i].name, name) == 0) {
+      return true;
     }
   }
-  return 0;
+  return false;
 }
 
 /**
@@ -78,13 +79,13 @@ static int is_library_name(const char *name) {
  * @param const char *text
  *   The text.
  *
- * @return int
- *   1 when it can; otherwise 0.
+ * @return bool
+ *   true when it can; otherwise false.
  */
-static int is_name(const char *text) {
+static bool is_name(const char *text) {
   size_t length = strspn(text, NAME_CHARACTERS);
   if (text[length] != '\0' || length > CONSOLE_MAX_NAME_LENGTH) {
-    return 0;
+    return false;
   }
   size_t letter_count = strspn(text, NAME_LETTERS);
   return letter_count > 0;
@@ -98,10 +99,10 @@ static int is_name(const char *text) {
  * @param const char *name
  *   The name.
  *
- * @return int
- *   1 when it has; otherwise 0.
+ * @return bool
+ *   true when it has; otherwise false.
  */
-static int is_described(const struct console_command *command, const char *name) {
+static bool is_described(const struct console_command *command, const char *name) {
   size_t length = strlen(name);
   const struct console_item *item = console_internal_find_item(command, name, length);
   return item != NULL;
@@ -136,18 +137,18 @@ static const struct console_item* find_last_argument(const struct console_comman
  * @param const struct console_item_description *description
  *   The new option or argument.
  *
- * @return int
- *   1 when it can; otherwise 0.
+ * @return bool
+ *   true when it can; otherwise false.
  */
-static int is_in_order(const struct console_command *command, const struct console_item_description *description) {
+static bool is_in_order(const struct console_command *command, const struct console_item_description *description) {
   const struct console_item *last_argument = find_last_argument(command);
   if (description->role == CONSOLE_ROLE_OPTION || last_argument == NULL) {
-    return 1;
+    return true;
   }
 
   // A repeated one takes all the rest.
   if (console_internal_is_repeated(last_argument->use)) {
-    return 0;
+    return false;
   }
 
   // After one that may be left out, nobody could tell which of the two was given.
@@ -161,23 +162,23 @@ static int is_in_order(const struct console_command *command, const struct conso
  * @param const struct console_item_description *description
  *   The option or argument.
  *
- * @return int
- *   1 when they are, or it is no choice; otherwise 0.
+ * @return bool
+ *   true when they are, or it is no choice; otherwise false.
  */
-static int are_choices(const struct console_item_description *description) {
+static bool are_choices(const struct console_item_description *description) {
   if (description->kind != CONSOLE_ITEM_CHOICE) {
-    return 1;
+    return true;
   }
   if (description->choices == NULL || description->choice_count == 0) {
-    return 0;
+    return false;
   }
   for (size_t i = 0; i < description->choice_count; i++) {
     const char *choice = description->choices[i];
     if (st_is_empty(choice) || st_find_text(choice, description->choices, i) < i) {
-      return 0;
+      return false;
     }
   }
-  return 1;
+  return true;
 }
 
 /**
@@ -186,20 +187,20 @@ static int are_choices(const struct console_item_description *description) {
  * @param const struct console_item_description *description
  *   The option.
  *
- * @return int
- *   1 when one does, or the option takes no number; otherwise 0.
+ * @return bool
+ *   true when one does, or the option takes no number; otherwise false.
  */
-static int are_limits(const struct console_item_description *description) {
+static bool are_limits(const struct console_item_description *description) {
   if (description->kind == CONSOLE_ITEM_NUMBER) {
     return description->minimum_number <= description->maximum_number;
   }
   if (description->kind == CONSOLE_ITEM_DECIMAL) {
     // A NAN is neither smaller nor larger than another number. HUGE_VAL is
     // INFINITY as a double, and no number is as large, or as small as -HUGE_VAL.
-    int is_ordered = (description->minimum_decimal <= description->maximum_decimal);
-    return is_ordered != 0 && description->minimum_decimal < HUGE_VAL && description->maximum_decimal > -HUGE_VAL;
+    bool is_ordered = (description->minimum_decimal <= description->maximum_decimal);
+    return is_ordered && description->minimum_decimal < HUGE_VAL && description->maximum_decimal > -HUGE_VAL;
   }
-  return 1;
+  return true;
 }
 
 /**
@@ -208,10 +209,10 @@ static int are_limits(const struct console_item_description *description) {
  * @param const struct console_item_description *description
  *   The option or argument.
  *
- * @return int
- *   1 when it has one; 0 for a flag and for an argument.
+ * @return bool
+ *   true when it has one; false for a flag and for an argument.
  */
-static int has_value_name(const struct console_item_description *description) {
+static bool has_value_name(const struct console_item_description *description) {
   return description->role == CONSOLE_ROLE_OPTION && description->kind != CONSOLE_ITEM_FLAG;
 }
 
@@ -221,12 +222,12 @@ static int has_value_name(const struct console_item_description *description) {
  * @param const struct console_item_description *description
  *   The option or argument.
  *
- * @return int
- *   1 when it has; otherwise 0.
+ * @return bool
+ *   true when it has; otherwise false.
  */
-static int has_texts(const struct console_item_description *description) {
+static bool has_texts(const struct console_item_description *description) {
   if (st_is_empty(description->text)) {
-    return 0;
+    return false;
   }
   return !has_value_name(description) || !st_is_empty(description->value_name);
 }
@@ -238,12 +239,12 @@ static int has_texts(const struct console_item_description *description) {
  * @param const struct console_item_description *description
  *   The option or argument, which has every text that it needs.
  *
- * @return int
- *   1 when it can, or there is none; otherwise 0.
+ * @return bool
+ *   true when it can, or there is none; otherwise false.
  */
-static int is_value_name_allowed(const struct console_item_description *description) {
+static bool is_value_name_allowed(const struct console_item_description *description) {
   if (!has_value_name(description)) {
-    return 1;
+    return true;
   }
   size_t length = strspn(description->value_name, VALUE_NAME_CHARACTERS);
   return description->value_name[length] == '\0' && length <= CONSOLE_MAX_NAME_LENGTH;
@@ -255,18 +256,18 @@ static int is_value_name_allowed(const struct console_item_description *descript
  * @param enum console_use use
  *   The use, as the program gave it.
  *
- * @return int
- *   1 when it is; otherwise 0.
+ * @return bool
+ *   true when it is; otherwise false.
  */
-static int is_known_use(enum console_use use) {
+static bool is_known_use(enum console_use use) {
   switch (use) {
     case CONSOLE_OPTIONAL:
     case CONSOLE_REQUIRED:
     case CONSOLE_REPEATED:
     case CONSOLE_AT_LEAST_ONCE:
-      return 1;
+      return true;
     default:
-      return 0;
+      return false;
   }
 }
 
@@ -277,12 +278,12 @@ static int is_known_use(enum console_use use) {
  * @param const struct console_item_description *description
  *   The option or argument.
  *
- * @return int
- *   1 when it may, or has none; otherwise 0.
+ * @return bool
+ *   true when it may, or has none; otherwise false.
  */
-static int is_default_allowed(const struct console_item_description *description) {
+static bool is_default_allowed(const struct console_item_description *description) {
   if (description->default_value == NULL) {
-    return 1;
+    return true;
   }
   return description->kind != CONSOLE_ITEM_FLAG && description->use == CONSOLE_OPTIONAL;
 }
@@ -421,33 +422,33 @@ static const char* find_command_mistake(const struct console *console, const cha
 }
 
 /** {@inheritdoc} */
-int console_internal_check_command(struct console *console, const char *name, const char *description, console_command_function run) {
+bool console_internal_accept_command(struct console *console, const char *name, const char *description, console_command_function run) {
   if (name == NULL) {
     console_internal_keep_mistake(console, "a command has no name.");
-    return 1;
+    return false;
   }
   const char *mistake = find_command_mistake(console, name, description, run);
   if (mistake != NULL) {
     console_internal_keep_command_mistake(console, name, mistake);
-    return 1;
+    return false;
   }
-  return 0;
+  return true;
 }
 
 /** {@inheritdoc} */
-int console_internal_check_item(const struct console_command *command, const struct console_item_description *description) {
+bool console_internal_accept_item(const struct console_command *command, const struct console_item_description *description) {
   if (description->name == NULL) {
     console_internal_keep_command_mistake(command->console, command->name, "has an option or argument without a name.");
-    return 1;
+    return false;
   }
   const char *mistake = find_item_mistake(command, description);
   if (mistake != NULL) {
     console_internal_keep_item_mistake(command, description->name, mistake, NULL);
-    return 1;
+    return false;
   }
   if (!is_value_name_allowed(description)) {
     console_internal_keep_item_mistake(command, description->name, "can't have the value name", description->value_name);
-    return 1;
+    return false;
   }
-  return 0;
+  return true;
 }

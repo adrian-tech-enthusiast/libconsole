@@ -75,7 +75,7 @@ const char* console_internal_find_closest_option(const struct console_command *c
   }
   const struct console_library_option *options = console_internal_get_library_options();
   for (size_t i = 0; i < CONSOLE_LIBRARY_OPTION_COUNT; i++) {
-    if (options[i].is_of_every_command != 0) {
+    if (options[i].is_of_every_command) {
       console_internal_closest_compare(&closest, options[i].name);
     }
   }
@@ -88,7 +88,7 @@ const char* console_internal_find_closest_first_option(const char *text, size_t 
   console_internal_closest_start(&closest, text, length);
   const struct console_library_option *options = console_internal_get_library_options();
   for (size_t i = 0; i < CONSOLE_LIBRARY_OPTION_COUNT; i++) {
-    if (options[i].replaces_command != 0) {
+    if (options[i].replaces_command) {
       console_internal_closest_compare(&closest, options[i].name);
     }
   }

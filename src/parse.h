@@ -56,15 +56,15 @@ enum console_parse_result {
  *   What follows the command's name on the command line.
  * @param size_t argument_count
  *   The number of arguments.
- * @param struct console_input *input
+ * @param struct console_input *input_out
  *   Receives the values when the result is CONSOLE_PARSE_DONE.
  *   console_internal_input_clear() frees them.
- * @param struct console_refusal *refusal
+ * @param struct console_refusal *refusal_out
  *   Receives the reason when the result is CONSOLE_PARSE_REFUSED.
  *
  * @return enum console_parse_result
  *   What the command line is.
  */
-enum console_parse_result console_internal_parse(const struct console_command *command, char *const *arguments, size_t argument_count, struct console_input *input, struct console_refusal *refusal);
+enum console_parse_result console_internal_parse(const struct console_command *command, char *const *arguments, size_t argument_count, struct console_input *input_out, struct console_refusal *refusal_out);
 
 #endif // PARSE_H

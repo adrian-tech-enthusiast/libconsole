@@ -21,13 +21,15 @@
 #ifndef INPUT_UNIT_TESTS_H
 #define INPUT_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run the unit tests of the functions that a command asks for its values:
  * defaults, values given more than once, and questions that are wrong.
  *
- * @return int
- *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_input_unit_tests(void);
+size_t run_input_unit_tests(void);
 
 #endif // INPUT_UNIT_TESTS_H

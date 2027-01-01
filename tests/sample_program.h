@@ -22,6 +22,7 @@
 #ifndef SAMPLE_PROGRAM_H
 #define SAMPLE_PROGRAM_H
 
+#include <stdbool.h>
 #include "../include/console.h"
 
 /**
@@ -52,9 +53,9 @@ struct sample_record {
   /**
    * How many times a command ran.
    *
-   * @var int run_count.
+   * @var size_t run_count.
    */
-  int run_count;
+  size_t run_count;
 
   /**
    * What the last command saw: its name, and then each option and argument that
@@ -68,16 +69,16 @@ struct sample_record {
    * 1 when a value was outside its limits or the functions didn't agree about
    * it; otherwise 0.
    *
-   * @var int has_wrong_value.
+   * @var bool has_wrong_value.
    */
-  int has_wrong_value;
+  bool has_wrong_value;
 
   /**
    * What the commands return.
    *
-   * @var int exit_code.
+   * @var enum console_exit_code exit_code.
    */
-  int exit_code;
+  enum console_exit_code exit_code;
 };
 
 /**
@@ -108,12 +109,12 @@ struct console* create_photos_console(void);
  * @param const struct console_input *input
  *   Not used.
  * @param void *context
- *   An int that counts the runs, or NULL.
+ *   A size_t that counts the runs, or NULL.
  *
- * @return int
+ * @return enum console_exit_code
  *   CONSOLE_SUCCESS.
  */
-int count_run(struct console *console, const struct console_input *input, void *context);
+enum console_exit_code count_run(struct console *console, const struct console_input *input, void *context);
 
 /**
  * Give the usage line that follows a refusal of the sample program.

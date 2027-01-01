@@ -19,10 +19,12 @@
  */
 
 #include <limits.h>
+#include <stdbool.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <test.h>
+#include <test_files.h>
+#include <test_surroundings.h>
 #include "capture.h"
 #include "print_unit_tests.h"
 #include "sample_program.h"
@@ -96,9 +98,9 @@ struct print_order {
   /**
    * 1 when it calls console_print_formatted(), and 0 when it calls console_print().
    *
-   * @var int is_formatted.
+   * @var bool is_formatted.
    */
-  int is_formatted;
+  bool is_formatted;
 
   /**
    * What it says that snprintf() gave, for console_print_formatted().
@@ -110,16 +112,16 @@ struct print_order {
   /**
    * 1 when it prints a good line before the text and one after it; otherwise 0.
    *
-   * @var int has_neighbors.
+   * @var bool has_neighbors.
    */
-  int has_neighbors;
+  bool has_neighbors;
 
   /**
    * What it returns.
    *
-   * @var int exit_code.
+   * @var enum console_exit_code exit_code.
    */
-  int exit_code;
+  enum console_exit_code exit_code;
 };
 
 /**
@@ -166,21 +168,21 @@ static const char *const print_arguments[] = {"print", NULL};
  * @param void *context
  *   A struct print_order.
  *
- * @return int
+ * @return enum console_exit_code
  *   What the order says.
  */
-static int run_print(struct console *console, const struct console_input *input, void *context) {
+static enum console_exit_code run_print(struct console *console, const struct console_input *input, void *context) {
   const struct print_order *order = context;
   (void)input;
-  if (order->has_neighbors != 0) {
+  if (order->has_neighbors) {
     console_print(console, "first");
   }
-  if (order->is_formatted != 0) {
+  if (order->is_formatted) {
     console_print_formatted(console, order->text, order->length);
   } else {
     console_print(console, order->text);
   }
-  if (order->has_neighbors != 0) {
+  if (order->has_neighbors) {
     console_print(console, "last");
   }
   return order->exit_code;
@@ -213,21 +215,21 @@ static struct console* create_program(struct print_order *order) {
  * @param const struct print_case *line
  *   The text.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-static int check_text(struct capture *capture, struct print_order *order, const struct print_case *line) {
+static size_t check_text(struct capture *capture, struct print_order *order, const struct print_case *line) {
   struct expected_run expected = {.results = line->results, .errors = line->errors};
   expected.exit_code = (line->errors[0] == '\0') ? CONSOLE_SUCCESS : CONSOLE_FAILURE;
   order->text = line->text;
   order->length = line->length;
-  order->has_neighbors = 0;
-  int failures = check_run(capture, print_arguments, &expected, line->name);
+  order->has_neighbors = false;
+  size_t failures = check_run(capture, print_arguments, &expected, line->name);
 
   char results[128];
   (void)snprintf(results, sizeof(results), "first\n%slast\n", line->results); // A cut text isn't what comes out.
   expected.results = results;
-  order->has_neighbors = 1;
+  order->has_neighbors = true;
   char name[96];
   (void)snprintf(name, sizeof(name), "%s, between two good lines", line->name); // Every name fits.
   failures += check_run(capture, print_arguments, &expected, name);
@@ -237,19 +239,19 @@ static int check_text(struct capture *capture, struct print_order *order, const 
 /**
  * Print each text of both tables, with the function that it is for.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-static int check_texts(void) {
-  struct print_order order = {.is_formatted = 0, .exit_code = CONSOLE_SUCCESS};
+static size_t check_texts(void) {
+  struct print_order order = {.is_formatted = false, .exit_code = CONSOLE_SUCCESS};
   struct capture capture;
   struct console *console = create_program(&order);
   start_capture(&capture, SUBJECT, console);
-  int failures = 0;
+  size_t failures = 0;
   for (size_t i = 0; i < sizeof(plain_cases) / sizeof(plain_cases[0]); i++) {
     failures += check_text(&capture, &order, &plain_cases[i]);
   }
-  order.is_formatted = 1;
+  order.is_formatted = true;
   for (size_t i = 0; i < sizeof(formatted_cases) / sizeof(formatted_cases[0]); i++) {
     failures += check_text(&capture, &order, &formatted_cases[i]);
   }
@@ -258,20 +260,38 @@ static int check_texts(void) {
 }
 
 /**
- * Print while no command runs.
+ * Print to a console that is missing.
  *
- * @return int
- *   The number of checks that failed.
+ * @param void *context
+ *   Not used.
  */
-static int check_outside_command(void) {
-  (void)unit_test_keep_errors(ERROR_FOLDER); // When it fails, the check of the errors does too.
+static void print_to_nothing(void *context) {
+  (void)context;
   console_print(NULL, "3 photos.");
   console_print(NULL, NULL);
-  int failures = check_kept_errors(SUBJECT, "", "the console is NULL");
-  (void)unit_test_keep_errors(ERROR_FOLDER); // When it fails, the check of the errors does too.
+}
+
+/**
+ * Print a formatted text to a console that is missing.
+ *
+ * @param void *context
+ *   Not used.
+ */
+static void print_formatted_to_nothing(void *context) {
+  (void)context;
   console_print_formatted(NULL, "3 photos.", 9);
   console_print_formatted(NULL, "3 photos.", -1);
-  failures += check_kept_errors(FORMATTED_SUBJECT, "", "the console is NULL for a formatted text");
+}
+
+/**
+ * Print while no command runs.
+ *
+ * @return size_t
+ *   The number of checks that failed.
+ */
+static size_t check_outside_command(void) {
+  size_t failures = unit_test_error_text(SUBJECT ": the console is NULL", "", print_to_nothing, NULL);
+  failures += unit_test_error_text(FORMATTED_SUBJECT ": the console is NULL for a formatted text", "", print_formatted_to_nothing, NULL);
 
   struct print_order order = {.text = "3 photos.", .exit_code = CONSOLE_SUCCESS};
   struct capture capture;
@@ -288,25 +308,25 @@ static int check_outside_command(void) {
 /**
  * Print a text that is longer than every buffer to a full disk.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-static int check_full_disk(void) {
+static size_t check_full_disk(void) {
   const struct expected_run expected = {.exit_code = CONSOLE_FAILURE, .error = "the results can't be written."};
   static char text[LONG_LENGTH + 1];
   memset(text, 'x', LONG_LENGTH);
-  struct print_order order = {.text = text, .is_formatted = 1, .length = LONG_LENGTH, .exit_code = CONSOLE_SUCCESS};
+  struct print_order order = {.text = text, .is_formatted = true, .length = LONG_LENGTH, .exit_code = CONSOLE_SUCCESS};
   struct capture capture;
   struct console *console = create_program(&order);
   start_capture(&capture, SUBJECT, console);
   FILE *full_disk = unit_test_open_full_disk();
   send_results(&capture, full_disk);
-  int failures = check_run(&capture, print_arguments, &expected, "a full disk ends a good command in 1");
-  order.has_neighbors = 1;
+  size_t failures = check_run(&capture, print_arguments, &expected, "a full disk ends a good command in 1");
+  order.has_neighbors = true;
   failures += check_run(&capture, print_arguments, &expected, "three results on a full disk give one error");
   order.exit_code = CONSOLE_INVALID;
   int exit_code = run_captured(&capture, print_arguments);
-  failures += unit_test_report(SUBJECT, exit_code == CONSOLE_INVALID, "a full disk doesn't change a 2");
+  failures += unit_test_report(SUBJECT, "a full disk doesn't change a 2", exit_code == CONSOLE_INVALID);
   end_capture(&capture);
   return failures;
 }
@@ -314,31 +334,31 @@ static int check_full_disk(void) {
 /**
  * Print a text that is longer than every buffer to a file.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-static int check_long_text(void) {
+static size_t check_long_text(void) {
   const struct expected_run expected = {.exit_code = CONSOLE_SUCCESS};
   static char text[LONG_LENGTH + 2];
   memset(text, 'x', LONG_LENGTH);
-  struct print_order order = {.text = text, .is_formatted = 1, .length = LONG_LENGTH, .exit_code = CONSOLE_SUCCESS};
+  struct print_order order = {.text = text, .is_formatted = true, .length = LONG_LENGTH, .exit_code = CONSOLE_SUCCESS};
   struct capture capture;
   struct console *console = create_program(&order);
   start_capture(&capture, SUBJECT, console);
-  FILE *output = unit_test_open_text("", 0);
+  FILE *output = unit_test_open_text("");
   send_results(&capture, output);
-  int is_run_right = run_and_compare(&capture, print_arguments, &expected);
+  bool is_run_right = run_and_compare(&capture, print_arguments, &expected);
   text[LONG_LENGTH] = '\n';
-  int is_written = unit_test_stream_holds(output, text, LONG_LENGTH + 1);
+  bool is_written = unit_test_has_stream_bytes(output, text, LONG_LENGTH + 1);
   end_capture(&capture);
-  return unit_test_report(SUBJECT, is_run_right != 0 && is_written != 0, "a text of 100,000 bytes");
+  return unit_test_report(SUBJECT, "a text of 100,000 bytes", is_run_right && is_written);
 }
 
 /** {@inheritdoc} */
-int run_print_unit_tests(void) {
-  int failures = check_texts();
+size_t run_print_unit_tests(void) {
+  size_t failures = check_texts();
   failures += check_outside_command();
   failures += check_full_disk();
   failures += check_long_text();
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failures;
 }

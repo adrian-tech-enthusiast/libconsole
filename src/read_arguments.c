@@ -19,6 +19,7 @@
  *   value, a flag, or an argument without a name.
  */
 
+#include <stdbool.h>
 #include <string.h>
 #include <strutils.h>
 #include "closest.h"
@@ -40,18 +41,14 @@
  *   What the user wrote, to be quoted whole; NULL for nothing.
  * @param const struct console_item *item
  *   The option or argument it is about; NULL for none.
- *
- * @return int
- *   1.
  */
-static int record_refusal(struct console_parser *parser, enum console_refusal_kind kind, const char *text, const struct console_item *item) {
+static void record_refusal(struct console_parser *parser, enum console_refusal_kind kind, const char *text, const struct console_item *item) {
   parser->refusal->kind = kind;
   parser->refusal->text = text;
   parser->refusal->text_length = (text == NULL) ? 0 : strlen(text);
   parser->refusal->item = item;
   parser->refusal->value_status = CONSOLE_VALUE_READ;
   parser->refusal->closest_name = NULL;
-  return 1;
 }
 
 /**
@@ -65,14 +62,10 @@ static int record_refusal(struct console_parser *parser, enum console_refusal_ki
  *   The argument that holds the option.
  * @param size_t length
  *   The length of its name, with the hyphens: that much is quoted.
- *
- * @return int
- *   1.
  */
-static int record_option_refusal(struct console_parser *parser, enum console_refusal_kind kind, const char *text, size_t length) {
-  int status = record_refusal(parser, kind, text, NULL);
+static void record_option_refusal(struct console_parser *parser, enum console_refusal_kind kind, const char *text, size_t length) {
+  record_refusal(parser, kind, text, NULL);
   parser->refusal->text_length = length;
-  return status;
 }
 
 /**
@@ -86,26 +79,28 @@ static int record_option_refusal(struct console_parser *parser, enum console_ref
  * @param size_t length
  *   The length of its name, with the hyphens.
  *
- * @return int
- *   0 on success; 1 when it is refused.
+ * @return bool
+ *   true on success; false when it is refused.
  */
-static int read_library_option(struct console_parser *parser, const char *text, size_t length) {
+static bool read_library_option(struct console_parser *parser, const char *text, size_t length) {
   const struct console_library_option *option = console_internal_find_library_option(text, length);
   if (option == NULL) {
-    int status = record_option_refusal(parser, CONSOLE_REFUSAL_UNKNOWN_OPTION, text, length);
+    record_option_refusal(parser, CONSOLE_REFUSAL_UNKNOWN_OPTION, text, length);
     parser->refusal->closest_name = console_internal_find_closest_option(parser->command, text, length);
-    return status;
+    return false;
   }
-  if (option->is_of_every_command == 0) {
-    return record_option_refusal(parser, CONSOLE_REFUSAL_LATE_OPTION, text, length);
+  if (!option->is_of_every_command) {
+    record_option_refusal(parser, CONSOLE_REFUSAL_LATE_OPTION, text, length);
+    return false;
   }
   if (text[length] == '=') {
-    return record_option_refusal(parser, CONSOLE_REFUSAL_FLAG_VALUE, text, length);
+    record_option_refusal(parser, CONSOLE_REFUSAL_FLAG_VALUE, text, length);
+    return false;
   }
 
   // Without a value, --help was answered before the first argument was read.
   parser->lowest_level = option->lowest_level;
-  return 0;
+  return true;
 }
 
 /**
@@ -118,23 +113,23 @@ static int read_library_option(struct console_parser *parser, const char *text, 
  * @param const char *text
  *   The value as it was written.
  *
- * @return int
- *   0 on success; 1 when the value is refused, or there is no memory left to read it.
+ * @return bool
+ *   true on success; false when the value is refused, or there is no memory left to read it.
  */
-static int add_value(struct console_parser *parser, const struct console_item *item, const char *text) {
+static bool add_value(struct console_parser *parser, const struct console_item *item, const char *text) {
   struct console_value *value = &parser->values[parser->value_count];
   enum console_value_status value_status = console_internal_value_read(item, text, value);
   if (value_status == CONSOLE_VALUE_NO_MEMORY) {
-    parser->is_memory_missing = 1;
-    return 1;
+    parser->is_memory_missing = true;
+    return false;
   }
   if (value_status != CONSOLE_VALUE_READ) {
-    int status = record_refusal(parser, CONSOLE_REFUSAL_WRONG_VALUE, text, item);
+    record_refusal(parser, CONSOLE_REFUSAL_WRONG_VALUE, text, item);
     parser->refusal->value_status = value_status;
-    return status;
+    return false;
   }
   parser->value_count++;
-  return 0;
+  return true;
 }
 
 /**
@@ -165,13 +160,14 @@ static const struct console_item* find_next_argument(const struct console_parser
  * @param const char *text
  *   The argument.
  *
- * @return int
- *   0 on success; 1 when it is refused.
+ * @return bool
+ *   true on success; false when it is refused.
  */
-static int read_argument(struct console_parser *parser, const char *text) {
+static bool read_argument(struct console_parser *parser, const char *text) {
   const struct console_item *argument = find_next_argument(parser);
   if (argument == NULL) {
-    return record_refusal(parser, CONSOLE_REFUSAL_UNEXPECTED_ARGUMENT, text, NULL);
+    record_refusal(parser, CONSOLE_REFUSAL_UNEXPECTED_ARGUMENT, text, NULL);
+    return false;
   }
 
   // One that is repeated takes all the rest.
@@ -193,16 +189,17 @@ static int read_argument(struct console_parser *parser, const char *text) {
  * @param size_t length
  *   The length of its name, with the hyphens.
  *
- * @return int
- *   0 on success; 1 when the user gave it a value.
+ * @return bool
+ *   true on success; false when the user gave it a value.
  */
-static int read_flag(struct console_parser *parser, const struct console_item *flag, const char *text, size_t length) {
+static bool read_flag(struct console_parser *parser, const struct console_item *flag, const char *text, size_t length) {
   if (text[length] == '=') {
-    return record_option_refusal(parser, CONSOLE_REFUSAL_FLAG_VALUE, text, length);
+    record_option_refusal(parser, CONSOLE_REFUSAL_FLAG_VALUE, text, length);
+    return false;
   }
   parser->values[parser->value_count] = (struct console_value){.item = flag, .text = text};
   parser->value_count++;
-  return 0;
+  return true;
 }
 
 /**
@@ -245,10 +242,10 @@ static const char* take_value_text(struct console_parser *parser, const char *te
  * @param const char *text
  *   The argument that holds the option's name.
  *
- * @return int
- *   0 on success; 1 when it is refused.
+ * @return bool
+ *   true on success; false when it is refused.
  */
-static int read_option(struct console_parser *parser, const char *text) {
+static bool read_option(struct console_parser *parser, const char *text) {
   size_t length = strcspn(text, "=");
   const struct console_item *option = console_internal_find_option(parser->command, text, length);
   if (option == NULL) {
@@ -259,7 +256,8 @@ static int read_option(struct console_parser *parser, const char *text) {
   }
   const char *value_text = take_value_text(parser, text, length);
   if (value_text == NULL) {
-    return record_refusal(parser, CONSOLE_REFUSAL_NO_VALUE, NULL, option);
+    record_refusal(parser, CONSOLE_REFUSAL_NO_VALUE, NULL, option);
+    return false;
   }
   return add_value(parser, option, value_text);
 }
@@ -272,33 +270,33 @@ static int read_option(struct console_parser *parser, const char *text) {
  * @param const char *text
  *   The argument.
  *
- * @return int
- *   0 on success; 1 when it is refused.
+ * @return bool
+ *   true on success; false when it is refused.
  */
-static int read_one(struct console_parser *parser, const char *text) {
-  if (parser->are_options_over != 0 || !console_internal_is_option(text)) {
+static bool read_one(struct console_parser *parser, const char *text) {
+  if (parser->are_options_over || !console_internal_is_option(text)) {
     return read_argument(parser, text);
   }
   if (strcmp(text, "--") == 0) {
-    parser->are_options_over = 1;
-    return 0;
+    parser->are_options_over = true;
+    return true;
   }
   return read_option(parser, text);
 }
 
 /** {@inheritdoc} */
-int console_internal_is_option(const char *argument) {
+bool console_internal_is_option(const char *argument) {
   return argument[0] == '-' && argument[1] != '\0';
 }
 
 /** {@inheritdoc} */
-int console_internal_read_arguments(struct console_parser *parser) {
+bool console_internal_read_arguments(struct console_parser *parser) {
   while (parser->position < parser->argument_count) {
     const char *text = parser->arguments[parser->position];
     parser->position++;
-    if (read_one(parser, text) != 0) {
-      return 1;
+    if (!read_one(parser, text)) {
+      return false;
     }
   }
-  return 0;
+  return true;
 }

@@ -18,6 +18,7 @@
  * @brief Print a table whose columns line up.
  */
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 #include <allocator.h>
@@ -71,12 +72,12 @@ struct console_table {
   const char *cell_problem;
 
   /**
-   * 1 when there was no memory for a cell; otherwise 0. The table takes no more
-   * cells after either of the two.
+   * true when there was no memory for a cell. The table takes no more cells then, as after
+   * one that was refused.
    *
-   * @var int is_memory_missing.
+   * @var bool is_memory_missing.
    */
-  int is_memory_missing;
+  bool is_memory_missing;
 };
 
 /**
@@ -102,24 +103,24 @@ static void widen_column(struct console_table *table, size_t column, const char 
  * @param const char *text
  *   The cell.
  *
- * @return int
- *   0 on success; 1 when there is no memory left, and the table is as before.
+ * @return bool
+ *   true on success; false when there is no memory left, and the table is as before.
  */
-static int add_copy(struct console_table *table, const char *text) {
+static bool add_copy(struct console_table *table, const char *text) {
   char *copy = st_copy_string(text);
   if (copy == NULL) {
-    return 1;
+    return false;
   }
 
   // A row stays one line.
   st_replace_controls(copy);
   size_t column = table->cells.count % table->column_count;
-  if (console_internal_list_add(&table->cells, copy) != 0) {
+  if (!console_internal_list_add(&table->cells, copy)) {
     allocator_free(copy);
-    return 1;
+    return false;
   }
   widen_column(table, column, copy);
-  return 0;
+  return true;
 }
 
 /**
@@ -130,20 +131,35 @@ static int add_copy(struct console_table *table, const char *text) {
  * @param const char *const *header
  *   The names of the columns.
  *
- * @return int
- *   0 on success; 1 when there is no memory left.
+ * @return bool
+ *   true on success; false when there is no memory left.
  */
-static int add_header(struct console_table *table, const char *const *header) {
+static bool add_header(struct console_table *table, const char *const *header) {
   table->widths = allocator_allocate_zeroed(table->column_count, sizeof(*table->widths));
   if (table->widths == NULL) {
-    return 1;
+    return false;
   }
   for (size_t i = 0; i < table->column_count; i++) {
-    if (add_copy(table, header[i]) != 0) {
-      return 1;
+    if (!add_copy(table, header[i])) {
+      return false;
     }
   }
-  return 0;
+  return true;
+}
+
+/**
+ * Free a table and its cells.
+ *
+ * @param struct console_table *table
+ *   The table. Its list of widths can be missing.
+ */
+static void destroy_table(struct console_table *table) {
+  for (size_t i = 0; i < table->cells.count; i++) {
+    allocator_free(table->cells.elements[i]);
+  }
+  allocator_free(table->cells.elements);
+  allocator_free(table->widths);
+  allocator_free(table);
 }
 
 /**
@@ -166,8 +182,8 @@ static struct console_table* make_table(struct console *console, const char *con
   }
   *table = (struct console_table){.console = console, .column_count = column_count};
   console_internal_list_init(&table->cells);
-  if (add_header(table, header) != 0) {
-    console_table_destroy(table);
+  if (!add_header(table, header)) {
+    destroy_table(table);
     return NULL;
   }
   return table;
@@ -201,12 +217,12 @@ struct console_table* console_table_create(struct console *console, const char *
  */
 static void add_cell(struct console_table *table, const char *text, const char *problem) {
   // Only the first mistake is kept.
-  if (table == NULL || table->cell_problem != NULL || table->is_memory_missing != 0) {
+  if (table == NULL || table->cell_problem != NULL || table->is_memory_missing) {
     return;
   }
   table->cell_problem = problem;
   if (problem == NULL) {
-    table->is_memory_missing = add_copy(table, text);
+    table->is_memory_missing = !add_copy(table, text);
   }
 }
 
@@ -329,34 +345,34 @@ static void report_short_row(const struct console_table *table, size_t cell_coun
 }
 
 /**
- * Check a table before it is printed, and report what is wrong with it.
+ * Accept a table that can be printed, or report what is wrong with it.
  *
  * @param const struct console_table *table
  *   The table.
  *
- * @return int
- *   0 when it is right; 1 after a mistake.
+ * @return bool
+ *   true when it is right; false after a mistake.
  */
-static int check_table(const struct console_table *table) {
-  if (table->is_memory_missing != 0) {
+static bool accept_table(const struct console_table *table) {
+  if (table->is_memory_missing) {
     console_internal_fail_command(table->console, CONSOLE_NO_MEMORY);
-    return 1;
+    return false;
   }
   if (table->cell_problem != NULL) {
     console_internal_report_problem(table->console, "has a table with a cell", table->cell_problem);
-    return 1;
+    return false;
   }
   size_t cell_count = table->cells.count % table->column_count;
   if (cell_count != 0) {
     report_short_row(table, cell_count);
-    return 1;
+    return false;
   }
-  return 0;
+  return true;
 }
 
 /** {@inheritdoc} */
 void console_table_print(const struct console_table *table) {
-  if (table == NULL || check_table(table) != 0) {
+  if (table == NULL || !accept_table(table)) {
     return;
   }
   write_row(table, 0);
@@ -367,14 +383,10 @@ void console_table_print(const struct console_table *table) {
 }
 
 /** {@inheritdoc} */
-void console_table_destroy(struct console_table *table) {
-  if (table == NULL) {
+void console_table_destroy(struct console_table **table) {
+  if (table == NULL || *table == NULL) {
     return;
   }
-  for (size_t i = 0; i < table->cells.count; i++) {
-    allocator_free(table->cells.elements[i]);
-  }
-  allocator_free(table->cells.elements);
-  allocator_free(table->widths);
-  allocator_free(table);
+  destroy_table(*table);
+  *table = NULL;
 }

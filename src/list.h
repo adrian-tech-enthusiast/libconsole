@@ -21,6 +21,7 @@
 #ifndef LIST_H
 #define LIST_H
 
+#include <stdbool.h>
 #include <stddef.h>
 
 /**
@@ -66,9 +67,9 @@ void console_internal_list_init(struct console_list *list);
  * @param void *element
  *   The pointer.
  *
- * @return int
- *   0 on success; 1 when there is no memory left.
+ * @return bool
+ *   true on success; false when there is no memory left.
  */
-int console_internal_list_add(struct console_list *list, void *element);
+bool console_internal_list_add(struct console_list *list, void *element);
 
 #endif // LIST_H

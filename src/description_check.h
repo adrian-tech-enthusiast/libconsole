@@ -21,6 +21,7 @@
 #ifndef DESCRIPTION_CHECK_H
 #define DESCRIPTION_CHECK_H
 
+#include <stdbool.h>
 #include "../include/console.h"
 #include "command.h"
 
@@ -36,10 +37,10 @@
  * @param console_command_function run
  *   The function that does it.
  *
- * @return int
- *   0 when it is right; 1 after a mistake.
+ * @return bool
+ *   true when it is right; false after a mistake.
  */
-int console_internal_check_command(struct console *console, const char *name, const char *description, console_command_function run);
+bool console_internal_accept_command(struct console *console, const char *name, const char *description, console_command_function run);
 
 /**
  * Check a new option or argument, and keep a mistake when it is wrong.
@@ -49,9 +50,9 @@ int console_internal_check_command(struct console *console, const char *name, co
  * @param const struct console_item_description *description
  *   The option or argument.
  *
- * @return int
- *   0 when it is right; 1 after a mistake.
+ * @return bool
+ *   true when it is right; false after a mistake.
  */
-int console_internal_check_item(const struct console_command *command, const struct console_item_description *description);
+bool console_internal_accept_item(const struct console_command *command, const struct console_item_description *description);
 
 #endif // DESCRIPTION_CHECK_H

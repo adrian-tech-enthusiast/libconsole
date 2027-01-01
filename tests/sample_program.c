@@ -20,6 +20,7 @@
 
 #include <inttypes.h>
 #include <math.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 #include "capture.h"
@@ -175,17 +176,17 @@ static void see_default_decimal(struct sample_record *record, const char *name, 
  * @param size_t count
  *   How many times it is given, at least 1.
  *
- * @return int
- *   1 when the last place has the value that counts, and the one after it has 0;
- *   otherwise 0.
+ * @return bool
+ *   true when the last place has the value that counts, and the one after it has 0;
+ *   otherwise false.
  */
-static int is_decimal_end_right(const struct console_input *input, const char *name, size_t count) {
+static bool is_decimal_end_right(const struct console_input *input, const char *name, size_t count) {
   double last_number = console_input_decimal(input, name);
   double number_at_end = console_input_decimal_at(input, name, count - 1);
   double number_after_end = console_input_decimal_at(input, name, count);
-  int is_last = number_at_end <= last_number && number_at_end >= last_number;
-  int is_nothing_behind = number_after_end <= 0 && number_after_end >= 0;
-  return is_last != 0 && is_nothing_behind != 0;
+  bool is_last = number_at_end <= last_number && number_at_end >= last_number;
+  bool is_nothing_behind = number_after_end <= 0 && number_after_end >= 0;
+  return is_last && is_nothing_behind;
 }
 
 /**
@@ -246,10 +247,10 @@ static void see_command(struct sample_record *record, const char *name) {
  * @param void *context
  *   The record.
  *
- * @return int
+ * @return enum console_exit_code
  *   What the record says.
  */
-static int run_resize(struct console *console, const struct console_input *input, void *context) {
+static enum console_exit_code run_resize(struct console *console, const struct console_input *input, void *context) {
   struct sample_record *record = context;
   record->has_wrong_value |= (console == NULL);
   see_command(record, "resize");
@@ -273,10 +274,10 @@ static int run_resize(struct console *console, const struct console_input *input
  * @param void *context
  *   The record.
  *
- * @return int
+ * @return enum console_exit_code
  *   What the record says.
  */
-static int run_list(struct console *console, const struct console_input *input, void *context) {
+static enum console_exit_code run_list(struct console *console, const struct console_input *input, void *context) {
   struct sample_record *record = context;
   record->has_wrong_value |= (console == NULL);
   see_command(record, "list");
@@ -350,11 +351,11 @@ struct console* create_sample_program(struct sample_record *record) {
 }
 
 /** {@inheritdoc} */
-int count_run(struct console *console, const struct console_input *input, void *context) {
+enum console_exit_code count_run(struct console *console, const struct console_input *input, void *context) {
   (void)console;
   (void)input;
   if (context != NULL) {
-    int *run_count = context;
+    size_t *run_count = context;
     (*run_count)++;
   }
   return CONSOLE_SUCCESS;

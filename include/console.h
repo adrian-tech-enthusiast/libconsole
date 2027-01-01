@@ -265,15 +265,16 @@ struct console_argument {
  * @param void *context
  *   What the program gave to console_add_command().
  *
- * @return int
- *   One of enum console_exit_code. Any other number counts as CONSOLE_FAILURE.
+ * @return enum console_exit_code
+ *   How the command ends, and the program with it. A program has no exit codes of its own:
+ *   any other number counts as CONSOLE_FAILURE.
  *   CONSOLE_FAILURE says that the work wasn't done. The library adds nothing to it, so
  *   the function sends the reason before that, as an error.
  *   CONSOLE_INVALID says that the values are wrong, such as two that don't fit
  *   together. The library then prints how to use the command, and the function
  *   sends the reason before that, as an error.
  */
-typedef int (*console_command_function)(struct console *console, const struct console_input *input, void *context);
+typedef enum console_exit_code (*console_command_function)(struct console *console, const struct console_input *input, void *context);
 
 /**
  * Create a console.
@@ -290,15 +291,17 @@ typedef int (*console_command_function)(struct console *console, const struct co
 struct console* console_create(const struct console_program *program);
 
 /**
- * Free a console and everything described in it.
+ * Free a console and everything described in it, and set the pointer to it to NULL.
  *
  * A command that runs can't free its own console: that does nothing but print an error, and
- * the run ends in CONSOLE_FAILURE. The program frees the console after the run.
+ * the run ends in CONSOLE_FAILURE. The pointer stays then, and the program frees the console
+ * after the run.
  *
- * @param struct console *console
- *   The console, or NULL.
+ * @param struct console **console
+ *   The address of the pointer to the console. NULL does nothing, and so does a pointer that is
+ *   NULL.
  */
-void console_destroy(struct console *console);
+void console_destroy(struct console **console);
 
 /**
  * Describe a command.
@@ -696,11 +699,12 @@ void console_table_add_formatted(struct console_table *table, const char *text, 
 void console_table_print(const struct console_table *table);
 
 /**
- * Free a table.
+ * Free a table, and set the pointer to it to NULL. A command frees its tables before it returns.
  *
- * @param struct console_table *table
- *   The table; NULL does nothing.
+ * @param struct console_table **table
+ *   The address of the pointer to the table. NULL does nothing, and so does a pointer that is
+ *   NULL.
  */
-void console_table_destroy(struct console_table *table);
+void console_table_destroy(struct console_table **table);
 
 #endif // CONSOLE_H

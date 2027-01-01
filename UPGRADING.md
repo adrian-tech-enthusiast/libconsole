@@ -2,6 +2,25 @@
 
 What a program has to change for each new major version of libconsole, with the newest first.
 
+## From version 2 to version 3
+
+The type of a function says which kind of answer it gives. The compiler finds each of these places:
+
+| Version 2 | Version 3 |
+|---|---|
+| `static int run_resize(…)`, the function of a command | `static enum console_exit_code run_resize(…)` |
+| `console_destroy(console)` | `console_destroy(&console)`. The pointer is `NULL` afterwards, so a second call does nothing |
+| `console_table_destroy(table)` | `console_table_destroy(&table)` |
+
+An old compiler only warns of a command's function that gives an `int`. Change it all the same.
+
+`console_run()` still gives an `int`, for `main()` to return. So a command that returns what an inner
+run gave writes the type: `return (enum console_exit_code)exit_code;`.
+
+Look at what each command returns, too. A status of a library and a `bool` were an `int` like any other,
+and a `true` ended the program in 1. Now the compiler finds a status of another library, with `-Wextra`.
+It doesn't find a `bool`.
+
 ## From version 1 to version 2
 
 A program, an option and an argument are described by a struct now, so that two texts can't change

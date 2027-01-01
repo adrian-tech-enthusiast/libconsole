@@ -18,6 +18,7 @@
  * @brief A list of pointers that grows.
  */
 
+#include <stdbool.h>
 #include <allocator.h>
 #include "list.h"
 
@@ -29,13 +30,13 @@ void console_internal_list_init(struct console_list *list) {
 }
 
 /** {@inheritdoc} */
-int console_internal_list_add(struct console_list *list, void *element) {
+bool console_internal_list_add(struct console_list *list, void *element) {
   void **elements = allocator_make_room(list->elements, list->count, &list->capacity, sizeof(void *));
   if (elements == NULL) {
-    return 1;
+    return false;
   }
   list->elements = elements;
   list->elements[list->count] = element;
   list->count++;
-  return 0;
+  return true;
 }

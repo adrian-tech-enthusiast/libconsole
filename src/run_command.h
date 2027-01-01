@@ -34,10 +34,10 @@
  * @param const struct console_input *input
  *   The values, and which messages the user wants.
  *
- * @return int
- *   One of enum console_exit_code. CONSOLE_FAILURE, after an error, when the logger
- *   can't take the messages; the command then didn't run.
+ * @return enum console_exit_code
+ *   How the command ended. CONSOLE_FAILURE, after an error, when the logger can't take the
+ *   messages; the command then didn't run.
  */
-int console_internal_run_command(struct console *console, const struct console_command *command, const struct console_input *input);
+enum console_exit_code console_internal_run_command(struct console *console, const struct console_command *command, const struct console_input *input);
 
 #endif // RUN_COMMAND_H

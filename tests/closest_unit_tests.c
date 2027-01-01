@@ -18,8 +18,8 @@
  * @brief Test the search for the name that a user probably meant.
  */
 
+#include <stdbool.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <test.h>
 #include "../src/closest.h"
@@ -165,11 +165,11 @@ static void name_case(const struct closest_case *line, const char *expected, cha
 /**
  * Check the cases of the table.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-static int check_cases(void) {
-  int failures = 0;
+static size_t check_cases(void) {
+  size_t failures = 0;
   for (size_t i = 0; i < sizeof(closest_cases) / sizeof(closest_cases[0]); i++) {
     const struct closest_case *line = &closest_cases[i];
     struct console_closest closest;
@@ -182,8 +182,8 @@ static int check_cases(void) {
     const char *expected = (line->expected == NULL) ? "" : line->expected;
     char name[CHECK_NAME_SIZE];
     name_case(line, expected, name);
-    int is_right = (strcmp(found, expected) == 0);
-    failures += unit_test_report(SUBJECT, is_right, name);
+    bool is_right = (strcmp(found, expected) == 0);
+    failures += unit_test_report(SUBJECT, name, is_right);
   }
   return failures;
 }
@@ -191,24 +191,24 @@ static int check_cases(void) {
 /**
  * Check that only the bytes that belong to the name are compared.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-static int check_length(void) {
+static size_t check_length(void) {
   struct console_closest closest;
   console_internal_closest_start(&closest, "--widht=large", 7);
   console_internal_closest_compare(&closest, "width");
-  int is_found = closest.name != NULL && strcmp(closest.name, "width") == 0;
-  return unit_test_report(SUBJECT, is_found, "what follows the equals sign doesn't count");
+  bool is_found = closest.name != NULL && strcmp(closest.name, "width") == 0;
+  return unit_test_report(SUBJECT, "what follows the equals sign doesn't count", is_found);
 }
 
 /**
  * Check a text that is much longer than every name.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-static int check_long_text(void) {
+static size_t check_long_text(void) {
   static char text[LONG_TEXT_LENGTH + 1];
   memset(text, 'a', LONG_TEXT_LENGTH);
   text[LONG_TEXT_LENGTH] = '\0';
@@ -216,17 +216,13 @@ static int check_long_text(void) {
   console_internal_closest_start(&closest, text, LONG_TEXT_LENGTH);
   console_internal_closest_compare(&closest, "a");
   console_internal_closest_compare(&closest, LONGEST_NAME);
-  return unit_test_report(SUBJECT, (closest.name == NULL), "100,000 letters");
+  return unit_test_report(SUBJECT, "100,000 letters", (closest.name == NULL));
 }
 
 /** {@inheritdoc} */
-int run_closest_unit_tests(void) {
-  int failures = check_cases();
+size_t run_closest_unit_tests(void) {
+  size_t failures = check_cases();
   failures += check_length();
   failures += check_long_text();
-  if (failures > 0) {
-    printf("%d checks of the closest name failed.\n", failures);
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return failures;
 }

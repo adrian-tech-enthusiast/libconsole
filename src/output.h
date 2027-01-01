@@ -21,6 +21,7 @@
 #ifndef OUTPUT_H
 #define OUTPUT_H
 
+#include <stdbool.h>
 #include <stdio.h>
 #include "../include/console.h"
 
@@ -55,10 +56,10 @@ void console_internal_set_streams(struct console *console, FILE *output, FILE *e
  * @param const struct console *console
  *   The console.
  *
- * @return int
- *   1 while every write of a result went well; otherwise 0.
+ * @return bool
+ *   true while every write of a result went well; otherwise false.
  */
-int console_internal_can_print(const struct console *console);
+bool console_internal_can_print(const struct console *console);
 
 /**
  * Write a text with one space in place of each control character, also of one with two

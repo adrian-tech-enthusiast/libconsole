@@ -86,7 +86,8 @@ libraries above, these commands install version 2.2.0:
 
    ```bash
    VERSION=v2.2.0
-   sudo curl -fL https://github.com/adrian-tech-enthusiast/libconsole/releases/download/$VERSION/libconsole.so -o /usr/local/lib/libconsole.so
+   sudo curl -fL https://github.com/adrian-tech-enthusiast/libconsole/releases/download/$VERSION/libconsole.so.2 -o /usr/local/lib/libconsole.so.2
+   sudo ln -sf libconsole.so.2 /usr/local/lib/libconsole.so
    sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libconsole/$VERSION/include/console.h -o /usr/local/include/console.h
    ```
 
@@ -112,7 +113,7 @@ the folder in `PREFIX`.
 #include <console.h>
 #include <logger.h>
 
-static int run_resize(struct console *console, const struct console_input *input, void *context) {
+static enum console_exit_code run_resize(struct console *console, const struct console_input *input, void *context) {
   (void)context;
   uint64_t pixels = console_input_number(input, "width");
   const char *type = console_input_text(input, "format");
@@ -168,7 +169,7 @@ int main(int argc, char **argv) {
   console_add_number_option(resize, &width, 1, 20000);
   console_add_choice_option(resize, &format, formats, 3);
   int exit_code = console_run(console, argc, argv);
-  console_destroy(console);
+  console_destroy(&console);
   return exit_code;
 }
 ```
@@ -291,7 +292,7 @@ static void print_sizes(struct console *console, const struct photo *photos, siz
     console_table_add_formatted(table, text, length);
   }
   console_table_print(table);
-  console_table_destroy(table);
+  console_table_destroy(&table);
 }
 ```
 
@@ -323,6 +324,9 @@ sea.jpeg   2.1 MB
 A command returns `CONSOLE_INVALID` when only it can tell that the values are wrong, such as two
 that don't fit together. It sends the reason as an error, and the library adds how to use the
 command. It sends the reason for a `CONSOLE_FAILURE` too, because the library adds nothing to that.
+
+These three are all there are. A command that returns any other number, such as `3`, ends the
+program in 1.
 
 A command returns, and doesn't call `exit()`. The end of the run looks whether all results could be
 written, and after an `exit()` nobody does.

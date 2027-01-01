@@ -18,6 +18,7 @@
  * @brief The options that the library has itself.
  */
 
+#include <stdbool.h>
 #include <strutils.h>
 #include "console_fields.h"
 #include "library_options.h"
@@ -29,26 +30,26 @@ static const struct console_library_option library_options[CONSOLE_LIBRARY_OPTIO
   {
     .name = CONSOLE_HELP_NAME,
     .description = "shows this help",
-    .is_of_every_command = 1,
-    .replaces_command = 1,
+    .is_of_every_command = true,
+    .replaces_command = true,
     .lowest_level = LOGGER_NOTICE,
   },
   {
     .name = "quiet",
     .description = "shows errors only",
-    .is_of_every_command = 1,
+    .is_of_every_command = true,
     .lowest_level = LOGGER_ERROR,
   },
   {
     .name = "verbose",
     .description = "shows details too",
-    .is_of_every_command = 1,
+    .is_of_every_command = true,
     .lowest_level = LOGGER_DEBUG,
   },
   {
     .name = CONSOLE_VERSION_NAME,
     .description = "shows the version",
-    .replaces_command = 1,
+    .replaces_command = true,
     .lowest_level = LOGGER_NOTICE,
   },
 };
