@@ -64,17 +64,17 @@ compiler can leave it out. These libraries come first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.2.2](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.2.2) or later | gives the memory, and lets your program replace where it comes from |
-| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [6.6.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v6.6.0) or later | copies, compares and cuts the texts, and reads and writes the numbers |
-| [liblogger](https://github.com/adrian-tech-enthusiast/liblogger#installation) | [3.0.1](https://github.com/adrian-tech-enthusiast/liblogger/releases/tag/v3.0.1) or later | takes the messages of your program and of its libraries |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.3.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.3.0) or later | gives the memory, and lets your program replace where it comes from |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [6.7.1](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v6.7.1) or later | copies, compares and cuts the texts, and reads and writes the numbers |
+| [liblogger](https://github.com/adrian-tech-enthusiast/liblogger#installation) | [3.1.0](https://github.com/adrian-tech-enthusiast/liblogger/releases/tag/v3.1.0) or later | takes the messages of your program and of its libraries |
 
 The build also needs these two, which are only headers. `.github/build.sh` fetches them. A program
 that uses libconsole doesn't need them:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.2.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.2.0) or later | compares sizes, and tells whether a number is between its limits |
-| [libutf8](https://github.com/adrian-tech-enthusiast/libutf8#installation) | [1.1.0](https://github.com/adrian-tech-enthusiast/libutf8/releases/tag/v1.1.0) or later | counts the characters of a cell, and gives a text without its control characters |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.2.1](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.2.1) or later | compares sizes, and tells whether a number is between its limits |
+| [libutf8](https://github.com/adrian-tech-enthusiast/libutf8#installation) | [1.1.1](https://github.com/adrian-tech-enthusiast/libutf8/releases/tag/v1.1.1) or later | counts the characters of a cell, and gives a text without its control characters |
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest), and
 `.github/build.sh` fetches it.
@@ -83,12 +83,12 @@ Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest)
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libconsole/releases). After the three
-libraries above, these commands install version 3.1.0:
+libraries above, these commands install version 3.1.1:
 
 1. Download the library and its two headers:
 
    ```bash
-   VERSION=v3.1.0
+   VERSION=v3.1.1
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libconsole/releases/download/$VERSION/libconsole.so.3 -o /usr/local/lib/libconsole.so.3
    sudo ln -sf libconsole.so.3 /usr/local/lib/libconsole.so
    for header in console console_rule_exceptions; do
