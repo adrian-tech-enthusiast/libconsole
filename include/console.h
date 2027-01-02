@@ -299,8 +299,8 @@ struct console* console_create(const struct console_program *program);
  * after the run.
  *
  * @param struct console **console
- *   The address of the pointer to the console. NULL does nothing, and so does a pointer that is
- *   NULL.
+ *   The address of the pointer to the console. NULL is allowed, and so is a pointer that is NULL:
+ *   nothing happens then.
  */
 void console_destroy(struct console **console);
 
@@ -748,8 +748,8 @@ void console_table_print(const struct console_table *table);
  * Free a table, and set the pointer to it to NULL. A command frees its tables before it returns.
  *
  * @param struct console_table **table
- *   The address of the pointer to the table. NULL does nothing, and so does a pointer that is
- *   NULL.
+ *   The address of the pointer to the table. NULL is allowed, and so is a pointer that is NULL:
+ *   nothing happens then.
  */
 void console_table_destroy(struct console_table **table);
 
