@@ -73,7 +73,7 @@ that uses libconsole doesn't need them:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.2.1](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.2.1) or later | compares sizes, and tells whether a number is between its limits |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.3.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.3.0) or later | compares sizes, and tells whether a number is between its limits |
 | [libutf8](https://github.com/adrian-tech-enthusiast/libutf8#installation) | [1.1.2](https://github.com/adrian-tech-enthusiast/libutf8/releases/tag/v1.1.2) or later | counts the characters of a cell, and gives a text without its control characters |
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest), and
@@ -83,12 +83,12 @@ Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest)
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libconsole/releases). After the three
-libraries above, these commands install version 3.1.1:
+libraries above, these commands install version 3.1.2:
 
 1. Download the library and its two headers:
 
    ```bash
-   VERSION=v3.1.1
+   VERSION=v3.1.2
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libconsole/releases/download/$VERSION/libconsole.so.3 -o /usr/local/lib/libconsole.so.3
    sudo ln -sf libconsole.so.3 /usr/local/lib/libconsole.so
    for header in console console_rule_exceptions; do
