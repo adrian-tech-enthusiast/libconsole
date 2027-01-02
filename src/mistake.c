@@ -23,6 +23,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <str.h>
+#include <str_rule_exceptions.h>
 #include "command.h"
 #include "console_fields.h"
 #include "mistake.h"
@@ -83,7 +84,7 @@ void console_internal_keep_command_mistake(struct console *console, const char *
   struct shown_name shown_command = cut_name(command_name);
 
   // It fits, as the next one: each name is cut, and the rest is a short text of the library.
-  (void)snprintf(console->mistake, sizeof(console->mistake), "the command '%s' %s", shown_command.text, text);
+  str_format_text(console->mistake, sizeof(console->mistake), "the command '%s' %s", shown_command.text, text);
 }
 
 /** {@inheritdoc} */
@@ -91,11 +92,11 @@ void console_internal_keep_item_mistake(const struct console_command *command, c
   struct console *console = command->console;
   struct shown_name shown = cut_name(name);
   if (value == NULL) {
-    (void)snprintf(console->mistake, sizeof(console->mistake), "the command '%s': '%s' %s", command->name, shown.text, text); // It fits.
+    str_format_text(console->mistake, sizeof(console->mistake), "the command '%s': '%s' %s", command->name, shown.text, text);
     return;
   }
   struct shown_name shown_value = cut_name(value);
-  (void)snprintf(console->mistake, sizeof(console->mistake), "the command '%s': '%s' %s '%s'.", command->name, shown.text, text, shown_value.text); // It fits.
+  str_format_text(console->mistake, sizeof(console->mistake), "the command '%s': '%s' %s '%s'.", command->name, shown.text, text, shown_value.text);
 }
 
 /**

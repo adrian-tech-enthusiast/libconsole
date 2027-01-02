@@ -21,8 +21,8 @@
  */
 
 #include <stdbool.h>
-#include <stdio.h>
 #include <logger.h>
+#include <str_rule_exceptions.h>
 #include "command.h"
 #include "console_fields.h"
 #include "input.h"
@@ -82,7 +82,7 @@ static void write_logger_error(const struct console *console) {
   char text[CONSOLE_MISTAKE_SIZE];
 
   // It fits: the text has about 90 characters.
-  (void)snprintf(text, sizeof(text), "the logger can't take the messages: it has %d destinations, or one of them started this run.", LOGGER_DESTINATION_LIMIT);
+  str_format_text(text, sizeof(text), "the logger can't take the messages: it has %d destinations, or one of them started this run.", LOGGER_DESTINATION_LIMIT);
   console_internal_write_error(console->error_output, text);
 }
 
