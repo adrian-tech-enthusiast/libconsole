@@ -80,7 +80,7 @@
   "\n" \
   "Options of every command:\n" \
   "  --help           shows this help\n" \
-  "  --quiet          shows errors only\n" \
+  "  --quiet          shows results and errors only\n" \
   "  --verbose        shows details too\n"
 
 /**
@@ -110,7 +110,7 @@
   "\n" \
   "Options of every command:\n" \
   "  --help           shows this help\n" \
-  "  --quiet          shows errors only\n" \
+  "  --quiet          shows results and errors only\n" \
   "  --verbose        shows details too\n"
 
 /**
@@ -119,7 +119,7 @@
 #define SHORT_HELP_END \
   "\nOptions of every command:\n" \
   "  --help     shows this help\n" \
-  "  --quiet    shows errors only\n" \
+  "  --quiet    shows results and errors only\n" \
   "  --verbose  shows details too\n"
 
 /**
@@ -130,7 +130,7 @@
   "  <photo>...  the photos (repeatable)\n" \
   "\nOptions of every command:\n" \
   "  --help      shows this help\n" \
-  "  --quiet     shows errors only\n" \
+  "  --quiet     shows results and errors only\n" \
   "  --verbose   shows details too\n"
 
 /**
@@ -147,7 +147,7 @@
   "  --size <x>  a size (required; a number of at most 0.1)\n" \
   "\nOptions of every command:\n" \
   "  --help      shows this help\n" \
-  "  --quiet     shows errors only\n" \
+  "  --quiet     shows results and errors only\n" \
   "  --verbose   shows details too\n"
 
 /**
@@ -163,7 +163,7 @@
   "  --part <x>  a part (required; repeatable; a number from 0.1234567 to 1e+22)\n" \
   "\nOptions of every command:\n" \
   "  --help      shows this help\n" \
-  "  --quiet     shows errors only\n" \
+  "  --quiet     shows results and errors only\n" \
   "  --verbose   shows details too\n"
 
 /**
@@ -176,7 +176,7 @@
   "  --c <face>   a face, \xF0\x9F\x98\x80\n" \
   "\nOptions of every command:\n" \
   "  --help       shows this help\n" \
-  "  --quiet      shows errors only\n" \
+  "  --quiet      shows results and errors only\n" \
   "  --verbose    shows details too\n"
 
 /**
@@ -187,7 +187,7 @@
   "  --kind <k>  a kind (default: jp eg; one of jp eg, png)\n" \
   "\nOptions of every command:\n" \
   "  --help      shows this help\n" \
-  "  --quiet     shows errors only\n" \
+  "  --quiet     shows results and errors only\n" \
   "  --verbose   shows details too\n"
 
 /**
