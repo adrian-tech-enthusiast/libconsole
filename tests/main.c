@@ -34,6 +34,7 @@
 #include "running_unit_tests.h"
 #include "table_unit_tests.h"
 #include "value_unit_tests.h"
+#include "writer_unit_tests.h"
 
 /**
  * The tests of each file.
@@ -50,6 +51,7 @@ static const struct unit_test_group groups[] = {
   {"results", run_print_unit_tests, NULL},
   {"tables", run_table_unit_tests, NULL},
   {"a write that failed", run_failed_write_unit_tests, NULL},
+  {"errors in one piece", run_writer_unit_tests, NULL},
   {"messages", run_messages_unit_tests, NULL},
   {"random command lines", run_random_unit_tests, NULL},
   {"missing memory", run_allocation_unit_tests, NULL},

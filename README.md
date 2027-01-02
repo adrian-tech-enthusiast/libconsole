@@ -180,6 +180,9 @@ int main(int argc, char **argv) {
 Each option has one description, which stands at the top of the file. `main()` adds it to the
 command, and the command reads the value with it. So a typing error in `&width` doesn't compile.
 
+The `NULL` in `formats` ends the list: the library counts the words up to it. Without one, it reads
+what stands behind the list. The columns of a table end in the same way.
+
 This is what it answers:
 
 ```console
@@ -270,6 +273,8 @@ your command calls. While a command runs, `console_run()` shows the messages on 
 | `photos resize --verbose` | also info and debug |
 
 - When both are given, the last one counts. The results are printed in any case.
+- An error leaves in one piece of up to 4096 bytes, and so does each message. So the errors of
+  programs that run side by side don't mix.
 - When stdout and stderr go into one file, as with `> both.txt 2>&1`, the messages can stand before
   the results: C writes the results into a file in large pieces, and the messages at once. On a
   screen, both come in the order in which they were written.
@@ -327,15 +332,15 @@ sea.jpeg   2.1 MB
 | Exit code | When |
 |---|---|
 | 0, `CONSOLE_SUCCESS` | the command did its work, or the help or the version was printed |
-| 1, `CONSOLE_FAILURE` | the command failed or printed a text that is `NULL` or can't be written, the description has a mistake, there is no memory left, liblogger can't take the messages, or stdout can't be written |
+| 1, `CONSOLE_FAILURE` | the command failed, returned a number that isn't in this table, or printed a text that is `NULL` or can't be written, the description has a mistake, there is no memory left, liblogger can't take the messages, or stdout can't be written |
 | 2, `CONSOLE_INVALID` | the command line was refused, by the library or by the command |
 
 A command returns `CONSOLE_INVALID` when only it can tell that the values are wrong, such as two
 that don't fit together. It sends the reason as an error, and the library adds how to use the
 command. It sends the reason for a `CONSOLE_FAILURE` too, because the library adds nothing to that.
 
-These three are all there are. A command that returns any other number, such as `3`, ends the
-program in 1.
+These three are all there are. When a command returns any other number, such as `3`, an error says
+so, and the program ends in 1.
 
 A command returns, and doesn't call `exit()`. The end of the run looks whether all results could be
 written, and after an `exit()` nobody does.
@@ -395,7 +400,8 @@ for the library itself. The structs of a console and of a command stand in `cons
 | File | What it does |
 |---|---|
 | **For all of them** | |
-| `output.c` | writes to the two streams: how an error looks, and how a text stays on its line |
+| `writer.c` | collects what goes to a stream, so that an error leaves in one piece, and keeps a text on its line |
+| `output.c` | knows the two streams, and how an error looks |
 | `mistake.c` | says what the program did wrong: keeps the first mistake of its description, or reports the one of a command that runs |
 | `library_options.c` | has the library's own options in one table: `--help`, `--quiet`, `--verbose` and `--version` |
 | `screen.c` | shows the messages of liblogger during a run: `console.c` makes it, and `run_command.c` turns it on |

@@ -19,61 +19,65 @@
  *   wrong is in mistake.c.
  */
 
-#include <stdio.h>
+#include <stdbool.h>
+#include <stddef.h>
 #include "form.h"
-#include "output.h"
 #include "refusal.h"
 #include "value.h"
+#include "writer.h"
 
 /**
  * Write what the user typed, between quotes.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param const struct console_refusal *refusal
  *   The refusal, with the text.
  */
-static void write_quoted(FILE *stream, const struct console_refusal *refusal) {
-  fputc('\'', stream);
-  console_internal_write_text(stream, refusal->text, refusal->text_length);
-  fputc('\'', stream);
+static void write_quoted(struct console_writer *writer, const struct console_refusal *refusal) {
+  console_internal_writer_add_byte(writer, '\'');
+  console_internal_writer_add_clean(writer, refusal->text, refusal->text_length);
+  console_internal_writer_add_byte(writer, '\'');
 }
 
 /**
  * Write the name of an option or argument as the user writes it: --width or
  * <photo>.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param const struct console_item *item
  *   The option or argument.
  */
-static void write_name(FILE *stream, const struct console_item *item) {
+static void write_name(struct console_writer *writer, const struct console_item *item) {
   if (item->role == CONSOLE_ROLE_ARGUMENT) {
-    fprintf(stream, "<%s>", item->name);
+    console_internal_writer_add(writer, "<");
+    console_internal_writer_add(writer, item->name);
+    console_internal_writer_add(writer, ">");
     return;
   }
-  fprintf(stream, "--%s", item->name);
+  console_internal_writer_add(writer, "--");
+  console_internal_writer_add(writer, item->name);
 }
 
 /**
  * Write an option with the word for its value: --width <n>. A flag and an
  * argument have none.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param const struct console_item *item
  *   The option or argument.
  */
-static void write_form(FILE *stream, const struct console_item *item) {
+static void write_form(struct console_writer *writer, const struct console_item *item) {
   struct console_form form = console_internal_form_of_item(item);
-  console_internal_form_write(stream, &form);
+  console_internal_form_write(writer, &form);
 }
 
 /**
  * Write a name that doesn't exist, and the one that the user probably meant.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param const struct console_refusal *refusal
  *   The refusal.
@@ -82,12 +86,17 @@ static void write_form(FILE *stream, const struct console_item *item) {
  * @param const char *hyphens
  *   What stands in front of such a name.
  */
-static void write_unknown(FILE *stream, const struct console_refusal *refusal, const char *subject, const char *hyphens) {
-  fprintf(stream, "unknown %s ", subject);
-  write_quoted(stream, refusal);
-  fputc('.', stream);
+static void write_unknown(struct console_writer *writer, const struct console_refusal *refusal, const char *subject, const char *hyphens) {
+  console_internal_writer_add(writer, "unknown ");
+  console_internal_writer_add(writer, subject);
+  console_internal_writer_add(writer, " ");
+  write_quoted(writer, refusal);
+  console_internal_writer_add_byte(writer, '.');
   if (refusal->closest_name != NULL) {
-    fprintf(stream, " Did you mean '%s%s'?", hyphens, refusal->closest_name);
+    console_internal_writer_add(writer, " Did you mean '");
+    console_internal_writer_add(writer, hyphens);
+    console_internal_writer_add(writer, refusal->closest_name);
+    console_internal_writer_add(writer, "'?");
   }
 }
 
@@ -95,161 +104,171 @@ static void write_unknown(FILE *stream, const struct console_refusal *refusal, c
  * Write an option that doesn't exist, and what to do. Somebody who wrote only one hyphen may have
  * meant an option, or an argument that begins with one.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param const struct console_refusal *refusal
  *   The refusal.
  */
-static void write_unknown_option(FILE *stream, const struct console_refusal *refusal) {
-  write_unknown(stream, refusal, "option", "--");
+static void write_unknown_option(struct console_writer *writer, const struct console_refusal *refusal) {
+  write_unknown(writer, refusal, "option", "--");
   if (refusal->closest_name == NULL && refusal->text[1] != '-') {
-    fputs(" See --help, or write -- before an argument that begins with a hyphen.", stream);
+    // In the place of the command, -- is an unknown option itself.
+    bool is_first = (refusal->kind == CONSOLE_REFUSAL_UNKNOWN_FIRST_OPTION);
+    console_internal_writer_add(writer, is_first ? " The command comes first: see --help." : " See --help, or write -- before an argument that begins with a hyphen.");
   }
 }
 
 /**
  * Write what is wrong with a value.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param const struct console_refusal *refusal
  *   The refusal.
  */
-static void write_wrong_value(FILE *stream, const struct console_refusal *refusal) {
-  write_name(stream, refusal->item);
-  fputs(" needs ", stream);
-  console_internal_value_describe(stream, refusal->item, refusal->value_status);
+static void write_wrong_value(struct console_writer *writer, const struct console_refusal *refusal) {
+  write_name(writer, refusal->item);
+  console_internal_writer_add(writer, " needs ");
+  console_internal_value_describe(writer, refusal->item, refusal->value_status);
 
   // A text is refused only when it is empty, so there is nothing to quote.
   if (refusal->item->kind != CONSOLE_ITEM_TEXT) {
-    fputs(", not ", stream);
-    write_quoted(stream, refusal);
+    console_internal_writer_add(writer, ", not ");
+    write_quoted(writer, refusal);
   }
-  fputc('.', stream);
+  console_internal_writer_add_byte(writer, '.');
 }
 
 /**
  * Write that an option exists, and stands in the wrong place.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param const struct console_refusal *refusal
  *   The refusal.
- * @param const char *place
- *   The right place.
  */
-static void write_wrong_place(FILE *stream, const struct console_refusal *refusal, const char *place) {
-  fputs("the option ", stream);
-  write_quoted(stream, refusal);
-  fprintf(stream, " comes %s.", place);
+static void write_wrong_place(struct console_writer *writer, const struct console_refusal *refusal) {
+  const char *place = (refusal->kind == CONSOLE_REFUSAL_EARLY_OPTION) ? "after the command" : "without a command";
+  console_internal_writer_add(writer, "the option ");
+  write_quoted(writer, refusal);
+  console_internal_writer_add(writer, " comes ");
+  console_internal_writer_add(writer, place);
+  console_internal_writer_add_byte(writer, '.');
 }
 
 /**
  * Write that an argument is one too many.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param const struct console_refusal *refusal
  *   The refusal.
  */
-static void write_unexpected_argument(FILE *stream, const struct console_refusal *refusal) {
-  fputs("unexpected argument ", stream);
-  write_quoted(stream, refusal);
-  fputc('.', stream);
+static void write_unexpected_argument(struct console_writer *writer, const struct console_refusal *refusal) {
+  console_internal_writer_add(writer, "unexpected argument ");
+  write_quoted(writer, refusal);
+  console_internal_writer_add_byte(writer, '.');
 }
 
 /**
- * Write that an option has no value after it.
+ * Write that an option has no value after it. When an option stands there that could be the value,
+ * the form with "=" is the way to give it.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
- * @param const struct console_item *option
- *   The option.
+ * @param const struct console_refusal *refusal
+ *   The refusal.
  */
-static void write_missing_value(FILE *stream, const struct console_item *option) {
-  write_name(stream, option);
-  fputs(" needs a value: ", stream);
-  write_form(stream, option);
-  fputc('.', stream);
+static void write_missing_value(struct console_writer *writer, const struct console_refusal *refusal) {
+  write_name(writer, refusal->item);
+  console_internal_writer_add(writer, " needs a value: ");
+  write_form(writer, refusal->item);
+  console_internal_writer_add_byte(writer, '.');
+  if (refusal->text != NULL) {
+    console_internal_writer_add(writer, " A value that begins with two hyphens needs an equals sign: '");
+    write_name(writer, refusal->item);
+    console_internal_writer_add_byte(writer, '=');
+    console_internal_writer_add_clean(writer, refusal->text, refusal->text_length);
+    console_internal_writer_add(writer, "'.");
+  }
 }
 
 /**
  * Write that a flag has a value. The flag stands there as the user wrote it.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param const struct console_refusal *refusal
  *   The refusal.
  */
-static void write_flag_value(FILE *stream, const struct console_refusal *refusal) {
-  console_internal_write_text(stream, refusal->text, refusal->text_length);
-  fputs(" takes no value.", stream);
+static void write_flag_value(struct console_writer *writer, const struct console_refusal *refusal) {
+  console_internal_writer_add_clean(writer, refusal->text, refusal->text_length);
+  console_internal_writer_add(writer, " takes no value.");
 }
 
 /**
  * Write that an option or argument is missing.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param const struct console_item *item
  *   The option or argument.
  */
-static void write_missing_item(FILE *stream, const struct console_item *item) {
-  write_form(stream, item);
-  fputs(" is required.", stream);
+static void write_missing_item(struct console_writer *writer, const struct console_item *item) {
+  write_form(writer, item);
+  console_internal_writer_add(writer, " is required.");
 }
 
 /**
  * Write that an option is given without the one it needs.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param const struct console_item *option
  *   The option that is given.
  */
-static void write_need(FILE *stream, const struct console_item *option) {
-  write_name(stream, option);
-  fputs(" needs ", stream);
-  write_form(stream, option->needed_item);
-  fputc('.', stream);
+static void write_need(struct console_writer *writer, const struct console_item *option) {
+  write_name(writer, option);
+  console_internal_writer_add(writer, " needs ");
+  write_form(writer, option->needed_item);
+  console_internal_writer_add_byte(writer, '.');
 }
 
 /** {@inheritdoc} */
-void console_internal_refusal_write(FILE *stream, const struct console_refusal *refusal) {
-  // One line for each kind. A longer case has a function of its own above.
+void console_internal_refusal_write(struct console_writer *writer, const struct console_refusal *refusal) {
+  // One line for each kind, or for two that are alike. A longer case has a function of its own.
   switch (refusal->kind) {
     case CONSOLE_REFUSAL_UNKNOWN_COMMAND:
-      write_unknown(stream, refusal, "command", "");
+      write_unknown(writer, refusal, "command", "");
       break;
     case CONSOLE_REFUSAL_UNKNOWN_OPTION:
-      write_unknown_option(stream, refusal);
+    case CONSOLE_REFUSAL_UNKNOWN_FIRST_OPTION:
+      write_unknown_option(writer, refusal);
       break;
     case CONSOLE_REFUSAL_EARLY_OPTION:
-      write_wrong_place(stream, refusal, "after the command");
-      break;
     case CONSOLE_REFUSAL_LATE_OPTION:
-      write_wrong_place(stream, refusal, "without a command");
+      write_wrong_place(writer, refusal);
       break;
     case CONSOLE_REFUSAL_UNEXPECTED_ARGUMENT:
-      write_unexpected_argument(stream, refusal);
+      write_unexpected_argument(writer, refusal);
       break;
     case CONSOLE_REFUSAL_NO_VALUE:
-      write_missing_value(stream, refusal->item);
+      write_missing_value(writer, refusal);
       break;
     case CONSOLE_REFUSAL_FLAG_VALUE:
-      write_flag_value(stream, refusal);
+      write_flag_value(writer, refusal);
       break;
     case CONSOLE_REFUSAL_WRONG_VALUE:
-      write_wrong_value(stream, refusal);
+      write_wrong_value(writer, refusal);
       break;
     case CONSOLE_REFUSAL_MISSING:
-      write_missing_item(stream, refusal->item);
+      write_missing_item(writer, refusal->item);
       break;
     case CONSOLE_REFUSAL_NEED:
-      write_need(stream, refusal->item);
+      write_need(writer, refusal->item);
       break;
     default:
-      fputs("the command line is refused.", stream);
+      console_internal_writer_add(writer, "the command line is refused.");
       break;
   }
 }

@@ -21,8 +21,8 @@
 #ifndef VALUE_H
 #define VALUE_H
 
-#include <stdio.h>
 #include "command.h"
+#include "writer.h"
 
 /**
  * What came of reading a value. Only one that the item takes is 0.
@@ -69,7 +69,7 @@ enum console_value_status console_internal_value_read(const struct console_item 
 /**
  * Write what a value must be, such as "a whole number from 1 to 20000".
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where the text goes.
  * @param const struct console_item *item
  *   The option or argument; not a flag.
@@ -77,6 +77,6 @@ enum console_value_status console_internal_value_read(const struct console_item 
  *   Why a value was refused; CONSOLE_VALUE_READ when none was. When its type can't hold it, the
  *   text says so.
  */
-void console_internal_value_describe(FILE *stream, const struct console_item *item, enum console_value_status status);
+void console_internal_value_describe(struct console_writer *writer, const struct console_item *item, enum console_value_status status);
 
 #endif // VALUE_H

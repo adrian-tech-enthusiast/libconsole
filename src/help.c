@@ -19,9 +19,9 @@
  */
 
 #include <stdbool.h>
-#include <stdio.h>
 #include <string.h>
 #include <num.h>
+#include <str.h>
 #include "command.h"
 #include "console_fields.h"
 #include "form.h"
@@ -29,18 +29,19 @@
 #include "library_options.h"
 #include "output.h"
 #include "value.h"
+#include "writer.h"
 
 /**
  * Write a text of the program on one line.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param const char *text
  *   The text. A control character in it becomes a space.
  */
-static void write_line_part(FILE *stream, const char *text) {
+static void write_line_part(struct console_writer *writer, const char *text) {
   size_t length = strlen(text);
-  console_internal_write_text(stream, text, length);
+  console_internal_writer_add_clean(writer, text, length);
 }
 
 /**
@@ -65,33 +66,33 @@ static struct console_form make_listed_form(const struct console_item *item) {
 /**
  * Write the first column of a row, and the space after it.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param const struct console_form *form
  *   What stands in the column.
  * @param size_t width
  *   The characters of the longest form in the column.
  */
-static void write_first_column(FILE *stream, const struct console_form *form, size_t width) {
-  fputs("  ", stream);
-  console_internal_form_write(stream, form);
+static void write_first_column(struct console_writer *writer, const struct console_form *form, size_t width) {
+  console_internal_writer_add(writer, "  ");
+  console_internal_form_write(writer, form);
   size_t form_width = console_internal_form_width(form);
-  console_internal_write_repeated(stream, ' ', width - form_width + CONSOLE_COLUMN_GAP);
+  console_internal_writer_add_repeated(writer, ' ', width - form_width + CONSOLE_COLUMN_GAP);
 }
 
 /**
  * Write a note, or its beginning, after the parenthesis or a semicolon.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param size_t *note_count
  *   The number of notes so far. It gets one higher.
  * @param const char *text
  *   The note, or what stands before the rest of it. It can be empty.
  */
-static void write_note(FILE *stream, size_t *note_count, const char *text) {
-  fputs((*note_count == 0) ? " (" : "; ", stream);
-  fputs(text, stream);
+static void write_note(struct console_writer *writer, size_t *note_count, const char *text) {
+  console_internal_writer_add(writer, (*note_count == 0) ? " (" : "; ");
+  console_internal_writer_add(writer, text);
   *note_count += 1;
 }
 
@@ -113,34 +114,34 @@ static bool has_value_note(const struct console_item *item) {
  * Write what the description says about a value, between parentheses. Nothing is
  * written when it says nothing.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param const struct console_item *item
  *   The option or argument.
  */
-static void write_notes(FILE *stream, const struct console_item *item) {
+static void write_notes(struct console_writer *writer, const struct console_item *item) {
   // Five notes, each with its question. They count together, so they stay together.
   size_t note_count = 0;
   if (console_internal_is_required(item->use)) {
-    write_note(stream, &note_count, "required");
+    write_note(writer, &note_count, "required");
   }
   if (item->default_text != NULL) {
-    write_note(stream, &note_count, "default: ");
-    write_line_part(stream, item->default_text);
+    write_note(writer, &note_count, "default: ");
+    write_line_part(writer, item->default_text);
   }
   if (console_internal_is_repeated(item->use)) {
-    write_note(stream, &note_count, "repeatable");
+    write_note(writer, &note_count, "repeatable");
   }
   if (has_value_note(item)) {
-    write_note(stream, &note_count, "");
-    console_internal_value_describe(stream, item, CONSOLE_VALUE_READ);
+    write_note(writer, &note_count, "");
+    console_internal_value_describe(writer, item, CONSOLE_VALUE_READ);
   }
   if (item->needed_item != NULL) {
-    write_note(stream, &note_count, "needs --");
-    fputs(item->needed_item->name, stream);
+    write_note(writer, &note_count, "needs --");
+    console_internal_writer_add(writer, item->needed_item->name);
   }
   if (note_count > 0) {
-    fputc(')', stream);
+    console_internal_writer_add_byte(writer, ')');
   }
 }
 
@@ -168,25 +169,25 @@ static bool has_items(const struct console_command *command, enum console_item_r
 /**
  * Write the row of an option or argument.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param const struct console_item *item
  *   The option or argument.
  * @param size_t width
  *   The characters of the longest form in the first column.
  */
-static void write_item(FILE *stream, const struct console_item *item, size_t width) {
+static void write_item(struct console_writer *writer, const struct console_item *item, size_t width) {
   struct console_form form = make_listed_form(item);
-  write_first_column(stream, &form, width);
-  write_line_part(stream, item->description);
-  write_notes(stream, item);
-  fputc('\n', stream);
+  write_first_column(writer, &form, width);
+  write_line_part(writer, item->description);
+  write_notes(writer, item);
+  console_internal_writer_add_byte(writer, '\n');
 }
 
 /**
  * Write the rows of a command's arguments, or those of its options.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param const struct console_command *command
  *   The command.
@@ -195,11 +196,11 @@ static void write_item(FILE *stream, const struct console_item *item, size_t wid
  * @param size_t width
  *   The characters of the longest form in the first column.
  */
-static void write_items(FILE *stream, const struct console_command *command, enum console_item_role role, size_t width) {
+static void write_items(struct console_writer *writer, const struct console_command *command, enum console_item_role role, size_t width) {
   for (size_t i = 0; i < command->items.count; i++) {
     const struct console_item *item = console_internal_get_item(command, i);
     if (item->role == role) {
-      write_item(stream, item, width);
+      write_item(writer, item, width);
     }
   }
 }
@@ -207,18 +208,18 @@ static void write_items(FILE *stream, const struct console_command *command, enu
 /**
  * Write each option that is required, for the usage line of a command.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param const struct console_command *command
  *   The command.
  */
-static void write_required_options(FILE *stream, const struct console_command *command) {
+static void write_required_options(struct console_writer *writer, const struct console_command *command) {
   for (size_t i = 0; i < command->items.count; i++) {
     const struct console_item *item = console_internal_get_item(command, i);
     if (item->role == CONSOLE_ROLE_OPTION && console_internal_is_required(item->use)) {
       struct console_form form = console_internal_form_of_item(item);
-      fputc(' ', stream);
-      console_internal_form_write(stream, &form);
+      console_internal_writer_add_byte(writer, ' ');
+      console_internal_form_write(writer, &form);
     }
   }
 }
@@ -227,37 +228,38 @@ static void write_required_options(FILE *stream, const struct console_command *c
  * Write each argument for the usage line of a command, in brackets when it can be left
  * out.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param const struct console_command *command
  *   The command.
  */
-static void write_usage_arguments(FILE *stream, const struct console_command *command) {
+static void write_usage_arguments(struct console_writer *writer, const struct console_command *command) {
   for (size_t i = 0; i < command->items.count; i++) {
     const struct console_item *item = console_internal_get_item(command, i);
     if (item->role == CONSOLE_ROLE_ARGUMENT) {
       bool is_required = console_internal_is_required(item->use);
       struct console_form form = make_listed_form(item);
-      fputs(is_required ? " " : " [", stream);
-      console_internal_form_write(stream, &form);
-      fputs(is_required ? "" : "]", stream);
+      console_internal_writer_add(writer, is_required ? " " : " [");
+      console_internal_form_write(writer, &form);
+      console_internal_writer_add(writer, is_required ? "" : "]");
     }
   }
 }
 
 /** {@inheritdoc} */
-void console_internal_help_write_usage(FILE *stream, const struct console *console, const struct console_command *command) {
-  fputs("Usage: ", stream);
-  write_line_part(stream, console->name);
+void console_internal_help_write_usage(struct console_writer *writer, const struct console *console, const struct console_command *command) {
+  console_internal_writer_add(writer, "Usage: ");
+  write_line_part(writer, console->name);
   if (command == NULL) {
-    fputs(" <command> [options]\n", stream);
+    console_internal_writer_add(writer, " <command> [options]\n");
     return;
   }
-  fprintf(stream, " %s", command->name);
-  write_required_options(stream, command);
-  fputs(" [options]", stream);
-  write_usage_arguments(stream, command);
-  fputc('\n', stream);
+  console_internal_writer_add(writer, " ");
+  console_internal_writer_add(writer, command->name);
+  write_required_options(writer, command);
+  console_internal_writer_add(writer, " [options]");
+  write_usage_arguments(writer, command);
+  console_internal_writer_add_byte(writer, '\n');
 }
 
 /**
@@ -282,63 +284,87 @@ static size_t find_name_width(const struct console *console) {
 /**
  * Write the list of the commands.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param const struct console *console
  *   The console.
  */
-static void write_commands(FILE *stream, const struct console *console) {
+static void write_commands(struct console_writer *writer, const struct console *console) {
   size_t width = find_name_width(console);
-  fputs("\nCommands:\n", stream);
+  console_internal_writer_add(writer, "\nCommands:\n");
   for (size_t i = 0; i < console->commands.count; i++) {
     const struct console_command *command = console_internal_get_command(console, i);
     struct console_form form = {.parts = {command->name, "", "", "", ""}};
-    write_first_column(stream, &form, width);
-    write_line_part(stream, command->description);
-    fputc('\n', stream);
+    write_first_column(writer, &form, width);
+    write_line_part(writer, command->description);
+    console_internal_writer_add_byte(writer, '\n');
   }
+}
+
+/**
+ * Write what an exit code means.
+ *
+ * @param struct console_writer *writer
+ *   Where it goes.
+ * @param enum console_exit_code exit_code
+ *   The exit code.
+ * @param const char *meaning
+ *   What it means.
+ */
+static void write_exit_code(struct console_writer *writer, enum console_exit_code exit_code, const char *meaning) {
+  char number[STR_SIZE_TEXT_SIZE];
+  str_write_size((size_t)exit_code, number);
+  console_internal_writer_add(writer, "  ");
+  console_internal_writer_add(writer, number);
+  console_internal_writer_add(writer, "  ");
+  console_internal_writer_add(writer, meaning);
+  console_internal_writer_add_byte(writer, '\n');
 }
 
 /**
  * Write what each exit code means.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  */
-static void write_exit_codes(FILE *stream) {
-  fputs("\nExit codes:\n", stream);
-  fprintf(stream, "  %d  done\n", CONSOLE_SUCCESS);
-  fprintf(stream, "  %d  failed\n", CONSOLE_FAILURE);
-  fprintf(stream, "  %d  refused command line\n", CONSOLE_INVALID);
+static void write_exit_codes(struct console_writer *writer) {
+  console_internal_writer_add(writer, "\nExit codes:\n");
+  write_exit_code(writer, CONSOLE_SUCCESS, "done");
+  write_exit_code(writer, CONSOLE_FAILURE, "failed");
+  write_exit_code(writer, CONSOLE_INVALID, "refused command line");
 }
 
 /**
  * Write a line for each option that only the program has, and no command.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param const struct console *console
  *   The console.
  */
-static void write_program_options(FILE *stream, const struct console *console) {
+static void write_program_options(struct console_writer *writer, const struct console *console) {
   const struct console_library_option *options = console_internal_get_library_options();
   for (size_t i = 0; i < CONSOLE_LIBRARY_OPTION_COUNT; i++) {
     if (!options[i].is_of_every_command) {
-      write_line_part(stream, console->name);
-      fprintf(stream, " --%s %s.\n", options[i].name, options[i].description);
+      write_line_part(writer, console->name);
+      console_internal_writer_add(writer, " --");
+      console_internal_writer_add(writer, options[i].name);
+      console_internal_writer_add(writer, " ");
+      console_internal_writer_add(writer, options[i].description);
+      console_internal_writer_add(writer, ".\n");
     }
   }
 }
 
 /** {@inheritdoc} */
-void console_internal_help_write_program(FILE *stream, const struct console *console) {
-  console_internal_help_write_usage(stream, console, NULL);
-  write_commands(stream, console);
-  fputc('\n', stream);
-  write_line_part(stream, console->name);
-  fputs(" <command> --help shows what a command takes.\n", stream);
-  write_program_options(stream, console);
-  write_exit_codes(stream);
+void console_internal_help_write_program(struct console_writer *writer, const struct console *console) {
+  console_internal_help_write_usage(writer, console, NULL);
+  write_commands(writer, console);
+  console_internal_writer_add_byte(writer, '\n');
+  write_line_part(writer, console->name);
+  console_internal_writer_add(writer, " <command> --help shows what a command takes.\n");
+  write_program_options(writer, console);
+  write_exit_codes(writer);
 }
 
 /**
@@ -386,45 +412,46 @@ static size_t find_form_width(const struct console_command *command) {
 /**
  * Write the list of the options that every command has.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param size_t width
  *   The characters of the longest form in the first column.
  */
-static void write_library_options(FILE *stream, size_t width) {
-  fputs("\nOptions of every command:\n", stream);
+static void write_library_options(struct console_writer *writer, size_t width) {
+  console_internal_writer_add(writer, "\nOptions of every command:\n");
   const struct console_library_option *options = console_internal_get_library_options();
   for (size_t i = 0; i < CONSOLE_LIBRARY_OPTION_COUNT; i++) {
     if (options[i].is_of_every_command) {
       struct console_form form = make_library_form(&options[i]);
-      write_first_column(stream, &form, width);
-      fprintf(stream, "%s\n", options[i].description);
+      write_first_column(writer, &form, width);
+      console_internal_writer_add(writer, options[i].description);
+      console_internal_writer_add_byte(writer, '\n');
     }
   }
 }
 
 /** {@inheritdoc} */
-void console_internal_help_write_command(FILE *stream, const struct console_command *command) {
+void console_internal_help_write_command(struct console_writer *writer, const struct console_command *command) {
   size_t width = find_form_width(command);
-  console_internal_help_write_usage(stream, command->console, command);
-  fputc('\n', stream);
-  write_line_part(stream, command->description);
-  fputc('\n', stream);
+  console_internal_help_write_usage(writer, command->console, command);
+  console_internal_writer_add_byte(writer, '\n');
+  write_line_part(writer, command->description);
+  console_internal_writer_add_byte(writer, '\n');
   if (has_items(command, CONSOLE_ROLE_ARGUMENT)) {
-    fputs("\nArguments:\n", stream);
-    write_items(stream, command, CONSOLE_ROLE_ARGUMENT, width);
+    console_internal_writer_add(writer, "\nArguments:\n");
+    write_items(writer, command, CONSOLE_ROLE_ARGUMENT, width);
   }
   if (has_items(command, CONSOLE_ROLE_OPTION)) {
-    fputs("\nOptions:\n", stream);
-    write_items(stream, command, CONSOLE_ROLE_OPTION, width);
+    console_internal_writer_add(writer, "\nOptions:\n");
+    write_items(writer, command, CONSOLE_ROLE_OPTION, width);
   }
-  write_library_options(stream, width);
+  write_library_options(writer, width);
 }
 
 /** {@inheritdoc} */
-void console_internal_help_write_version(FILE *stream, const struct console *console) {
-  write_line_part(stream, console->name);
-  fputc(' ', stream);
-  write_line_part(stream, console->version);
-  fputc('\n', stream);
+void console_internal_help_write_version(struct console_writer *writer, const struct console *console) {
+  write_line_part(writer, console->name);
+  console_internal_writer_add_byte(writer, ' ');
+  write_line_part(writer, console->version);
+  console_internal_writer_add_byte(writer, '\n');
 }

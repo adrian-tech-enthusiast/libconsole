@@ -233,6 +233,26 @@ static const char* take_value_text(struct console_parser *parser, const char *te
 }
 
 /**
+ * Keep that an option has no value. When the next argument is an option that could be the value,
+ * the message shows how to write it.
+ *
+ * @param struct console_parser *parser
+ *   The parser, whose next argument is the one after the option.
+ * @param const struct console_item *option
+ *   The option.
+ */
+static void record_missing_value(struct console_parser *parser, const struct console_item *option) {
+  const char *text = NULL;
+  if (parser->position < parser->argument_count) {
+    struct console_value value;
+    const char *next_text = parser->arguments[parser->position];
+    enum console_value_status status = console_internal_value_read(option, next_text, &value);
+    text = (status == CONSOLE_VALUE_READ) ? next_text : NULL;
+  }
+  record_refusal(parser, CONSOLE_REFUSAL_NO_VALUE, text, option);
+}
+
+/**
  * Read an option, and its value when it takes one: --name value, or --name=value
  * (the GNU C Library, section 26.1.1). A value can't be left out (POSIX, section 12.2,
  * guideline 7).
@@ -256,7 +276,7 @@ static bool read_option(struct console_parser *parser, const char *text) {
   }
   const char *value_text = take_value_text(parser, text, length);
   if (value_text == NULL) {
-    record_refusal(parser, CONSOLE_REFUSAL_NO_VALUE, NULL, option);
+    record_missing_value(parser, option);
     return false;
   }
   return add_value(parser, option, value_text);
