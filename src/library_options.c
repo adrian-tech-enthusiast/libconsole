@@ -36,7 +36,7 @@ static const struct console_library_option library_options[CONSOLE_LIBRARY_OPTIO
   },
   {
     .name = "quiet",
-    .description = "shows errors only",
+    .description = "shows results and errors only",
     .is_of_every_command = true,
     .lowest_level = LOGGER_ERROR,
   },
