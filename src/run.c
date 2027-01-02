@@ -34,6 +34,7 @@
 #include "read_arguments.h"
 #include "refusal.h"
 #include "run_command.h"
+#include "writer.h"
 
 /**
  * Print why the command line is refused, and how to use the command.
@@ -50,10 +51,12 @@
  *   CONSOLE_INVALID.
  */
 static enum console_exit_code print_refusal(const struct console *console, const struct console_command *command, const struct console_refusal *refusal) {
-  console_internal_start_error(console->error_output);
-  console_internal_refusal_write(console->error_output, refusal);
-  fputc('\n', console->error_output);
-  console_internal_help_write_usage(console->error_output, console, command);
+  struct console_writer writer;
+  console_internal_start_error(&writer, console->error_output);
+  console_internal_refusal_write(&writer, refusal);
+  console_internal_writer_add_byte(&writer, '\n');
+  console_internal_help_write_usage(&writer, console, command);
+  console_internal_writer_send(&writer);
   return CONSOLE_INVALID;
 }
 
@@ -119,7 +122,7 @@ static enum console_exit_code refuse_first_option(const struct console *console,
   } else if (option != NULL || is_command_option(console, text, length)) {
     refusal.kind = CONSOLE_REFUSAL_EARLY_OPTION;
   } else {
-    refusal.kind = CONSOLE_REFUSAL_UNKNOWN_OPTION;
+    refusal.kind = CONSOLE_REFUSAL_UNKNOWN_FIRST_OPTION;
     refusal.closest_name = console_internal_find_closest_first_option(text, length);
   }
   return print_refusal(console, NULL, &refusal);
@@ -208,11 +211,14 @@ static enum console_exit_code print_help(const struct console *console, const st
   if (!console_internal_can_print(console)) {
     return finish_output(console, CONSOLE_SUCCESS);
   }
+  struct console_writer writer;
+  console_internal_writer_start(&writer, console->output);
   if (command == NULL) {
-    console_internal_help_write_program(console->output, console);
+    console_internal_help_write_program(&writer, console);
   } else {
-    console_internal_help_write_command(console->output, command);
+    console_internal_help_write_command(&writer, command);
   }
+  console_internal_writer_send(&writer);
   return finish_output(console, CONSOLE_SUCCESS);
 }
 
@@ -227,7 +233,10 @@ static enum console_exit_code print_help(const struct console *console, const st
  */
 static enum console_exit_code print_version(const struct console *console) {
   if (console_internal_can_print(console)) {
-    console_internal_help_write_version(console->output, console);
+    struct console_writer writer;
+    console_internal_writer_start(&writer, console->output);
+    console_internal_help_write_version(&writer, console);
+    console_internal_writer_send(&writer);
   }
   return finish_output(console, CONSOLE_SUCCESS);
 }
@@ -276,6 +285,21 @@ static enum console_exit_code answer_help(const struct console *console, char *c
 }
 
 /**
+ * Print how to use a command, after the reason that the command gave.
+ *
+ * @param const struct console *console
+ *   The console.
+ * @param const struct console_command *command
+ *   The command.
+ */
+static void print_usage(const struct console *console, const struct console_command *command) {
+  struct console_writer writer;
+  console_internal_writer_start(&writer, console->error_output);
+  console_internal_help_write_usage(&writer, console, command);
+  console_internal_writer_send(&writer);
+}
+
+/**
  * Read what follows a command's name, and run the command or print its help.
  *
  * @param struct console *console
@@ -307,7 +331,7 @@ static enum console_exit_code answer_command(struct console *console, const stru
   enum console_exit_code exit_code = console_internal_run_command(console, command, &input);
   console_internal_input_clear(&input);
   if (exit_code == CONSOLE_INVALID) {
-    console_internal_help_write_usage(console->error_output, console, command);
+    print_usage(console, command);
   }
   return finish_output(console, exit_code);
 }
@@ -391,7 +415,10 @@ static enum console_exit_code run_console(struct console *console, int argc, cha
   // argv[0] is the program itself.
   if (argv == NULL || argc < 2) {
     // Nothing was asked for, so the help isn't the result.
-    console_internal_help_write_program(console->error_output, console);
+    struct console_writer writer;
+    console_internal_writer_start(&writer, console->error_output);
+    console_internal_help_write_program(&writer, console);
+    console_internal_writer_send(&writer);
     return CONSOLE_INVALID;
   }
   return answer(console, argv + 1, (size_t)argc - 1);

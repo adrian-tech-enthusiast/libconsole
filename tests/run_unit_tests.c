@@ -25,6 +25,7 @@
 #include <test_files.h>
 #include <test_surroundings.h>
 #include "../src/refusal.h"
+#include "../src/writer.h"
 #include "capture.h"
 #include "run_unit_tests.h"
 #include "sample_program.h"
@@ -103,6 +104,13 @@ struct exit_case {
    * @var enum console_exit_code expected_on_full_disk.
    */
   enum console_exit_code expected_on_full_disk;
+
+  /**
+   * What the library prints about it; NULL for nothing.
+   *
+   * @var const char *errors.
+   */
+  const char *errors;
 };
 
 /**
@@ -148,8 +156,9 @@ static const struct line_case line_cases[] = {
   {{"--width=5", "resize"}, "", "the option '--width' comes after the command."},
   {{"--all", "list", "here"}, "", "the option '--all' comes after the command."},
   {{"--folder", "list"}, "", "unknown option '--folder'."},
-  {{"-quiet", "list"}, "", "unknown option '-quiet'. See --help, or write -- before an argument that begins with a hyphen."},
-  {{"-w", "list"}, "", "unknown option '-w'. See --help, or write -- before an argument that begins with a hyphen."},
+  {{"-quiet", "list"}, "", "unknown option '-quiet'. The command comes first: see --help."},
+  {{"-w", "list"}, "", "unknown option '-w'. The command comes first: see --help."},
+  {{"-x.jpg"}, "", "unknown option '-x.jpg'. The command comes first: see --help."},
   {{"--resize"}, "", "unknown option '--resize'."},
   {{"--hepl"}, "", "unknown option '--hepl'. Did you mean '--help'?"},
   {{"-help"}, "", "unknown option '-help'. Did you mean '--help'?"},
@@ -197,7 +206,12 @@ static const struct line_case line_cases[] = {
   {{"resize", "--depth", "1"}, "", "unknown option '--depth'."},
   {{"resize", "a", "--width"}, "", "--width needs a value: --width <n>."},
   {{"resize", "--width", "--force", "a"}, "", "--width needs a value: --width <n>."},
-  {{"resize", "--tag", "--"}, "", "--tag needs a value: --tag <text>."},
+  {{"resize", "--tag", "--"}, "", "--tag needs a value: --tag <text>. A value that begins with two hyphens needs an equals sign: '--tag=--'."},
+  {{"resize", "--tag", "--force", "a"}, "", "--tag needs a value: --tag <text>. A value that begins with two hyphens needs an equals sign: '--tag=--force'."},
+  {{"resize", "--tag", "--a\n\x1B", "a"}, "", "--tag needs a value: --tag <text>. A value that begins with two hyphens needs an equals sign: '--tag=--a  '."},
+  {{"resize", "--tag"}, "", "--tag needs a value: --tag <text>."},
+  {{"resize", "--format", "--force", "a"}, "", "--format needs a value: --format <name>."},
+  {{"resize", "--quality", "--1", "a"}, "", "--quality needs a value: --quality <x>."},
   {{"resize", "--force=yes", "a"}, "", "--force takes no value."},
   {{"resize", "--force=", "a"}, "", "--force takes no value."},
   {{"resize", "--width", "abc", "a"}, "", "--width needs a whole number from 1 to 20000, not 'abc'."},
@@ -230,11 +244,12 @@ static const struct line_case line_cases[] = {
  * How a run ends. A command that failed already isn't changed by a full disk.
  */
 static const struct exit_case exit_cases[] = {
-  {"a command that did its work", CONSOLE_SUCCESS, CONSOLE_SUCCESS, CONSOLE_FAILURE},
-  {"a command that failed", CONSOLE_FAILURE, CONSOLE_FAILURE, CONSOLE_FAILURE},
-  {"a command that refuses its values", CONSOLE_INVALID, CONSOLE_INVALID, CONSOLE_INVALID},
-  {"a command that returns 7", 7, CONSOLE_FAILURE, CONSOLE_FAILURE},
-  {"a command that returns -1", -1, CONSOLE_FAILURE, CONSOLE_FAILURE},
+  {"a command that did its work", CONSOLE_SUCCESS, CONSOLE_SUCCESS, CONSOLE_FAILURE, NULL},
+  {"a command that failed", CONSOLE_FAILURE, CONSOLE_FAILURE, CONSOLE_FAILURE, NULL},
+  {"a command that refuses its values", CONSOLE_INVALID, CONSOLE_INVALID, CONSOLE_INVALID, "Usage: " SAMPLE_LIST_USAGE "\n"},
+  {"a command that returns 7", 7, CONSOLE_FAILURE, CONSOLE_FAILURE, "Error: the command 'list': it returned 7, which isn't a value of enum console_exit_code.\n"},
+  {"a command that returns the first number after the exit codes", CONSOLE_INVALID + 1, CONSOLE_FAILURE, CONSOLE_FAILURE, "Error: the command 'list': it returned 3, which isn't a value of enum console_exit_code.\n"},
+  {"a command that returns -1", -1, CONSOLE_FAILURE, CONSOLE_FAILURE, "Error: the command 'list': it returned -1, which isn't a value of enum console_exit_code.\n"},
 };
 
 /**
@@ -360,9 +375,7 @@ static void send_to_full_disk(struct capture *capture, int buffer_mode) {
  *   The number of checks that failed.
  */
 static size_t check_full_disk(const struct exit_case *line, int buffer_mode, const char *name) {
-  struct expected_run expected = {.exit_code = line->expected_on_full_disk};
-  expected.errors = (line->returned == CONSOLE_INVALID) ? "Usage: " SAMPLE_LIST_USAGE "\n" : "";
-  expected.error = "the results can't be written.";
+  const struct expected_run expected = {.exit_code = line->expected_on_full_disk, .errors = line->errors, .error = "the results can't be written."};
   struct sample_record record;
   struct capture capture;
   struct console *console = create_sample_program(&record);
@@ -384,8 +397,7 @@ static size_t check_full_disk(const struct exit_case *line, int buffer_mode, con
  *   The number of checks that failed.
  */
 static size_t check_exit_code(const struct exit_case *line) {
-  struct expected_run expected = {.exit_code = line->expected};
-  expected.usage = (line->returned == CONSOLE_INVALID) ? SAMPLE_LIST_USAGE : NULL;
+  const struct expected_run expected = {.exit_code = line->expected, .errors = line->errors};
   struct sample_record record;
   struct capture capture;
   struct console *console = create_sample_program(&record);
@@ -466,7 +478,10 @@ static size_t check_unknown_refusal(void) {
   if (stream == NULL) {
     return unit_test_report("console_internal_refusal_write()", "a file for the refusal", false);
   }
-  console_internal_refusal_write(stream, &refusal);
+  struct console_writer writer;
+  console_internal_writer_start(&writer, stream);
+  console_internal_refusal_write(&writer, &refusal);
+  console_internal_writer_send(&writer);
   bool is_right = unit_test_has_stream_bytes(stream, "the command line is refused.", 28);
   (void)fclose(stream); // It was read already.
   return unit_test_report("console_internal_refusal_write()", "a kind that doesn't exist", is_right);

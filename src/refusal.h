@@ -22,9 +22,9 @@
 #ifndef REFUSAL_H
 #define REFUSAL_H
 
-#include <stdio.h>
 #include "command.h"
 #include "value.h"
+#include "writer.h"
 
 /**
  * What is wrong with a command line.
@@ -42,6 +42,11 @@ enum console_refusal_kind {
   CONSOLE_REFUSAL_UNKNOWN_OPTION,
 
   /**
+   * The same in the place of the command, where "--" is no way out.
+   */
+  CONSOLE_REFUSAL_UNKNOWN_FIRST_OPTION,
+
+  /**
    * An option of a command, or of every command, stands before the command.
    */
   CONSOLE_REFUSAL_EARLY_OPTION,
@@ -57,7 +62,8 @@ enum console_refusal_kind {
   CONSOLE_REFUSAL_UNEXPECTED_ARGUMENT,
 
   /**
-   * An option has no value after it.
+   * An option has no value after it. When another option stands there that could be its value, the
+   * text is that one, and the message says how to write it.
    */
   CONSOLE_REFUSAL_NO_VALUE,
 
@@ -135,11 +141,11 @@ struct console_refusal {
 /**
  * Write a refusal in one line, without "Error: " and without a line break.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param const struct console_refusal *refusal
  *   The refusal.
  */
-void console_internal_refusal_write(FILE *stream, const struct console_refusal *refusal);
+void console_internal_refusal_write(struct console_writer *writer, const struct console_refusal *refusal);
 
 #endif // REFUSAL_H
