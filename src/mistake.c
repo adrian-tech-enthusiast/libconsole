@@ -20,7 +20,6 @@
  */
 
 #include <stdbool.h>
-#include <stdio.h>
 #include <string.h>
 #include <str.h>
 #include <str_rule_exceptions.h>
@@ -28,6 +27,7 @@
 #include "console_fields.h"
 #include "mistake.h"
 #include "output.h"
+#include "writer.h"
 
 /**
  * What stands behind a name that is cut.
@@ -100,30 +100,39 @@ void console_internal_keep_item_mistake(const struct console_command *command, c
 }
 
 /**
- * Begin the line of an error about the program, or about the command of it that runs.
+ * Start a writer with the beginning of an error about the program, or about the command of it that
+ * runs.
  *
+ * @param struct console_writer *writer
+ *   The writer.
  * @param const struct console *console
  *   The console.
  * @param const struct console_command *command
  *   The command; NULL when none runs.
  */
-static void start_report(const struct console *console, const struct console_command *command) {
-  console_internal_start_error(console->error_output);
+static void start_report(struct console_writer *writer, const struct console *console, const struct console_command *command) {
+  console_internal_start_error(writer, console->error_output);
   if (command == NULL) {
-    fputs("the program ", console->error_output);
+    console_internal_writer_add(writer, "the program ");
     return;
   }
-  fprintf(console->error_output, "the command '%s': it ", command->name);
+  console_internal_writer_add(writer, "the command '");
+  console_internal_writer_add(writer, command->name);
+  console_internal_writer_add(writer, "': it ");
 }
 
 /**
- * End the line of an error. The run of the command that runs now ends in CONSOLE_FAILURE then.
+ * End the line of an error, and send it. The run of the command that runs now ends in
+ * CONSOLE_FAILURE then.
  *
+ * @param struct console_writer *writer
+ *   The writer, with the error.
  * @param struct console *console
  *   The console.
  */
-static void end_report(struct console *console) {
-  fputc('\n', console->error_output);
+static void end_report(struct console_writer *writer, struct console *console) {
+  console_internal_writer_add_byte(writer, '\n');
+  console_internal_writer_send(writer);
 
   // Without a command, the next one doesn't fail for it: each starts without a mistake.
   console->has_command_mistake = true;
@@ -131,23 +140,29 @@ static void end_report(struct console *console) {
 
 /** {@inheritdoc} */
 void console_internal_fail_command(struct console *console, const char *error) {
-  console_internal_start_error(console->error_output);
-  fputs(error, console->error_output);
-  end_report(console);
+  struct console_writer writer;
+  console_internal_start_error(&writer, console->error_output);
+  console_internal_writer_add(&writer, error);
+  end_report(&writer, console);
 }
 
 /** {@inheritdoc} */
 void console_internal_report_mistake(struct console *console, const char *mistake) {
-  start_report(console, console->running_command);
-  fputs(mistake, console->error_output);
-  end_report(console);
+  struct console_writer writer;
+  start_report(&writer, console, console->running_command);
+  console_internal_writer_add(&writer, mistake);
+  end_report(&writer, console);
 }
 
 /** {@inheritdoc} */
 void console_internal_report_problem(struct console *console, const char *thing, const char *problem) {
-  start_report(console, console->running_command);
-  fprintf(console->error_output, "%s %s.", thing, problem);
-  end_report(console);
+  struct console_writer writer;
+  start_report(&writer, console, console->running_command);
+  console_internal_writer_add(&writer, thing);
+  console_internal_writer_add_byte(&writer, ' ');
+  console_internal_writer_add(&writer, problem);
+  console_internal_writer_add_byte(&writer, '.');
+  end_report(&writer, console);
 }
 
 /** {@inheritdoc} */
@@ -155,9 +170,11 @@ void console_internal_report_wrong_question(const struct console_command *comman
   struct console *console = command->console;
   struct shown_name shown = cut_name(name);
   size_t length = strlen(shown.text);
-  start_report(console, command);
-  fputs("asked for '", console->error_output);
-  console_internal_write_text(console->error_output, shown.text, length);
-  fprintf(console->error_output, "'%s", text);
-  end_report(console);
+  struct console_writer writer;
+  start_report(&writer, console, command);
+  console_internal_writer_add(&writer, "asked for '");
+  console_internal_writer_add_clean(&writer, shown.text, length);
+  console_internal_writer_add_byte(&writer, '\'');
+  console_internal_writer_add(&writer, text);
+  end_report(&writer, console);
 }

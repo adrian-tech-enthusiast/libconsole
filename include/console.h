@@ -268,7 +268,7 @@ struct console_argument {
  *
  * @return enum console_exit_code
  *   How the command ends, and the program with it. A program has no exit codes of its own:
- *   any other number counts as CONSOLE_FAILURE.
+ *   any other number is a mistake, which is printed, and counts as CONSOLE_FAILURE.
  *   CONSOLE_FAILURE says that the work wasn't done. The library adds nothing to it, so
  *   the function sends the reason before that, as an error.
  *   CONSOLE_INVALID says that the values are wrong, such as two that don't fit
@@ -457,9 +457,9 @@ void console_add_choice_argument(struct console_command *command, const struct c
  *
  * While a command runs, the messages of liblogger are shown on stderr: errors,
  * warnings and notices. With --quiet, only errors are, and what is more important;
- * with --verbose, everything is. Every command understands the two, and the last
- * one counts. A line that this function prints by itself is an error, and is shown
- * under --quiet too.
+ * with --verbose, everything is. Every command that the program describes understands the
+ * two, and the last one counts; "help" refuses them. A line that this function prints by
+ * itself is an error, and is shown under --quiet too.
  *
  * To show them, this function adds stderr to the logger, and removes it when the command
  * returns. When the program has added stderr itself, it stays as the program wants it, and

@@ -26,24 +26,28 @@
 #include "command.h"
 #include "console_fields.h"
 #include "input.h"
+#include "mistake.h"
 #include "output.h"
 #include "run_command.h"
 #include "screen.h"
 
 /**
- * Work out how a run ends from what its command gave back.
+ * Report a command that gave back a number of its own.
  *
+ * @param struct console *console
+ *   The console, whose command still counts as running.
  * @param enum console_exit_code exit_code
  *   What the command gave back. It can be a number that the enum doesn't have.
- * @param bool has_mistake
- *   true when the command asked for something it doesn't have, or described something.
- *
- * @return enum console_exit_code
- *   How the run ends.
  */
-static enum console_exit_code find_exit_code(enum console_exit_code exit_code, bool has_mistake) {
-  bool is_known = exit_code == CONSOLE_SUCCESS || exit_code == CONSOLE_INVALID;
-  return (is_known && !has_mistake) ? exit_code : CONSOLE_FAILURE;
+static void check_exit_code(struct console *console, enum console_exit_code exit_code) {
+  bool is_known = exit_code == CONSOLE_SUCCESS || exit_code == CONSOLE_FAILURE || exit_code == CONSOLE_INVALID;
+  if (!is_known) {
+    char mistake[CONSOLE_MISTAKE_SIZE];
+
+    // It fits: a number has at most 11 characters.
+    str_format_text(mistake, sizeof(mistake), "returned %d, which isn't a value of enum console_exit_code.", (int)exit_code);
+    console_internal_report_mistake(console, mistake);
+  }
 }
 
 /**
@@ -66,7 +70,8 @@ static enum console_exit_code call_command(struct console *console, const struct
   console->running_command = command;
   console->has_command_mistake = false;
   enum console_exit_code answer = command->run(console, input, command->context);
-  enum console_exit_code exit_code = find_exit_code(answer, console->has_command_mistake);
+  check_exit_code(console, answer);
+  enum console_exit_code exit_code = console->has_command_mistake ? CONSOLE_FAILURE : answer;
   console->running_command = outer_command;
   console->has_command_mistake = has_outer_mistake;
   return exit_code;

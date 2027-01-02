@@ -15,16 +15,15 @@
 
 /**
  * @file output.c
- * @brief Write to the two streams of a console: how an error looks, and how a text stays on its
- *   line.
+ * @brief Know the two streams of a console, and how an error looks.
  */
 
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
-#include <utf8.h>
 #include "console_fields.h"
 #include "output.h"
+#include "writer.h"
 
 /** {@inheritdoc} */
 void console_internal_set_streams(struct console *console, FILE *output, FILE *error_output) {
@@ -39,30 +38,17 @@ bool console_internal_can_print(const struct console *console) {
 }
 
 /** {@inheritdoc} */
-void console_internal_write_text(FILE *stream, const char *text, size_t length) {
-  const char *rest = text;
-  while (*rest != '\0' && rest < &text[length]) {
-    char byte = utf8_take_clean_byte(&rest);
-    fputc(byte, stream);
-  }
-}
-
-/** {@inheritdoc} */
-void console_internal_start_error(FILE *stream) {
-  fputs("Error: ", stream);
+void console_internal_start_error(struct console_writer *writer, FILE *stream) {
+  console_internal_writer_start(writer, stream);
+  console_internal_writer_add(writer, "Error: ");
 }
 
 /** {@inheritdoc} */
 void console_internal_write_error(FILE *stream, const char *text) {
+  struct console_writer writer;
   size_t length = strlen(text);
-  console_internal_start_error(stream);
-  console_internal_write_text(stream, text, length);
-  fputc('\n', stream);
-}
-
-/** {@inheritdoc} */
-void console_internal_write_repeated(FILE *stream, char character, size_t count) {
-  for (size_t i = 0; i < count; i++) {
-    fputc(character, stream);
-  }
+  console_internal_start_error(&writer, stream);
+  console_internal_writer_add_clean(&writer, text, length);
+  console_internal_writer_add_byte(&writer, '\n');
+  console_internal_writer_send(&writer);
 }

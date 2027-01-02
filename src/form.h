@@ -22,8 +22,8 @@
 #ifndef FORM_H
 #define FORM_H
 
-#include <stdio.h>
 #include "command.h"
+#include "writer.h"
 
 /**
  * The parts of the longest form.
@@ -70,11 +70,11 @@ size_t console_internal_form_width(const struct console_form *form);
 /**
  * Write a form on one line.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where it goes.
  * @param const struct console_form *form
  *   The form.
  */
-void console_internal_form_write(FILE *stream, const struct console_form *form);
+void console_internal_form_write(struct console_writer *writer, const struct console_form *form);
 
 #endif // FORM_H

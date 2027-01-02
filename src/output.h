@@ -15,7 +15,8 @@
 
 /**
  * @file output.h
- * @brief Where a console writes, and how an error looks.
+ * @brief Where a console writes, and how an error looks. An error leaves in one piece: see
+ *   writer.h.
  */
 
 #ifndef OUTPUT_H
@@ -24,6 +25,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include "../include/console.h"
+#include "writer.h"
 
 /**
  * The spaces between two columns, in the help and in a table.
@@ -62,25 +64,15 @@ void console_internal_set_streams(struct console *console, FILE *output, FILE *e
 bool console_internal_can_print(const struct console *console);
 
 /**
- * Write a text with one space in place of each control character, also of one with two
- * bytes, so that it stays on one line and gives no command to a terminal.
+ * Start a writer with the beginning of an error, "Error: ". The caller adds the rest and the line
+ * break, and sends it.
  *
- * @param FILE *stream
- *   Where the text goes.
- * @param const char *text
- *   The text, with its closing zero byte.
- * @param size_t length
- *   The number of its bytes to write.
- */
-void console_internal_write_text(FILE *stream, const char *text, size_t length);
-
-/**
- * Begin the line of an error: write "Error: ". The caller writes the rest and the line break.
- *
+ * @param struct console_writer *writer
+ *   The writer.
  * @param FILE *stream
  *   Where errors go.
  */
-void console_internal_start_error(FILE *stream);
+void console_internal_start_error(struct console_writer *writer, FILE *stream);
 
 /**
  * Write an error as one line, after "Error: ".
@@ -91,17 +83,5 @@ void console_internal_start_error(FILE *stream);
  *   The error, without a line break.
  */
 void console_internal_write_error(FILE *stream, const char *text);
-
-/**
- * Write a character several times.
- *
- * @param FILE *stream
- *   Where it goes.
- * @param char character
- *   The character.
- * @param size_t count
- *   How often.
- */
-void console_internal_write_repeated(FILE *stream, char character, size_t count);
 
 #endif // OUTPUT_H

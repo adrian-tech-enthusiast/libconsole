@@ -21,12 +21,11 @@
 #include <stdint.h>
 #include <math.h>
 #include <stdbool.h>
-#include <stdio.h>
 #include <string.h>
 #include <num.h>
 #include <str.h>
-#include "output.h"
 #include "value.h"
+#include "writer.h"
 
 /**
  * The digits of a number.
@@ -153,20 +152,25 @@ static bool is_choice(const struct console_item *item, const char *text) {
  * Write the limits of a number after what it is: " from 1 to 9", " of at least 1", " of
  * at most 9", or nothing.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where the text goes.
  * @param const char *minimum
  *   The smallest number; NULL for none.
  * @param const char *maximum
  *   The largest number; NULL for none.
  */
-static void write_limits(FILE *stream, const char *minimum, const char *maximum) {
+static void write_limits(struct console_writer *writer, const char *minimum, const char *maximum) {
   if (minimum != NULL && maximum != NULL) {
-    fprintf(stream, " from %s to %s", minimum, maximum);
+    console_internal_writer_add(writer, " from ");
+    console_internal_writer_add(writer, minimum);
+    console_internal_writer_add(writer, " to ");
+    console_internal_writer_add(writer, maximum);
   } else if (minimum != NULL) {
-    fprintf(stream, " of at least %s", minimum);
+    console_internal_writer_add(writer, " of at least ");
+    console_internal_writer_add(writer, minimum);
   } else if (maximum != NULL) {
-    fprintf(stream, " of at most %s", maximum);
+    console_internal_writer_add(writer, " of at most ");
+    console_internal_writer_add(writer, maximum);
   } else {
     // Without a limit there is nothing to add.
   }
@@ -175,14 +179,14 @@ static void write_limits(FILE *stream, const char *minimum, const char *maximum)
 /**
  * Write what a whole number must be.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where the text goes.
  * @param const struct console_item *item
  *   The option.
  * @param enum console_value_status status
  *   Why a value was refused; CONSOLE_VALUE_READ when none was.
  */
-static void describe_number(FILE *stream, const struct console_item *item, enum console_value_status status) {
+static void describe_number(struct console_writer *writer, const struct console_item *item, enum console_value_status status) {
   char minimum[STR_SIZE_TEXT_SIZE];
   char maximum[STR_SIZE_TEXT_SIZE];
   str_write_size(item->minimum_number, minimum);
@@ -192,22 +196,22 @@ static void describe_number(FILE *stream, const struct console_item *item, enum 
   bool has_maximum = item->maximum_number < SIZE_MAX || status == CONSOLE_VALUE_OUT_OF_RANGE;
   const char *shown_minimum = (item->minimum_number > 0) ? minimum : NULL;
   const char *shown_maximum = has_maximum ? maximum : NULL;
-  fputs("a whole number", stream);
-  write_limits(stream, shown_minimum, shown_maximum);
+  console_internal_writer_add(writer, "a whole number");
+  write_limits(writer, shown_minimum, shown_maximum);
 }
 
 /**
  * Write what a decimal number must be. Its limits have few digits that read back as the
  * same number, and a point as their decimal sign.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where the text goes.
  * @param const struct console_item *item
  *   The option.
  * @param enum console_value_status status
  *   Why a value was refused; CONSOLE_VALUE_READ when none was.
  */
-static void describe_decimal(FILE *stream, const struct console_item *item, enum console_value_status status) {
+static void describe_decimal(struct console_writer *writer, const struct console_item *item, enum console_value_status status) {
   char minimum[STR_DOUBLE_TEXT_SIZE];
   char maximum[STR_DOUBLE_TEXT_SIZE];
   str_write_short_double(item->minimum_decimal, minimum);
@@ -216,28 +220,28 @@ static void describe_decimal(FILE *stream, const struct console_item *item, enum
   // An infinite number is no limit.
   const char *shown_minimum = isfinite(item->minimum_decimal) ? minimum : NULL;
   const char *shown_maximum = isfinite(item->maximum_decimal) ? maximum : NULL;
-  fputs("a number", stream);
-  write_limits(stream, shown_minimum, shown_maximum);
+  console_internal_writer_add(writer, "a number");
+  write_limits(writer, shown_minimum, shown_maximum);
   if (status == CONSOLE_VALUE_OUT_OF_RANGE) {
-    fputs(" that a double can hold", stream);
+    console_internal_writer_add(writer, " that a double can hold");
   }
 }
 
 /**
  * Write the words of a choice.
  *
- * @param FILE *stream
+ * @param struct console_writer *writer
  *   Where the text goes.
  * @param const struct console_item *item
  *   The option or argument, with at least one word.
  */
-static void describe_choices(FILE *stream, const struct console_item *item) {
-  fputs("one of ", stream);
+static void describe_choices(struct console_writer *writer, const struct console_item *item) {
+  console_internal_writer_add(writer, "one of ");
   for (size_t i = 0; i < item->choice_count; i++) {
     const char *separator = (i > 0) ? ", " : "";
     size_t length = strlen(item->choices[i]);
-    fputs(separator, stream);
-    console_internal_write_text(stream, item->choices[i], length);
+    console_internal_writer_add(writer, separator);
+    console_internal_writer_add_clean(writer, item->choices[i], length);
   }
 }
 
@@ -259,21 +263,21 @@ enum console_value_status console_internal_value_read(const struct console_item 
 }
 
 /** {@inheritdoc} */
-void console_internal_value_describe(FILE *stream, const struct console_item *item, enum console_value_status status) {
+void console_internal_value_describe(struct console_writer *writer, const struct console_item *item, enum console_value_status status) {
   switch (item->kind) {
     case CONSOLE_ITEM_NUMBER:
-      describe_number(stream, item, status);
+      describe_number(writer, item, status);
       break;
     case CONSOLE_ITEM_DECIMAL:
-      describe_decimal(stream, item, status);
+      describe_decimal(writer, item, status);
       break;
     case CONSOLE_ITEM_CHOICE:
-      describe_choices(stream, item);
+      describe_choices(writer, item);
       break;
     case CONSOLE_ITEM_TEXT:
     case CONSOLE_ITEM_FLAG:
     default:
-      fputs("a text that isn't empty", stream);
+      console_internal_writer_add(writer, "a text that isn't empty");
       break;
   }
 }
